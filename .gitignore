@@ -1,0 +1,11 @@
+bin/
+dist/
+.secrets/
+.generated/
+*.db
+*.db-*
+__pycache__/
+*.pyc
+.env
+.vscode/settings.json
+/temp/
