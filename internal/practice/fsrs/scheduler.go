@@ -225,25 +225,3 @@ func nextState(current State, g Rating) State {
 func daysToDuration(days float64) time.Duration {
 	return time.Duration(days * 24.0 * float64(time.Hour))
 }
-
-
-
-func pow(base, exp float64) float64 { return math.Pow(base, exp) }
-func expf(x float64) float64        { return math.Exp(x) }
-
-func clamp(v, lo, hi float64) float64 {
-	if v < lo {
-		return lo
-	}
-	if v > hi {
-		return hi
-	}
-	return v
-}
-
-func min2(a, b float64) float64 {
-	if a < b {
-		return a
-	}
-	return b
-}
