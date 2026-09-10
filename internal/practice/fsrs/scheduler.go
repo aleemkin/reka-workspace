@@ -97,7 +97,7 @@ func (s *Scheduler) Next(c Card, g Rating, now time.Time, seed uint64) (Card, In
 	}
 
 	intervalDays = math.Max(intervalDays, minIntervalDays)
-	intervalDays = math.Min(intervalDays, math.Min(s.MaxIntervalDays, 30))
+	intervalDays = math.Min(intervalDays, s.MaxIntervalDays)
 
 	// Fuzz intervals of 2.5 days or more to prevent review clumping
 	if s.Fuzz && intervalDays >= 2.5 {
