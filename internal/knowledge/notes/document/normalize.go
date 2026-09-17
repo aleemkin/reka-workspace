@@ -3,5 +3,5 @@ package document
 import "strings"
 
 func Normalize(content string) string {
-	return strings.TrimSpace(content)
+	return strings.Join(strings.Fields(content), " ")
 }
