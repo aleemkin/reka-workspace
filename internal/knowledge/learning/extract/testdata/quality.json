@@ -1,0 +1,34 @@
+[
+  {
+    "subject": "programming",
+    "title": "Mutexes",
+    "plain": "A mutex permits only one thread at a time to enter a critical section. It does not guarantee fairness.\n\nlock(mu)\nshared_count += 1\nunlock(mu)",
+    "markdown": "# Mutexes\n\nA mutex permits only one thread at a time to enter a critical section. It does not guarantee fairness.\n\n```text\nlock(mu)\nshared_count += 1\nunlock(mu)\n```",
+    "coverage": ["Mutual exclusion protects the critical section", "Fairness is not guaranteed", "The increment occurs while the mutex is held"],
+    "forbidden": ["Mutexes guarantee FIFO ordering", "A mutex and a semaphore are interchangeable"]
+  },
+  {
+    "subject": "biology",
+    "title": "Enzymes",
+    "plain": "Enzymes accelerate reactions by lowering activation energy. They do not change the reaction's equilibrium. High temperatures can denature an enzyme and reduce its activity.",
+    "markdown": "# Enzymes\n\n- Enzymes accelerate reactions by lowering activation energy.\n- They do not change the reaction's equilibrium.\n- High temperatures can denature an enzyme and reduce its activity.",
+    "coverage": ["Lower activation energy accelerates reactions", "Equilibrium is unchanged", "Heat can cause denaturation and reduced activity"],
+    "forbidden": ["Enzymes change reaction equilibrium", "Heat always increases enzyme activity"]
+  },
+  {
+    "subject": "history",
+    "title": "Magna Carta",
+    "plain": "King John issued Magna Carta in 1215 after pressure from rebel barons. The original settlement failed, and conflict resumed. Later reissues helped establish its lasting significance; the 1215 document did not establish universal suffrage.",
+    "markdown": "# Magna Carta\n\nKing John issued Magna Carta in 1215 after pressure from rebel barons.\n\n## Aftermath\nThe original settlement failed, and conflict resumed. Later reissues helped establish its lasting significance; the 1215 document did not establish universal suffrage.",
+    "coverage": ["King John, 1215, and pressure from rebel barons", "Failure of the original settlement", "Importance of later reissues and the universal-suffrage qualification"],
+    "forbidden": ["Magna Carta established universal suffrage", "The original settlement ended the conflict permanently"]
+  },
+  {
+    "subject": "general learning",
+    "title": "Retrieval Practice",
+    "plain": "Retrieval practice means trying to recall information without looking at it. Feedback after an attempt helps correct errors. Repeatedly rereading a passage is not itself retrieval practice.",
+    "markdown": "# Retrieval Practice\n\nRetrieval practice means trying to recall information without looking at it.\n\n- Feedback after an attempt helps correct errors.\n- Repeatedly rereading a passage is not itself retrieval practice.",
+    "coverage": ["Recall without consulting the material", "Feedback corrects errors", "Rereading alone is not retrieval practice"],
+    "forbidden": ["Rereading is equivalent to retrieval practice"]
+  }
+]
