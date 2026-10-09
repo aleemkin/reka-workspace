@@ -1,6 +1,6 @@
 module github.com/aleemkin/reka
 
-go 1.27.1
+go 1.27.2
 
 require (
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.71.0
