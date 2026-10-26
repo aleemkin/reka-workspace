@@ -3,6 +3,7 @@ module github.com/aleemkin/reka
 go 1.27.3
 
 require (
+	github.com/aws/aws-sdk-go-v2 v1.47.4
 	github.com/jackc/pgx/v5 v5.11.0
 	github.com/lib/pq v1.12.3
 	github.com/riverqueue/river v0.49.0
@@ -22,6 +23,7 @@ require (
 )
 
 require (
+	github.com/aws/smithy-go v1.28.6 // indirect
 	github.com/cenkalti/backoff/v5 v5.0.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
