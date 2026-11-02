@@ -1,0 +1,18 @@
+go 1.26.0
+
+use (
+	./reka-commerce
+	./reka-contracts
+	./reka-core
+	./reka-inference
+	./reka-platform
+)
+
+// Unpublished workspace modules; remove these overrides when publishing versions.
+replace (
+	github.com/aleemkin/reka-commerce v0.0.0 => ./reka-commerce
+	github.com/aleemkin/reka-contracts v0.0.0 => ./reka-contracts
+	github.com/aleemkin/reka-core v0.0.0 => ./reka-core
+	github.com/aleemkin/reka-inference v0.0.0 => ./reka-inference
+	github.com/aleemkin/reka-platform v0.0.0 => ./reka-platform
+)

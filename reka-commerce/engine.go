@@ -1,0 +1,293 @@
+package commerce
+
+import (
+	"context"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/rand"
+	"database/sql"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	api "github.com/aleemkin/reka-contracts/commerce"
+	"github.com/aleemkin/reka-platform/schema"
+	"math"
+	"os"
+	"strings"
+	"time"
+)
+
+type Engine struct {
+	db   *sql.DB
+	cfg  Config
+	aead cipher.AEAD
+}
+
+// New initializes the shared ledger on the caller's pool. The caller retains pool ownership.
+func New(ctx context.Context, db *sql.DB, cfg Config) (*Engine, error) {
+	if db == nil {
+		return nil, errors.New("commerce database is required")
+	}
+	if cfg.Mode == "" {
+		cfg.Mode = ModeShadow
+	}
+	if cfg.Mode != ModeOff && cfg.Mode != ModeShadow && cfg.Mode != ModeEnforced {
+		return nil, errors.New("invalid billing mode")
+	}
+	if cfg.MerchantStatus == "" {
+		cfg.MerchantStatus = "non_gst_registered"
+	}
+	if cfg.MerchantStatus != "non_gst_registered" {
+		return nil, errors.New("only non-GST-registered merchant receipts are supported")
+	}
+	if cfg.Environment == "" {
+		cfg.Environment = "test"
+	}
+	if cfg.Environment != "test" && cfg.Environment != "live" {
+		return nil, errors.New("invalid payment environment")
+	}
+	if cfg.InputTokenLimit == 0 {
+		cfg.InputTokenLimit = 32768
+	}
+	if cfg.InputTokenLimit < 1 || cfg.InputTokenLimit > 1048576 {
+		return nil, errors.New("invalid paid input token limit")
+	}
+	if cfg.MinTopupPaise == 0 {
+		cfg.MinTopupPaise = 10000
+	}
+	if cfg.MaxTopupPaise == 0 {
+		cfg.MaxTopupPaise = 500000
+	}
+	if cfg.MinTopupPaise < 1 || cfg.MaxTopupPaise < cfg.MinTopupPaise || cfg.MaxTopupPaise > math.MaxInt64/UnitsPerPaise {
+		return nil, errors.New("invalid top-up bounds")
+	}
+	e := &Engine{db: db, cfg: cfg}
+	if len(cfg.CheckpointKey) > 0 {
+		if len(cfg.CheckpointKey) != 32 {
+			return nil, errors.New("checkpoint encryption key must be 32 bytes")
+		}
+		block, err := aes.NewCipher(cfg.CheckpointKey)
+		if err != nil {
+			return nil, err
+		}
+		e.aead, err = cipher.NewGCM(block)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if cfg.Mode == ModeEnforced && !cfg.RequireRecoveryGate {
+		return nil, errors.New("enforced billing requires durable recovery and reconciliation gates")
+	}
+	if cfg.Mode == ModeEnforced && e.aead == nil {
+		return nil, errors.New("enforced billing requires checkpoint encryption")
+	}
+	if err := schema.Require(ctx, db, "commerce_schema_migrations", SchemaVersion); err != nil {
+		return nil, err
+	}
+	for _, r := range cfg.Rates {
+		if err := e.PublishRate(ctx, r); err != nil {
+			return nil, err
+		}
+	}
+	if cfg.Mode == ModeEnforced {
+		for _, model := range cfg.Models {
+			if _, err := e.ResolveRate(ctx, model); err != nil {
+				return nil, fmt.Errorf("paid model %s needs a published tariff: %w", model, err)
+			}
+		}
+	}
+	return e, nil
+}
+func (e *Engine) Mode() string   { return e.cfg.Mode }
+func (e *Engine) Config() Config { c := e.cfg; c.CheckpointKey = nil; return c }
+func (e *Engine) Bind(q string) string {
+
+	var b strings.Builder
+	n := 0
+	for _, r := range q {
+		if r == '?' {
+			n++
+			fmt.Fprintf(&b, "$%d", n)
+		} else {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+func (e *Engine) withTx(ctx context.Context, f func(*sql.Tx) error) error {
+	tx, err := e.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err = f(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+func uid() string {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		panic("crypto/rand unavailable")
+	}
+	return hex.EncodeToString(b)
+}
+func safeAdd(a, b int64) (int64, error) {
+	if (b > 0 && a > math.MaxInt64-b) || (b < 0 && a < math.MinInt64-b) {
+		return 0, errors.New("monetary overflow")
+	}
+	return a + b, nil
+}
+func safeMul(a, b int64) (int64, error) {
+	if a < 0 || b < 0 {
+		return 0, errors.New("negative monetary value")
+	}
+	if a != 0 && b > math.MaxInt64/a {
+		return 0, errors.New("monetary overflow")
+	}
+	return a * b, nil
+}
+func page(p Page) (int, string) {
+	if p.Limit <= 0 {
+		p.Limit = 50
+	}
+	if p.Limit > 200 {
+		p.Limit = 200
+	}
+	return p.Limit, p.Before
+}
+
+// LoadConfig reads only explicit billing configuration. Rates are JSON RateCards.
+func LoadConfig(getenv func(string) string) (Config, error) {
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	c := Config{Mode: strings.TrimSpace(getenv("BILLING_MODE")), MerchantStatus: strings.TrimSpace(getenv("BILLING_MERCHANT_STATUS")), MerchantName: strings.TrimSpace(getenv("BILLING_MERCHANT_NAME")), Environment: strings.TrimSpace(getenv("RAZORPAY_ENVIRONMENT"))}
+	if raw := getenv("BILLING_RATES_JSON"); strings.TrimSpace(raw) != "" {
+		if err := json.Unmarshal([]byte(raw), &c.Rates); err != nil {
+			return c, errors.New("invalid BILLING_RATES_JSON")
+		}
+	}
+	if raw := strings.TrimSpace(getenv("BILLING_CHECKPOINT_KEY")); raw != "" {
+		b, err := base64.StdEncoding.DecodeString(raw)
+		if err != nil {
+			return c, errors.New("BILLING_CHECKPOINT_KEY must be base64")
+		}
+		c.CheckpointKey = b
+	}
+	for _, x := range []struct {
+		name string
+		dst  *int64
+	}{{"BILLING_TOPUP_MIN_PAISE", &c.MinTopupPaise}, {"BILLING_TOPUP_MAX_PAISE", &c.MaxTopupPaise}} {
+		if raw := strings.TrimSpace(getenv(x.name)); raw != "" {
+			if err := json.Unmarshal([]byte(raw), x.dst); err != nil {
+				return c, fmt.Errorf("%s must be an integer", x.name)
+			}
+		}
+	}
+	if raw := strings.TrimSpace(getenv("BILLING_INPUT_TOKEN_LIMIT")); raw != "" {
+		if err := json.Unmarshal([]byte(raw), &c.InputTokenLimit); err != nil {
+			return c, errors.New("invalid BILLING_INPUT_TOKEN_LIMIT")
+		}
+	}
+	c.RequireRecoveryGate = getenv("BILLING_REQUIRE_RECOVERY_GATE") != "false"
+	return c, nil
+}
+
+func (e *Engine) lockAccount(ctx context.Context, tx *sql.Tx, tenant string) (Balance, error) {
+	if strings.TrimSpace(tenant) == "" {
+		return Balance{}, errors.New("tenant required")
+	}
+	if _, err := tx.ExecContext(ctx, e.Bind("INSERT INTO commerce_accounts(tenant_id,balance_units,reserved_units,suspended) VALUES(?,0,0,0) ON CONFLICT(tenant_id) DO NOTHING"), tenant); err != nil {
+		return Balance{}, err
+	}
+	q := "SELECT balance_units,reserved_units,suspended FROM commerce_accounts WHERE tenant_id=? FOR UPDATE"
+	b := Balance{TenantID: tenant, Mode: e.cfg.Mode, Currency: "INR"}
+	var suspended int
+	if err := tx.QueryRowContext(ctx, e.Bind(q), tenant).Scan(&b.BalanceUnits, &b.ReservedUnits, &suspended); err != nil {
+		return b, err
+	}
+	b.AvailableUnits = b.BalanceUnits - b.ReservedUnits
+	b.Suspended = suspended != 0
+	return b, nil
+}
+func (e *Engine) Balance(ctx context.Context, tenant string) (Balance, error) {
+
+	var b Balance
+	err := e.withTx(ctx, func(tx *sql.Tx) error { var err error; b, err = e.lockAccount(ctx, tx, tenant); return err })
+	return b, err
+}
+func (e *Engine) Suspend(ctx context.Context, tenant string, suspended bool, reason string) error {
+
+	if strings.TrimSpace(reason) == "" {
+		return errors.New("suspension reason required")
+	}
+	return e.withTx(ctx, func(tx *sql.Tx) error {
+		if _, err := e.lockAccount(ctx, tx, tenant); err != nil {
+			return err
+		}
+		flag := 0
+		if suspended {
+			flag = 1
+		}
+		_, err := tx.ExecContext(ctx, e.Bind("UPDATE commerce_accounts SET suspended=? WHERE tenant_id=?"), flag, tenant)
+		if err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, e.Bind("INSERT INTO commerce_audit(id,tenant_id,action,reason,created_at) VALUES(?,?,?,?,?)"), uid(), tenant, "suspension", reason, time.Now().UnixMilli())
+		return err
+	})
+}
+
+// RecoveryGate stores durable reconciliation/recovery evidence. Enforced calls fail closed until both gates pass.
+func (e *Engine) SetRecoveryGate(ctx context.Context, recoveryOK, reconciliationOK bool) error {
+
+	a, b := 0, 0
+	if recoveryOK {
+		a = 1
+	}
+	if reconciliationOK {
+		b = 1
+	}
+	_, err := e.db.ExecContext(ctx, e.Bind("UPDATE commerce_control SET recovery_ok=?,reconciliation_ok=?,updated_at=? WHERE id=1"), a, b, time.Now().UnixMilli())
+	return err
+}
+func (e *Engine) PauseBilling(ctx context.Context) error {
+
+	return e.SetRecoveryGate(ctx, false, false)
+}
+func (e *Engine) admission(ctx context.Context, tx *sql.Tx, b Balance) error {
+	if b.Suspended {
+		return ErrSuspended
+	}
+	if e.cfg.Mode != ModeEnforced {
+		return nil
+	}
+	if e.cfg.RequireRecoveryGate {
+		var a, c int
+		if err := tx.QueryRowContext(ctx, "SELECT recovery_ok,reconciliation_ok FROM commerce_control WHERE id=1").Scan(&a, &c); err != nil {
+			return err
+		}
+		if a != 1 || c != 1 {
+			return ErrRecoveryPaused
+		}
+	}
+	return nil
+}
+
+func (e *Engine) AuditOperator(ctx context.Context, tenant, action, reason string) error {
+
+	if tenant == "" || action == "" || strings.TrimSpace(reason) == "" {
+		return errors.New("operator tenant, action and reason required")
+	}
+	_, err := e.db.ExecContext(ctx, e.Bind("INSERT INTO commerce_audit(id,tenant_id,action,reason,created_at) VALUES(?,?,?,?,?)"), uid(), tenant, action, reason, time.Now().UnixMilli())
+	return err
+}
+
+// PublicConfig returns only settings safe for consumers and browser checkout.
+func (e *Engine) PublicConfig() api.Config {
+	c := e.cfg
+	return api.Config{Mode: c.Mode, MerchantStatus: c.MerchantStatus, MerchantName: c.MerchantName, Environment: c.Environment, Rates: append([]RateCard(nil), c.Rates...), Models: append([]string(nil), c.Models...), InputTokenLimit: c.InputTokenLimit, MinTopupPaise: c.MinTopupPaise, MaxTopupPaise: c.MaxTopupPaise, RequireRecoveryGate: c.RequireRecoveryGate}
+}

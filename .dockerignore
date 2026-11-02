@@ -1,0 +1,13 @@
+**/.git
+**/.secrets
+**/.generated
+**/.env
+**/.env.*
+**/dist
+**/bin
+**/*.db
+**/*.db-*
+**/__pycache__
+**/*.pyc
+reka-deploy
+scripts

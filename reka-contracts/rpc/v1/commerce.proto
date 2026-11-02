@@ -1,0 +1,689 @@
+syntax = "proto3";
+package reka.internal.v1;
+option go_package = "github.com/aleemkin/reka-contracts/rpc/v1;v1";
+
+// Named, typed RPCs. Money is encoded as exact signed 64-bit integer units.
+service Commerce {
+  rpc Balance(BalanceRequest) returns (BalanceResponse);
+  rpc Suspend(SuspendRequest) returns (SuspendResponse);
+  rpc SetRecoveryGate(SetRecoveryGateRequest) returns (SetRecoveryGateResponse);
+  rpc PauseBilling(PauseBillingRequest) returns (PauseBillingResponse);
+  rpc AuditOperator(AuditOperatorRequest) returns (AuditOperatorResponse);
+  rpc Adjust(AdjustRequest) returns (AdjustResponse);
+  rpc ReserveHold(ReserveHoldRequest) returns (ReserveHoldResponse);
+  rpc ReleaseHold(ReleaseHoldRequest) returns (ReleaseHoldResponse);
+  rpc PublishRate(PublishRateRequest) returns (PublishRateResponse);
+  rpc ResolveRate(ResolveRateRequest) returns (ResolveRateResponse);
+  rpc GetRate(GetRateRequest) returns (GetRateResponse);
+  rpc ListRates(ListRatesRequest) returns (ListRatesResponse);
+  rpc LookupCall(LookupCallRequest) returns (LookupCallResponse);
+  rpc LatestCall(LatestCallRequest) returns (LatestCallResponse);
+  rpc ListUsage(ListUsageRequest) returns (ListUsageResponse);
+  rpc Maintain(MaintainRequest) returns (MaintainResponse);
+  rpc CheckInvariants(CheckInvariantsRequest) returns (CheckInvariantsResponse);
+  rpc CreateCheckout(CreateCheckoutRequest) returns (CreateCheckoutResponse);
+  rpc GetCheckout(GetCheckoutRequest) returns (GetCheckoutResponse);
+  rpc BindVerification(BindVerificationRequest) returns (BindVerificationResponse);
+  rpc CheckoutByOrder(CheckoutByOrderRequest) returns (CheckoutByOrderResponse);
+  rpc AttachOrder(AttachOrderRequest) returns (AttachOrderResponse);
+  rpc Capture(CaptureRequest) returns (CaptureResponse);
+  rpc PendingCheckouts(PendingCheckoutsRequest) returns (PendingCheckoutsResponse);
+  rpc ListPayments(ListPaymentsRequest) returns (ListPaymentsResponse);
+  rpc ListReceipts(ListReceiptsRequest) returns (ListReceiptsResponse);
+  rpc PrepareRefund(PrepareRefundRequest) returns (PrepareRefundResponse);
+  rpc GetRefund(GetRefundRequest) returns (GetRefundResponse);
+  rpc CompleteRefund(CompleteRefundRequest) returns (CompleteRefundResponse);
+  rpc PendingRefunds(PendingRefundsRequest) returns (PendingRefundsResponse);
+  rpc ApplyGatewayRefund(ApplyGatewayRefundRequest) returns (ApplyGatewayRefundResponse);
+  rpc ApplyDispute(ApplyDisputeRequest) returns (ApplyDisputeResponse);
+  rpc IngestWebhook(IngestWebhookRequest) returns (IngestWebhookResponse);
+  rpc PendingWebhooks(PendingWebhooksRequest) returns (PendingWebhooksResponse);
+  rpc ReconciliationOutstanding(ReconciliationOutstandingRequest) returns (ReconciliationOutstandingResponse);
+  rpc CompleteWebhook(CompleteWebhookRequest) returns (CompleteWebhookResponse);
+  rpc PublicConfig(PublicConfigRequest) returns (PublicConfigResponse);
+  rpc QuotaReserve(QuotaReserveRequest) returns (QuotaReserveResponse);
+  rpc QuotaSettle(QuotaSettleRequest) returns (QuotaSettleResponse);
+  rpc QuotaCooldown(QuotaCooldownRequest) returns (QuotaCooldownResponse);
+  rpc QuotaForgetWaiter(QuotaForgetWaiterRequest) returns (QuotaForgetWaiterResponse);
+  rpc SpeechReserve(SpeechReserveRequest) returns (SpeechReserveResponse);
+  rpc SpeechSettle(SpeechSettleRequest) returns (SpeechSettleResponse);
+  rpc Checkout(CheckoutRequest) returns (CheckoutResponse);
+  rpc VerifyCheckout(VerifyCheckoutRequest) returns (VerifyCheckoutResponse);
+  rpc ReceiveWebhook(ReceiveWebhookRequest) returns (ReceiveWebhookResponse);
+  rpc PaymentsEnabled(PaymentsEnabledRequest) returns (PaymentsEnabledResponse);
+}
+
+message Config {
+  string mode = 1;
+  string merchant_status = 2;
+  string merchant_name = 3;
+  string environment = 4;
+  repeated RateCard rates = 5;
+  repeated string models = 6;
+  int64 input_token_limit = 7;
+  int64 min_topup_paise = 8;
+  int64 max_topup_paise = 9;
+  bool require_recovery_gate = 10;
+  string gateway_key_id = 11;
+  bool payments_enabled = 12;
+}
+
+message RateCard {
+  string version = 1;
+  string model = 2;
+  int64 input_paise_per_million = 3;
+  int64 cached_paise_per_million = 4;
+  int64 output_paise_per_million = 5;
+  int64 created_at = 6;
+}
+
+message Balance {
+  string tenant_id = 1;
+  int64 balance_units = 2;
+  int64 reserved_units = 3;
+  int64 available_units = 4;
+  bool suspended = 5;
+  string mode = 6;
+  string currency = 7;
+}
+
+message Page {
+  int64 limit = 1;
+  string before = 2;
+}
+
+message Usage {
+  string id = 1;
+  string tenant_id = 2;
+  string logical_call_id = 3;
+  string job_id = 4;
+  string operation_id = 5;
+  string model = 6;
+  string actual_model = 7;
+  string tariff_version = 8;
+  string outcome = 9;
+  bool usage_known = 10;
+  string disposition = 11;
+  int64 input_tokens = 12;
+  int64 cached_tokens = 13;
+  int64 output_tokens = 14;
+  int64 thinking_tokens = 15;
+  int64 total_tokens = 16;
+  int64 charge_units = 17;
+  int64 created_at = 18;
+}
+
+message Checkout {
+  string id = 1;
+  string tenant_id = 2;
+  int64 amount_paise = 3;
+  string currency = 4;
+  string environment = 5;
+  string order_id = 6;
+  string payment_id = 7;
+  string state = 8;
+  int64 created_at = 9;
+}
+
+message Capture {
+  string checkout_id = 1;
+  string order_id = 2;
+  string payment_id = 3;
+  string environment = 4;
+  int64 amount_paise = 5;
+  string currency = 6;
+}
+
+message Receipt {
+  string id = 1;
+  string payment_id = 2;
+  int64 amount_paise = 3;
+  string currency = 4;
+  string merchant_name = 5;
+  string merchant_status = 6;
+  int64 created_at = 7;
+}
+
+message Refund {
+  string id = 1;
+  string tenant_id = 2;
+  string payment_id = 3;
+  int64 amount_paise = 4;
+  string gateway_refund_id = 5;
+  string state = 6;
+  int64 created_at = 7;
+}
+
+message Hold {
+  string id = 1;
+  string tenant_id = 2;
+  int64 amount_units = 3;
+  string state = 4;
+  string job_id = 5;
+  int64 expires_at = 6;
+}
+
+message Invocation {
+  string id = 1;
+  string tenant_id = 2;
+  string logical_call_id = 3;
+  string fingerprint = 4;
+  string operation_id = 5;
+  string job_id = 6;
+  string claim_token = 7;
+  string model = 8;
+  string tariff_version = 9;
+  string hold_id = 10;
+  string pool = 11;
+  string call_group = 12;
+  int64 call_attempt = 13;
+  int64 input_tokens = 14;
+  int64 max_output_tokens = 15;
+  int64 now = 16;
+}
+
+message UsageReport {
+  bool known = 1;
+  int64 input_tokens = 2;
+  int64 cached_tokens = 3;
+  int64 output_tokens = 4;
+  int64 thinking_tokens = 5;
+  int64 total_tokens = 6;
+  string actual_model = 7;
+  bytes response = 8;
+}
+
+message Call {
+  string id = 1;
+  string fingerprint = 2;
+  string state = 3;
+  string invocation_id = 4;
+  bytes response = 5;
+  int64 attempt = 6;
+}
+
+message Webhook {
+  string id = 1;
+  string kind = 2;
+  bytes body = 3;
+  int64 created_at = 4;
+}
+
+message Identity {
+  string model = 1;
+  string tenant_id = 2;
+  string operation_id = 3;
+  string job_id = 4;
+  string purpose = 5;
+  string tariff_version = 6;
+  string logical_call_id = 7;
+  string claim_token = 8;
+  string hold_id = 9;
+  string pool = 10;
+}
+
+message GenerateRequest {
+  Identity identity = 1;
+  string system_instruction = 2;
+  string prompt = 3;
+  string json_schema = 4;
+  float temperature = 5;
+  int64 max_tokens = 6;
+  bool exact_input_known = 7;
+  int64 exact_input_tokens = 8;
+  string input_fingerprint = 9;
+  string call_group = 10;
+  int64 call_attempt = 11;
+}
+
+message GenerateResponse {
+  bool usage_known = 1;
+  string invocation_id = 2;
+  int64 cached_tokens = 3;
+  int64 thinking_tokens = 4;
+  int64 total_tokens = 5;
+  string content = 6;
+  int64 prompt_tokens = 7;
+  int64 candidate_tokens = 8;
+  string model_name = 9;
+}
+
+message BalanceRequest {
+  string tenant = 1;
+}
+
+message BalanceResponse {
+  Balance value = 1;
+}
+
+message SuspendRequest {
+  string tenant = 1;
+  bool suspended = 2;
+  string reason = 3;
+}
+
+message SuspendResponse {
+
+}
+
+message SetRecoveryGateRequest {
+  bool recovery_ok = 1;
+  bool reconciliation_ok = 2;
+}
+
+message SetRecoveryGateResponse {
+
+}
+
+message PauseBillingRequest {
+
+}
+
+message PauseBillingResponse {
+
+}
+
+message AuditOperatorRequest {
+  string tenant = 1;
+  string action = 2;
+  string reason = 3;
+}
+
+message AuditOperatorResponse {
+
+}
+
+message AdjustRequest {
+  string tenant = 1;
+  string idempotency_key = 2;
+  int64 amount_units = 3;
+  string reason = 4;
+}
+
+message AdjustResponse {
+
+}
+
+message ReserveHoldRequest {
+  string tenant = 1;
+  string logical_id = 2;
+  string model = 3;
+  string tariff = 4;
+}
+
+message ReserveHoldResponse {
+  Hold value = 1;
+}
+
+message ReleaseHoldRequest {
+  string tenant = 1;
+  string id = 2;
+}
+
+message ReleaseHoldResponse {
+
+}
+
+message PublishRateRequest {
+  RateCard r = 1;
+}
+
+message PublishRateResponse {
+
+}
+
+message ResolveRateRequest {
+  string model = 1;
+}
+
+message ResolveRateResponse {
+  RateCard value = 1;
+}
+
+message GetRateRequest {
+  string version = 1;
+}
+
+message GetRateResponse {
+  RateCard value = 1;
+}
+
+message ListRatesRequest {
+
+}
+
+message ListRatesResponse {
+  repeated RateCard value = 1;
+}
+
+message LookupCallRequest {
+  string tenant = 1;
+  string logical_id = 2;
+  string fingerprint = 3;
+}
+
+message LookupCallResponse {
+  Call value = 1;
+}
+
+message LatestCallRequest {
+  string tenant = 1;
+  string group = 2;
+  string fingerprint = 3;
+}
+
+message LatestCallResponse {
+  Call value = 1;
+}
+
+message ListUsageRequest {
+  string tenant = 1;
+  Page p = 2;
+}
+
+message ListUsageResponse {
+  repeated Usage value = 1;
+}
+
+message MaintainRequest {
+  int64 now = 1;
+}
+
+message MaintainResponse {
+
+}
+
+message CheckInvariantsRequest {
+
+}
+
+message CheckInvariantsResponse {
+
+}
+
+message CreateCheckoutRequest {
+  string tenant = 1;
+  string key = 2;
+  int64 amount = 3;
+}
+
+message CreateCheckoutResponse {
+  Checkout value = 1;
+}
+
+message GetCheckoutRequest {
+  string tenant = 1;
+  string id = 2;
+}
+
+message GetCheckoutResponse {
+  Checkout value = 1;
+}
+
+message BindVerificationRequest {
+  string tenant = 1;
+  string key = 2;
+  string checkout_id = 3;
+  string payment_id = 4;
+}
+
+message BindVerificationResponse {
+
+}
+
+message CheckoutByOrderRequest {
+  string id = 1;
+}
+
+message CheckoutByOrderResponse {
+  Checkout value = 1;
+}
+
+message AttachOrderRequest {
+  string tenant = 1;
+  string id = 2;
+  string order = 3;
+}
+
+message AttachOrderResponse {
+  Checkout value = 1;
+}
+
+message CaptureRequest {
+  Capture c = 1;
+}
+
+message CaptureResponse {
+  Checkout value = 1;
+}
+
+message PendingCheckoutsRequest {
+  int64 limit = 1;
+}
+
+message PendingCheckoutsResponse {
+  repeated Checkout value = 1;
+}
+
+message ListPaymentsRequest {
+  string tenant = 1;
+  Page p = 2;
+}
+
+message ListPaymentsResponse {
+  repeated Checkout value = 1;
+}
+
+message ListReceiptsRequest {
+  string tenant = 1;
+  Page p = 2;
+}
+
+message ListReceiptsResponse {
+  repeated Receipt value = 1;
+}
+
+message PrepareRefundRequest {
+  string tenant = 1;
+  string key = 2;
+  string payment = 3;
+  int64 paise = 4;
+}
+
+message PrepareRefundResponse {
+  Refund value = 1;
+}
+
+message GetRefundRequest {
+  string id = 1;
+}
+
+message GetRefundResponse {
+  Refund value = 1;
+}
+
+message CompleteRefundRequest {
+  string id = 1;
+  string gateway_id = 2;
+  string state = 3;
+}
+
+message CompleteRefundResponse {
+  Refund value = 1;
+}
+
+message PendingRefundsRequest {
+  int64 limit = 1;
+}
+
+message PendingRefundsResponse {
+  repeated Refund value = 1;
+}
+
+message ApplyGatewayRefundRequest {
+  string gateway_id = 1;
+  string payment_id = 2;
+  int64 amount_paise = 3;
+  string state = 4;
+}
+
+message ApplyGatewayRefundResponse {
+
+}
+
+message ApplyDisputeRequest {
+  string dispute_id = 1;
+  string payment_id = 2;
+  int64 amount_paise = 3;
+  string state = 4;
+}
+
+message ApplyDisputeResponse {
+
+}
+
+message IngestWebhookRequest {
+  string id = 1;
+  string kind = 2;
+  bytes body = 3;
+}
+
+message IngestWebhookResponse {
+  bool value = 1;
+}
+
+message PendingWebhooksRequest {
+  int64 limit = 1;
+}
+
+message PendingWebhooksResponse {
+  repeated Webhook value = 1;
+}
+
+message ReconciliationOutstandingRequest {
+
+}
+
+message ReconciliationOutstandingResponse {
+  int64 unresolved_orders = 1;
+  int64 unknown_refunds = 2;
+  int64 pending_events = 3;
+}
+
+message CompleteWebhookRequest {
+  string id = 1;
+}
+
+message CompleteWebhookResponse {
+
+}
+
+message PublicConfigRequest {
+
+}
+
+message PublicConfigResponse {
+  Config config = 1;
+  bool checkpoints = 2;
+}
+
+message QuotaReserveRequest {
+  string id = 1;
+  string project = 2;
+  GenerateRequest request = 3;
+  int64 attempt = 4;
+}
+
+message QuotaReserveResponse {
+  int64 wait = 1;
+}
+
+message QuotaSettleRequest {
+  string id = 1;
+  string outcome = 2;
+  GenerateResponse response = 3;
+}
+
+message QuotaSettleResponse {
+
+}
+
+message QuotaCooldownRequest {
+  string project = 1;
+  string model = 2;
+  int64 until = 3;
+}
+
+message QuotaCooldownResponse {
+
+}
+
+message QuotaForgetWaiterRequest {
+  string project = 1;
+  GenerateRequest request = 2;
+}
+
+message QuotaForgetWaiterResponse {
+
+}
+
+message SpeechReserveRequest {
+  string account = 1;
+  string id = 2;
+  string tenant = 3;
+  string operation = 4;
+  int64 audio_ms = 5;
+}
+
+message SpeechReserveResponse {
+
+}
+
+message SpeechSettleRequest {
+  string id = 1;
+  string outcome = 2;
+}
+
+message SpeechSettleResponse {
+
+}
+
+message CheckoutRequest {
+  string tenant = 1;
+  string key = 2;
+  int64 amount = 3;
+}
+
+message CheckoutResponse {
+  Checkout value = 1;
+}
+
+message VerifyCheckoutRequest {
+  string tenant = 1;
+  string key = 2;
+  string checkout_id = 3;
+  string payment_id = 4;
+  string signature = 5;
+}
+
+message VerifyCheckoutResponse {
+  Checkout value = 1;
+}
+
+message ReceiveWebhookRequest {
+  string id = 1;
+  bytes body = 2;
+  string signature = 3;
+}
+
+message ReceiveWebhookResponse {
+
+}
+
+message PaymentsEnabledRequest {
+
+}
+
+message PaymentsEnabledResponse {
+  bool enabled = 1;
+}

@@ -1,0 +1,52 @@
+{
+  "version": "workspace-initial",
+  "hostname": "reka.aleemk.in",
+  "tunnel_id": "00000000-0000-0000-0000-000000000000",
+  "cloudflare_account_id": "REPLACE_WITH_ACCOUNT_ID",
+  "instance_id": "reka-hetzner-01",
+  "postgres_host": "10.10.0.1",
+  "postgres_max_connections": 60,
+  "billing_mode": "shadow",
+  "merchant_name": "",
+  "gemini_project": "REPLACE_WITH_GEMINI_PROJECT",
+  "models": {
+    "starter": "REPLACE_WITH_STARTER_MODEL",
+    "balanced": "REPLACE_WITH_BALANCED_MODEL",
+    "flagship": "REPLACE_WITH_FLAGSHIP_MODEL"
+  },
+  "gemini_project_rpm": 15,
+  "model_quotas": {},
+  "replicas": {
+    "core": 1,
+    "llm": 1,
+    "whisper": 1,
+    "commerce": 1
+  },
+  "max_replicas": {
+    "core": 2,
+    "llm": 3,
+    "whisper": 3,
+    "commerce": 2
+  },
+  "autoscaling_enabled": false,
+  "images": {
+    "core": "ghcr.io/aleemkin/reka-core@sha256:REPLACE_WITH_DIGEST",
+    "llm": "ghcr.io/aleemkin/reka-llm@sha256:REPLACE_WITH_DIGEST",
+    "whisper": "ghcr.io/aleemkin/reka-whisper@sha256:REPLACE_WITH_DIGEST",
+    "commerce": "ghcr.io/aleemkin/reka-commerce@sha256:REPLACE_WITH_DIGEST",
+    "backup": "ghcr.io/aleemkin/reka-backup@sha256:REPLACE_WITH_DIGEST",
+    "cloudflared": "cloudflare/cloudflared@sha256:4955524aeaa379e154023d5a027c250f7b35041a2e7e950cf13f144bc9b9c5ba"
+  },
+  "cloudflare_daily_audio_minutes": 60,
+  "scaling_validation_passed": false,
+  "host_memory_gib": 4,
+  "observability": {
+    "enabled": false,
+    "images": {
+      "collector": "ghcr.io/aleemkin/reka-collector@sha256:REPLACE_WITH_DIGEST",
+      "grafana": "grafana/grafana@sha256:dbbc38ea21103cefb50396340cd88afec779c7e070b0a7bf5a75b4ce46651d3f",
+      "tempo": "grafana/tempo@sha256:12b0820f13ffa10ce956b6e9acc3b03f3cffded99109be6cc09d106fe56e5d38",
+      "loki": "grafana/loki@sha256:0f9cbc340cbe33ee498e654075034336962057db072f57b37f253e14d476443a"
+    }
+  }
+}

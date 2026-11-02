@@ -1,0 +1,41 @@
+# Activate when this workspace becomes the repository root. The original root
+# workflow is intentionally unchanged during staging.
+name: Workspace validation
+on: [push, pull_request, workflow_dispatch, workflow_call]
+permissions: {contents: read}
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: {POSTGRES_USER: reka, POSTGRES_PASSWORD: fixture-only, POSTGRES_DB: reka_test}
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U reka -d reka_test" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      REKA_TEST_POSTGRES_DSN: postgres://reka:fixture-only@127.0.0.1:5432/reka_test?sslmode=disable
+      LLM_TEST_DATABASE_URL: postgres://reka:fixture-only@127.0.0.1:5432/reka_test?sslmode=disable
+      COMMERCE_TEST_DATABASE_URL: postgres://reka:fixture-only@127.0.0.1:5432/reka_test?sslmode=disable
+      GOMAXPROCS: '4'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-go@0a12ed9d6a96ab950c8f026ed9f722fe0da7ef32
+        with: {go-version: '1.26.0', cache-dependency-path: '**/go.sum'}
+      - run: make test vet deployment-test
+      - run: make race
+      - run: GOMAXPROCS=2 go test ./reka-core/internal/speech/audio -run '^$' -fuzz FuzzDecodeWAV -fuzztime 10s
+      - run: make build
+      - run: make standalone-check
+      - run: python3 scripts/build-release.py --version ci
+      - run: |
+          file bin/reka-* bin/rpc-health
+          for binary in bin/reka-* bin/rpc-health; do
+            ! readelf -l "$binary" | grep INTERP
+            ! readelf -d "$binary" | grep NEEDED
+          done
+      - run: python3 reka-deploy/tests/test_stack.py
+      - run: python3 reka-deploy/scripts/build-images.py --tag ci
+      - run: REKA_COLLECTOR_TEST_IMAGE=ghcr.io/aleemkin/reka-collector:ci python3 reka-deploy/observability/test.py
+      - run: docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --tmpfs /work:uid=10001,gid=10001,mode=0700,size=1g --mount type=bind,src="${{ github.workspace }}/reka-deploy/tests/recovery_container.py",dst=/test.py,readonly --entrypoint python3 ghcr.io/aleemkin/reka-backup:ci /test.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02a
+        with: {name: static-linux, path: 'dist/*'}

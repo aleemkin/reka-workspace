@@ -1,0 +1,13 @@
+ALTER TABLE jobs ADD COLUMN billing_exempt INTEGER NOT NULL DEFAULT 1 CHECK(billing_exempt IN(0,1));
+ALTER TABLE jobs ADD COLUMN tenant_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE jobs ADD COLUMN tariff_version TEXT NOT NULL DEFAULT '';
+ALTER TABLE jobs ADD COLUMN hold_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE jobs ADD COLUMN blocked_reason TEXT NOT NULL DEFAULT '';
+ALTER TABLE oauth_states ADD COLUMN login_intent TEXT NOT NULL DEFAULT '';
+CREATE TABLE browser_sessions (session_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),csrf_hash TEXT NOT NULL,created_at BIGINT NOT NULL,expires_at BIGINT NOT NULL);
+CREATE INDEX browser_sessions_expiry ON browser_sessions(expires_at);
+CREATE TABLE audio_admission_leases (lease_id TEXT PRIMARY KEY,user_id TEXT NOT NULL,expires_at BIGINT NOT NULL);
+CREATE INDEX audio_admission_expiry ON audio_admission_leases(expires_at);
+CREATE TABLE job_dispatch_state (id BIGINT PRIMARY KEY CHECK(id=1),sequence BIGINT NOT NULL DEFAULT 0);
+INSERT INTO job_dispatch_state(id) VALUES(1);
+CREATE TABLE job_tenant_turns (tenant_id TEXT NOT NULL,priority BIGINT NOT NULL,last_sequence BIGINT NOT NULL,PRIMARY KEY(tenant_id,priority));

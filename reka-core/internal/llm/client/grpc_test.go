@@ -1,0 +1,128 @@
+package client
+
+import (
+	"context"
+	"errors"
+	"github.com/aleemkin/reka-contracts/commerce"
+	v1 "github.com/aleemkin/reka-contracts/rpc/v1"
+	"github.com/aleemkin/reka-core/internal/identity"
+	"github.com/aleemkin/reka-core/internal/llm"
+	"github.com/aleemkin/reka-core/internal/speech/asr"
+	"github.com/aleemkin/reka-platform/transport"
+	"github.com/aleemkin/reka-platform/transport/testkit"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials"
+	"google.golang.org/grpc/status"
+	"net"
+	"strings"
+	"testing"
+	"time"
+	"unicode/utf8"
+)
+
+type fakeLanguage struct {
+	v1.UnimplementedLanguageModelServer
+	t *testing.T
+}
+
+func (s *fakeLanguage) ExtractConcepts(ctx context.Context, r *v1.ExtractConceptsRequest) (*v1.ExtractionResponse, error) {
+	if r.NoteTitle == "check_deadline" {
+		deadline, ok := ctx.Deadline()
+		if !ok || time.Until(deadline) > 331*time.Second {
+			s.t.Error("server processing deadline unbounded")
+		}
+		return &v1.ExtractionResponse{}, nil
+	}
+	if r.NoteTitle == "block" {
+		<-ctx.Done()
+		return nil, status.FromContextError(ctx.Err()).Err()
+	}
+	if r.NoteTitle == "unfunded" {
+		return nil, commerce.EncodeError(commerce.ErrBillingRequired)
+	}
+	if r.Identity.TenantId != "owner" || r.Identity.JobId != "job" || r.Identity.ClaimToken != "claim" || r.Identity.TariffVersion != "rate-v1" || r.Identity.Model != "model" || r.TaskVersion != "learning-v1" {
+		s.t.Error("routing/fencing snapshot lost")
+	}
+	return &v1.ExtractionResponse{Model: "actual-version", Concepts: []*v1.ExtractedConcept{{Key: "concept", Title: "Concept"}}}, nil
+}
+
+type fakeWhisper struct{ v1.UnimplementedWhisperServer }
+
+func (s *fakeWhisper) Transcribe(ctx context.Context, r *v1.TranscriptionRequest) (*v1.Transcript, error) {
+	if r.InitialPrompt != "" && (len(r.InitialPrompt) != 597 || !utf8.ValidString(r.InitialPrompt)) {
+		return nil, status.Error(codes.InvalidArgument, "bad prompt boundary")
+	}
+	if len(r.Wav) != 32044 {
+		return nil, status.Error(codes.InvalidArgument, "bad audio")
+	}
+	return &v1.Transcript{Text: "test transcript", Language: "en", Segments: []*v1.Segment{{StartMs: 0, EndMs: 1000, Text: "test transcript"}}}, nil
+}
+func TestGRPCClientsPreserveRoutingUsageAndCancellation(t *testing.T) {
+	pki := testkit.New(t)
+	pki.Role("llm")
+	server, _, err := transport.NewServerTimeout(transport.TaskTimeout, "core", "operator")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v1.RegisterLanguageModelServer(server, &fakeLanguage{t: t})
+	v1.RegisterWhisperServer(server, &fakeWhisper{})
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	go server.Serve(l)
+	defer server.Stop()
+	defer l.Close()
+	pki.Role("core")
+	c, err := NewGRPC(l.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	tlsConfig, err := transport.TLSFromEnv(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	direct, err := grpc.NewClient(l.Addr().String(), grpc.WithTransportCredentials(credentials.NewTLS(tlsConfig)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer direct.Close()
+	long, stopLong := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer stopLong()
+	if _, err = v1.NewLanguageModelClient(direct).ExtractConcepts(long, &v1.ExtractConceptsRequest{NoteTitle: "check_deadline"}); err != nil {
+		t.Fatal(err)
+	}
+	if err = c.Ping(ctx); err != nil {
+		t.Fatal(err)
+	}
+	ctx = llm.WithInvocation(ctx, "owner", "operation", "job")
+	ctx = llm.WithCommercialInvocation(ctx, "rate-v1", "claim", "hold", "interactive")
+	out, err := c.ExtractConcepts(ctx, "model", "prompt", nil, nil)
+	if err != nil || out.Model != "actual-version" || len(out.Concepts) != 1 || out.Concepts[0].Key != "concept" {
+		t.Fatalf("typed result changed: %+v %v", out, err)
+	}
+	_, err = c.ExtractConcepts(ctx, "model", "unfunded", nil, nil)
+	var funds interface{ BillingBlocked() string }
+	if !errors.As(err, &funds) || funds.BillingBlocked() != "billing_required" {
+		t.Fatalf("billing classification lost: %v", err)
+	}
+	short, stop := context.WithTimeout(ctx, 30*time.Millisecond)
+	defer stop()
+	_, err = c.ExtractConcepts(short, "model", "block", nil, nil)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("deadline lost: %v", err)
+	}
+	speech, err := asr.NewGRPCEngine(l.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer speech.Close()
+	transcript, err := speech.Transcribe(identity.WithPrincipal(ctx, identity.Principal{UserID: "owner"}), make([]float32, 16000), asr.TranscribeOpts{Language: "en", InitialPrompt: "a" + strings.Repeat("🙂", 200)})
+	if err != nil || transcript.Text != "test transcript" || len(transcript.Words) != 0 || transcript.WordTimingAvailable {
+		t.Fatalf("speech alignment fabricated: %+v %v", transcript, err)
+	}
+}

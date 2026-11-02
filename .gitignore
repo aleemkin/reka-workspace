@@ -1,0 +1,9 @@
+bin/
+dist/
+.secrets/
+.generated/
+*.db
+*.db-*
+__pycache__/
+*.pyc
+.env

@@ -1,0 +1,97 @@
+# HTTP API
+
+Core serves HTTPS. All protected requests require `Authorization: Bearer rk_live_…`. A Server ID is public discovery metadata and is rejected as a credential. Tokens identify one user/tenant. Missing and inaccessible tenant entities both return `404`; internal error details are omitted.
+
+## Authentication
+
+| Method | Route | Behavior |
+| --- | --- | --- |
+| GET | `/api/v1/auth/google/login` | Browser Google login; sets a ten-minute secure state cookie. |
+| GET | `/api/v1/auth/google/callback` | Validates browser state, consumes upstream state, completes Google login. |
+| POST | `/api/v1/auth/exchange` | Exchanges a native single-use code and PKCE verifier for a 24-hour bearer token. |
+| GET | `/api/v1/auth/me` | Authenticated user profile. |
+| GET / POST | `/api/v1/auth/tokens` | List or create named API tokens for the current user. |
+| DELETE | `/api/v1/auth/tokens/{id}` | Revoke the current user's token. |
+
+Browser login without native parameters displays the copy-token page, or returns JSON when explicitly requested. Credential responses set `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.
+
+Native login supplies all of:
+
+```text
+client_id=obsidian
+redirect_uri=obsidian://reka/auth
+client_state=<client-generated-random-state>
+code_challenge=<base64url-SHA256-of-client-verifier>
+code_challenge_method=S256
+```
+
+`client_id` and the byte-for-byte redirect URI must be registered in `NATIVE_CLIENTS`. Google PKCE and native client PKCE are independent. The callback redirects with only `code` and the original client `state`. The code expires after 60 seconds and can be exchanged once:
+
+```http
+POST /api/v1/auth/exchange
+Content-Type: application/json
+
+{"code":"…","client_id":"obsidian","redirect_uri":"obsidian://reka/auth","code_verifier":"…"}
+```
+
+Success returns `{token, token_type:"Bearer", expires_in:86400, user}`. Invalid bindings, wrong verifier, expiry, and replay return `400 invalid_grant`. Code consumption and token persistence are atomic. The endpoint accepts at most 8 KiB and is subject to public authentication admission limits. Legacy `client_redirect` and `redirect_to` parameters are rejected.
+
+## Vaults and notes
+
+| Method | Route | Behavior |
+| --- | --- | --- |
+| GET / POST | `/api/v1/vaults` | List owned vaults or create/update an owned vault. |
+| GET | `/api/v1/vaults/{id}` | Vault and learning settings. |
+| PATCH | `/api/v1/vaults/{id}/settings` | Patch settings, including `model_mode`. |
+| POST | `/api/v1/vaults/{id}/sync/manifest` | Compare vault-relative paths and hashes. |
+| POST | `/api/v1/vaults/{id}/sync/notes` | Ingest note content and atomically enqueue extraction. |
+| GET | `/api/v1/vaults/{id}/notes` | List active notes; `/cards` is an alias. |
+| PATCH | `/api/v1/notes/{id}` | Patch owned note metadata; `/api/v1/cards/{id}` is an alias. |
+| POST | `/api/v1/vaults/{id}/notes/rename` | Rename a note using `old_path` and `new_path`. |
+| DELETE | `/api/v1/vaults/{id}/notes?path=…` | Archive a vault-relative note path. |
+
+Settings example:
+
+```json
+{"model_mode":"balanced","desired_retention":0.9,"fsrs_version":"fsrs6"}
+```
+
+`model_mode` accepts `starter`, `balanced`, or `flagship`; existing vaults default to `balanced`. Each mode maps to one operator-configured model used by all three LLM tasks. Jobs snapshot the resolved model at enqueue; subsequent settings changes affect future work.
+
+Upload example:
+
+```json
+{"notes":[{"path":"Memory.md","content":"# Memory\n\nNotes…","enrolled":true}]}
+```
+
+Each result reports the note's status and card ID. A note revision and its required job commit together. Caller-selected vault IDs cannot update or reveal another user's vault. Ownerless legacy vaults require explicit operator assignment.
+
+## Practice, audio, and evaluations
+
+| Method | Route | Behavior |
+| --- | --- | --- |
+| POST | `/api/v1/vaults/{id}/practice/start` | Start a session; optional `card_ids` stay vault-scoped. |
+| GET | `/api/v1/vaults/{id}/practice/next` | Transactionally select a prompt and create an attempt. |
+| GET | `/api/v1/vaults/{id}/practice/summary` | Current queue counts. |
+| GET | `/api/v1/vaults/{id}/practice/history` | Review history, with limit/time filters. |
+| GET | `/api/v1/vaults/{id}/analytics` | Learning analytics. |
+| POST | `/api/v1/vaults/{id}/practice/finish` | Finish the session. |
+| POST | `/api/v1/attempts/{id}/audio` | Authorize, accept raw audio, transcribe, and enqueue evaluation. |
+| GET | `/api/v1/attempts/{id}/status` | Wait up to 15 seconds for completion, with shared-storage rechecks. |
+| GET | `/api/v1/attempts/{id}/evaluation` | Current owned evaluation. |
+| POST | `/api/v1/evaluations/{id}/flag` | Record a dispute linked to its actual attempt. |
+| POST | `/api/v1/audio/transcribe` | Returns `404` in hosted mode; available to non-hosted router configurations for standalone raw or multipart transcription. |
+
+Audio defaults: 32 MiB request cap, five-minute decoded duration, two concurrent operations per process, one per tenant. `AUDIO_MAX_BYTES` can lower the cap; values above 32 MiB are rejected. Multipart limits apply to the whole envelope. Oversized payloads return `413`; capacity rejection returns `429` and `Retry-After`. Missing/foreign attempts return `404` before body consumption or processing. A conflicting/already-submitted attempt returns `409`.
+
+Accepted audio submissions return `202` with `{attempt_id, transcript, status:"processing"}` only after durable writes succeed. Status returns `processing` or `completed`; completed results include evaluation ID, overall result, and rating. Raw audio is discarded after transcription.
+
+A flag body contains `reason` and optional `note`. Reasons are `bad_question`, `wrong_evaluation`, `bad_asr`, `concept_incorrect`, or `other`.
+
+## Health and internal RPC
+
+`GET /healthz` and `GET /api/v1/health` expose public health/discovery metadata. Audio health checks the Whisper connection. Internal service connections use configured mTLS gRPC targets.
+
+Core calls the typed `ExtractConcepts`, `GeneratePrompt` and `JudgeAttempt` gRPC methods with task inputs, the persisted task version, server-selected model, tenant, operation, job, claim token and accounting metadata. Inference owns prompt construction, response validation and repair, and returns typed learning results. It validates the configured model allowlist and uses Commerce RPCs for quota admission and usage accounting. Internal errors carry typed status and retry details; the durable runner reschedules quota deferrals without consuming failure attempts.
+
+Core forwards Razorpay webhooks through a typed Commerce RPC, preserving the bounded raw body and signature. Commerce verifies the signature and parses the payload. Public billing routes and the browser portal are documented in [commercial operations](COMMERCIAL_OPERATIONS.md).
