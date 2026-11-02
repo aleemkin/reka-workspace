@@ -39,7 +39,7 @@ func ComputeQueueLimits(candidates []storepractice.CandidateRow, nowMS int64, re
 func SelectTopCandidate(candidates []storepractice.CandidateRow, nowMS int64) *storepractice.CandidateRow {
 	var misconceptions []*storepractice.CandidateRow
 	var due []*storepractice.CandidateRow
-	var newCards []*storepractice.CandidateRow
+	var newNotes []*storepractice.CandidateRow
 
 	for i := range candidates {
 		c := &candidates[i]
@@ -49,7 +49,7 @@ func SelectTopCandidate(candidates []storepractice.CandidateRow, nowMS int64) *s
 		if c.ActiveMisconception {
 			misconceptions = append(misconceptions, c)
 		} else if c.Reps == 0 {
-			newCards = append(newCards, c)
+			newNotes = append(newNotes, c)
 		} else if c.DueAtMS <= nowMS {
 			due = append(due, c)
 		}
@@ -66,8 +66,8 @@ func SelectTopCandidate(candidates []storepractice.CandidateRow, nowMS int64) *s
 		return due[0]
 	}
 
-	if len(newCards) > 0 {
-		return newCards[0]
+	if len(newNotes) > 0 {
+		return newNotes[0]
 	}
 
 	return nil

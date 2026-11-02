@@ -23,13 +23,13 @@ func TestConceptScheduleAndVersions(t *testing.T) {
 	ctx := context.Background()
 
 	vaultRepo := knowledge.NewVaultRepo(db)
-	cardRepo := knowledge.NewCardRepo(db)
+	noteRepo := knowledge.NewNoteRepo(db)
 	conceptRepo := cognitive.NewConceptRepo(db)
 
 	now := int64(1700000000000)
 	_ = vaultRepo.UpsertVault(ctx, "vault_1", "Vault 1", now)
-	_ = cardRepo.UpsertCard(ctx, &knowledge.Card{
-		ID:             "card_1",
+	_ = noteRepo.UpsertNote(ctx, &knowledge.Note{
+		ID:             "note_1",
 		VaultID:        "vault_1",
 		Path:           "Bio/Cell.md",
 		Title:          "Cell",
@@ -43,7 +43,7 @@ func TestConceptScheduleAndVersions(t *testing.T) {
 
 	concept := &cognitive.Concept{
 		ID:        "cp_1",
-		CardID:    "card_1",
+		NoteID:    "note_1",
 		Key:       "mitochondria",
 		Status:    "active",
 		Position:  1,
@@ -99,7 +99,7 @@ func TestConceptScheduleAndVersions(t *testing.T) {
 		t.Fatalf("unexpected schedule: %+v", gotSched)
 	}
 
-	state, err := conceptRepo.RecomputeKnowledgeState(ctx, "card_1", now)
+	state, err := conceptRepo.RecomputeKnowledgeState(ctx, "note_1", now)
 	if err != nil {
 		t.Fatalf("RecomputeKnowledgeState: %v", err)
 	}

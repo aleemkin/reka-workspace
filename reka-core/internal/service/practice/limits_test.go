@@ -12,37 +12,37 @@ func TestComputeQueueLimits(t *testing.T) {
 	nowMS := int64(1000000)
 
 	candidates := []storepractice.CandidateRow{
-		// 1. Overdue card
+		// 1. Overdue note
 		{
 			ConceptID: "c_due", Reps: 5, DueAtMS: nowMS - 5000,
 			ActiveMisconception: false, InCooldown: false,
 		},
-		// 2. Another overdue card
+		// 2. Another overdue note
 		{
 			ConceptID: "c_due2", Reps: 3, DueAtMS: nowMS - 10000,
 			ActiveMisconception: false, InCooldown: false,
 		},
-		// 3. Misconception card
+		// 3. Misconception note
 		{
 			ConceptID: "c_miscon", Reps: 2, DueAtMS: nowMS - 1000,
 			ActiveMisconception: true, InCooldown: false,
 		},
-		// 4. New card
+		// 4. New note
 		{
 			ConceptID: "c_new", Reps: 0, DueAtMS: nowMS + 9999,
 			ActiveMisconception: false, InCooldown: false,
 		},
-		// 5. Card in cooldown
+		// 5. Note in cooldown
 		{
 			ConceptID: "c_cooldown", Reps: 1, DueAtMS: nowMS - 2000,
 			ActiveMisconception: false, InCooldown: true,
 		},
-		// 6. Future scheduled card (not due yet)
+		// 6. Future scheduled note (not due yet)
 		{
 			ConceptID: "c_future", Reps: 4, DueAtMS: nowMS + 40000,
 			ActiveMisconception: false, InCooldown: false,
 		},
-		// 7. Another future card with earlier due date
+		// 7. Another future note with earlier due date
 		{
 			ConceptID: "c_future2", Reps: 2, DueAtMS: nowMS + 20000,
 			ActiveMisconception: false, InCooldown: false,
@@ -52,13 +52,13 @@ func TestComputeQueueLimits(t *testing.T) {
 	limits := practice.ComputeQueueLimits(candidates, nowMS, 8)
 
 	if limits.DueCount != 2 {
-		t.Fatalf("expected 2 due cards, got %d", limits.DueCount)
+		t.Fatalf("expected 2 due notes, got %d", limits.DueCount)
 	}
 	if limits.MisconceptionCount != 1 {
 		t.Fatalf("expected 1 misconception, got %d", limits.MisconceptionCount)
 	}
 	if limits.NewCount != 1 {
-		t.Fatalf("expected 1 new card, got %d", limits.NewCount)
+		t.Fatalf("expected 1 new note, got %d", limits.NewCount)
 	}
 	if limits.TotalAvailable != 4 { // 2 due + 1 miscon + 1 new
 		t.Fatalf("expected 4 total available, got %d", limits.TotalAvailable)
@@ -69,7 +69,7 @@ func TestComputeQueueLimits(t *testing.T) {
 	if limits.ReviewedToday != 8 {
 		t.Fatalf("expected 8 reviewed today, got %d", limits.ReviewedToday)
 	}
-	if limits.NextDueAtMS != nowMS+9999 { // min of future due dates: new card has DueAtMS = nowMS + 9999, c_future2 has nowMS + 20000
+	if limits.NextDueAtMS != nowMS+9999 { // min of future due dates: new note has DueAtMS = nowMS + 9999, c_future2 has nowMS + 20000
 		t.Fatalf("expected next due at %d, got %d", nowMS+9999, limits.NextDueAtMS)
 	}
 }
@@ -96,17 +96,17 @@ func TestSelectTopCandidatePriority(t *testing.T) {
 	}
 	top2 := practice.SelectTopCandidate(pool2, nowMS)
 	if top2 == nil || top2.ConceptID != "c_due_urgent" {
-		t.Fatalf("expected most overdue card to be picked, got %+v", top2)
+		t.Fatalf("expected most overdue note to be picked, got %+v", top2)
 	}
 
-	// Scenario 3: New card picked when no due or misconceptions
+	// Scenario 3: New note picked when no due or misconceptions
 	pool3 := []storepractice.CandidateRow{
 		{ConceptID: "c_cooldown", Reps: 1, DueAtMS: nowMS - 10000, InCooldown: true},
 		{ConceptID: "c_new", Reps: 0},
 	}
 	top3 := practice.SelectTopCandidate(pool3, nowMS)
 	if top3 == nil || top3.ConceptID != "c_new" {
-		t.Fatalf("expected new card to be picked, got %+v", top3)
+		t.Fatalf("expected new note to be picked, got %+v", top3)
 	}
 
 	// Scenario 4: Nothing eligible (all in cooldown or future)

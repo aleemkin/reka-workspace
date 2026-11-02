@@ -24,13 +24,13 @@ func TestQuestionPracticeAndAttemptRepo(t *testing.T) {
 	ctx := context.Background()
 
 	_ = knowledge.NewVaultRepo(db).UpsertVault(ctx, "v1", "V1", 1000)
-	_ = knowledge.NewCardRepo(db).UpsertCard(ctx, &knowledge.Card{
+	_ = knowledge.NewNoteRepo(db).UpsertNote(ctx, &knowledge.Note{
 		ID: "c1", VaultID: "v1", Path: "P.md", Title: "P",
 		Lifecycle: "active", Enrolled: true, KnowledgeState: "unseen", Importance: "core",
 		LastSeenAt: 1000, UpdatedAt: 1000,
 	})
 	_ = cognitive.NewConceptRepo(db).UpsertConcept(ctx, &cognitive.Concept{
-		ID: "cp1", CardID: "c1", Key: "k1", Status: "active",
+		ID: "cp1", NoteID: "c1", Key: "k1", Status: "active",
 		Position: 1, CreatedAt: 1000, UpdatedAt: 1000,
 	})
 
@@ -45,7 +45,7 @@ func TestQuestionPracticeAndAttemptRepo(t *testing.T) {
 
 	qv := &curriculum.QuestionVersion{
 		ID: "qv1", QuestionID: "q1", Version: 1,
-		PromptText: "What is entropy?", ExpectedAnswer: "Disorder",
+		QuestionText: "What is entropy?", ExpectedAnswer: "Disorder",
 		Rubric: "[]", ConceptVersionIDs: `["cv1"]`, TimesAsked: 0, CreatedAt: 1000,
 	}
 	if err := qRepo.InsertQuestionVersion(ctx, qv); err != nil {
@@ -55,7 +55,7 @@ func TestQuestionPracticeAndAttemptRepo(t *testing.T) {
 	attRepo := practice.NewAttemptRepo(db)
 	att := &practice.Attempt{
 		ID: "att1", VaultID: "v1", ConceptID: "cp1",
-		QuestionVersionID: "qv1", CardID: "c1", InputMode: "voice",
+		QuestionVersionID: "qv1", NoteID: "c1", InputMode: "voice",
 		FeedbackMode: "immediate", PipelineState: "awaiting_input",
 		Rev: 1, Takes: 0, CreatedAt: 1000,
 	}
@@ -108,13 +108,13 @@ func TestEvaluationAndReviewLogRepo(t *testing.T) {
 	ctx := context.Background()
 
 	_ = knowledge.NewVaultRepo(db).UpsertVault(ctx, "v1", "V1", 1000)
-	_ = knowledge.NewCardRepo(db).UpsertCard(ctx, &knowledge.Card{
+	_ = knowledge.NewNoteRepo(db).UpsertNote(ctx, &knowledge.Note{
 		ID: "c1", VaultID: "v1", Path: "P.md", Title: "P",
 		Lifecycle: "active", Enrolled: true, KnowledgeState: "unseen", Importance: "core",
 		LastSeenAt: 1000, UpdatedAt: 1000,
 	})
 	_ = cognitive.NewConceptRepo(db).UpsertConcept(ctx, &cognitive.Concept{
-		ID: "cp1", CardID: "c1", Key: "k1", Status: "active",
+		ID: "cp1", NoteID: "c1", Key: "k1", Status: "active",
 		Position: 1, CreatedAt: 1000, UpdatedAt: 1000,
 	})
 	_ = curriculum.NewQuestionRepo(db).InsertQuestion(ctx, &curriculum.Question{
@@ -123,11 +123,11 @@ func TestEvaluationAndReviewLogRepo(t *testing.T) {
 	})
 	_ = curriculum.NewQuestionRepo(db).InsertQuestionVersion(ctx, &curriculum.QuestionVersion{
 		ID: "qv1", QuestionID: "q1", Version: 1,
-		PromptText: "Q", ExpectedAnswer: "A", Rubric: "[]",
+		QuestionText: "Q", ExpectedAnswer: "A", Rubric: "[]",
 		ConceptVersionIDs: `["cv1"]`, TimesAsked: 0, CreatedAt: 1000,
 	})
 	_ = practice.NewAttemptRepo(db).InsertAttempt(ctx, &practice.Attempt{
-		ID: "att1", VaultID: "v1", ConceptID: "cp1", QuestionVersionID: "qv1", CardID: "c1",
+		ID: "att1", VaultID: "v1", ConceptID: "cp1", QuestionVersionID: "qv1", NoteID: "c1",
 		InputMode: "voice", FeedbackMode: "immediate", PipelineState: "evaluated", Rev: 1, Takes: 1, CreatedAt: 1000,
 	})
 
@@ -182,13 +182,13 @@ func TestPracticeCandidateCooldownAndReviewCount(t *testing.T) {
 	ctx := context.Background()
 
 	_ = knowledge.NewVaultRepo(db).UpsertVault(ctx, "v1", "V1", 1000)
-	_ = knowledge.NewCardRepo(db).UpsertCard(ctx, &knowledge.Card{
+	_ = knowledge.NewNoteRepo(db).UpsertNote(ctx, &knowledge.Note{
 		ID: "c1", VaultID: "v1", Path: "P.md", Title: "P",
 		Lifecycle: "active", Enrolled: true, KnowledgeState: "unseen", Importance: "core",
 		LastSeenAt: 1000, UpdatedAt: 1000,
 	})
 	_ = cognitive.NewConceptRepo(db).UpsertConcept(ctx, &cognitive.Concept{
-		ID: "cp1", CardID: "c1", Key: "k1", Status: "active",
+		ID: "cp1", NoteID: "c1", Key: "k1", Status: "active",
 		CurrentVersionID: "cv1", Position: 1, CreatedAt: 1000, UpdatedAt: 1000,
 	})
 	_ = cognitive.NewConceptRepo(db).InsertConceptVersion(ctx, &cognitive.ConceptVersion{

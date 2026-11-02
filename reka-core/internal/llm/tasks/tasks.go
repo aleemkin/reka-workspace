@@ -74,7 +74,7 @@ func GenerateQuestion(
 	primary taskmodels.ConceptContext,
 	related []taskmodels.ConceptContext,
 ) (*taskmodels.QuestionResponse, error) {
-	return provider.GeneratePrompt(ctx, modelName, qtype, primary, related)
+	return provider.GenerateQuestion(ctx, modelName, qtype, primary, related)
 }
 
 // JudgeAnswer evaluates a learner's spoken response transcript against rubric criteria.

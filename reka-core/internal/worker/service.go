@@ -21,7 +21,7 @@ type Service struct {
 	practiceRepo  *practice.PracticeRepo
 	questionRepo  *curriculum.QuestionRepo
 	conceptRepo   *cognitive.ConceptRepo
-	cardRepo      *knowledge.CardRepo
+	noteRepo      *knowledge.NoteRepo
 	evalRepo      *practice.EvaluationRepo
 	reviewLogRepo *practice.ReviewLogRepo
 	vaultRepo     *knowledge.VaultRepo
@@ -35,7 +35,7 @@ type Service struct {
 	reconcileSvc  *reconcile.Service
 
 	ingestionWorker  *IngestionWorker
-	promptWorker     *PromptWorker
+	questionWorker   *QuestionWorker
 	evaluationWorker *EvaluationWorker
 }
 
@@ -54,8 +54,8 @@ func NewService(cfg Config) *Service {
 		if cfg.ConceptRepo == nil {
 			cfg.ConceptRepo = cfg.Store.Concepts()
 		}
-		if cfg.CardRepo == nil {
-			cfg.CardRepo = cfg.Store.Cards()
+		if cfg.NoteRepo == nil {
+			cfg.NoteRepo = cfg.Store.Notes()
 		}
 		if cfg.EvaluationRepo == nil {
 			cfg.EvaluationRepo = cfg.Store.Evaluations()
@@ -77,12 +77,12 @@ func NewService(cfg Config) *Service {
 		cfg.IDGen = model.NewULIDGen()
 	}
 
-	s := &Service{
+	service := &Service{
 		attemptRepo:   cfg.AttemptRepo,
 		practiceRepo:  cfg.PracticeRepo,
 		questionRepo:  cfg.QuestionRepo,
 		conceptRepo:   cfg.ConceptRepo,
-		cardRepo:      cfg.CardRepo,
+		noteRepo:      cfg.NoteRepo,
 		evalRepo:      cfg.EvaluationRepo,
 		reviewLogRepo: cfg.ReviewLogRepo,
 		vaultRepo:     cfg.VaultRepo,
@@ -96,46 +96,46 @@ func NewService(cfg Config) *Service {
 		reconcileSvc:  cfg.ReconcileSvc,
 	}
 
-	s.ingestionWorker = NewIngestionWorker(s)
-	s.promptWorker = NewPromptWorker(s)
-	s.evaluationWorker = NewEvaluationWorker(s)
+	service.ingestionWorker = NewIngestionWorker(service)
+	service.questionWorker = NewQuestionWorker(service)
+	service.evaluationWorker = NewEvaluationWorker(service)
 
-	return s
+	return service
 }
 
 // Register registers all job handlers onto the background job runner.
-func (s *Service) Register(runner *jobs.Runner) {
-	runner.RegisterHandler("extract_card", s.HandleExtractCard)
-	runner.RegisterHandler("evaluate_attempt", s.HandleEvaluateAttempt)
-	runner.RegisterHandler("generate_questions", s.HandleGenerateQuestions)
+func (service *Service) Register(runner *jobs.Runner) {
+	runner.RegisterHandler("extract_note", service.HandleExtractNote)
+	runner.RegisterHandler("evaluate_attempt", service.HandleEvaluateAttempt)
+	runner.RegisterHandler("generate_questions", service.HandleGenerateQuestions)
 }
 
 // IngestionWorker returns the dedicated IngestionWorker.
-func (s *Service) IngestionWorker() *IngestionWorker {
-	return s.ingestionWorker
+func (service *Service) IngestionWorker() *IngestionWorker {
+	return service.ingestionWorker
 }
 
-// PromptWorker returns the dedicated PromptWorker.
-func (s *Service) PromptWorker() *PromptWorker {
-	return s.promptWorker
+// QuestionWorker returns the dedicated QuestionWorker.
+func (service *Service) QuestionWorker() *QuestionWorker {
+	return service.questionWorker
 }
 
 // EvaluationWorker returns the dedicated EvaluationWorker.
-func (s *Service) EvaluationWorker() *EvaluationWorker {
-	return s.evaluationWorker
+func (service *Service) EvaluationWorker() *EvaluationWorker {
+	return service.evaluationWorker
 }
 
-// HandleExtractCard delegates to IngestionWorker.
-func (s *Service) HandleExtractCard(ctx context.Context, payload []byte) error {
-	return s.ingestionWorker.HandleExtractCard(ctx, payload)
+// HandleExtractNote delegates to IngestionWorker.
+func (service *Service) HandleExtractNote(ctx context.Context, payload []byte) error {
+	return service.ingestionWorker.HandleExtractNote(ctx, payload)
 }
 
-// HandleGenerateQuestions delegates to PromptWorker.
-func (s *Service) HandleGenerateQuestions(ctx context.Context, payload []byte) error {
-	return s.promptWorker.HandleGenerateQuestions(ctx, payload)
+// HandleGenerateQuestions delegates to QuestionWorker.
+func (service *Service) HandleGenerateQuestions(ctx context.Context, payload []byte) error {
+	return service.questionWorker.HandleGenerateQuestions(ctx, payload)
 }
 
 // HandleEvaluateAttempt delegates to EvaluationWorker.
-func (s *Service) HandleEvaluateAttempt(ctx context.Context, payload []byte) error {
-	return s.evaluationWorker.HandleEvaluateAttempt(ctx, payload)
+func (service *Service) HandleEvaluateAttempt(ctx context.Context, payload []byte) error {
+	return service.evaluationWorker.HandleEvaluateAttempt(ctx, payload)
 }

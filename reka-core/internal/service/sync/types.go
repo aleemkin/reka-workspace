@@ -11,7 +11,7 @@ type ManifestNote struct {
 
 // ManifestRequest holds the parameters for client vault manifest synchronization.
 type ManifestRequest struct {
-	Full  bool           `json:"full"`  // True if full snapshot; unlisted cards will be archived
+	Full  bool           `json:"full"`  // True if full snapshot; unlisted notes will be archived
 	Notes []ManifestNote `json:"notes"` // Current client note inventory
 }
 
@@ -36,35 +36,29 @@ type NoteUploadItem struct {
 type NoteUploadResult struct {
 	Status     string `json:"status"`                // "created", "updated", "unchanged", or "ignored"
 	Path       string `json:"path"`                  // Note path
-	CardID     string `json:"card_id"`               // Assigned or existing card ID
+	NoteID     string `json:"note_id"`               // Assigned or existing note ID
 	RevisionID string `json:"revision_id,omitempty"` // ID of newly created revision
 	Error      string `json:"error,omitempty"`       // Error message if processing failed
 }
 
-// ExtractCardJobPayload is the JSON payload for the asynchronous `extract_card` job.
-type ExtractCardJobPayload struct {
-	CardID     string `json:"card_id"`     // Card primary key
+// ExtractNoteJobPayload is the JSON payload for the asynchronous `extract_note` job.
+type ExtractNoteJobPayload struct {
+	NoteID     string `json:"note_id"`     // Note primary key
 	RevisionID string `json:"revision_id"` // Revision to extract concepts from
-	VaultID    string `json:"vault_id"`    // Vault containing the card
+	VaultID    string `json:"vault_id"`    // Vault containing the note
 }
-
-// IngestNoteJobPayload is a domain-aligned alias for ExtractCardJobPayload.
-type IngestNoteJobPayload = ExtractCardJobPayload
 
 // RenameResponse holds the result of renaming or moving a note.
 type RenameResponse struct {
-	CardID   string `json:"card_id"`  // Card ID whose path was updated
+	NoteID   string `json:"note_id"`  // Note ID whose path was updated
 	Path     string `json:"path"`     // New note path
-	Relinked bool   `json:"relinked"` // True if relinked from an archived card via MinHash
+	Relinked bool   `json:"relinked"` // True if relinked from an archived note via MinHash
 }
 
-// CardPatch holds optional fields for updating card metadata.
-type CardPatch struct {
+// NotePatch holds optional fields for updating note metadata.
+type NotePatch struct {
 	Importance      *string `json:"importance,omitempty"`        // "core", "supporting", or "detail"
 	Enrolled        *bool   `json:"enrolled,omitempty"`          // Enrolled for spaced repetition
 	MarkedForReview *bool   `json:"marked_for_review,omitempty"` // Flagged for manual attention
 	Lifecycle       *string `json:"lifecycle,omitempty"`         // "active", "excluded", "archived"
 }
-
-// NotePatch is a domain-aligned alias for CardPatch.
-type NotePatch = CardPatch

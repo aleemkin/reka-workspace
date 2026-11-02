@@ -4,7 +4,7 @@ package practice
 // CandidateRow represents an eligible candidate concept loaded for practice session selection.
 type CandidateRow struct {
 	ConceptID           string  `json:"concept_id"`
-	CardID              string  `json:"card_id"`
+	NoteID              string  `json:"note_id"`
 	Position            int     `json:"position"`
 	Stability           float64 `json:"stability"`
 	Difficulty          float64 `json:"difficulty"`
@@ -20,15 +20,15 @@ type CandidateRow struct {
 	Statement           string  `json:"statement"`
 	KeyTermsJSON        string  `json:"key_terms"`
 	AnchorsJSON         string  `json:"anchors"`
-	CardTitle           string  `json:"card_title"`
-	CardPath            string  `json:"card_path"`
+	NoteTitle           string  `json:"note_title"`
+	NotePath            string  `json:"note_path"`
 	InCooldown          bool    `json:"in_cooldown"`
 }
 
 // CandidateFilter configures candidate retrieval filtering.
 type CandidateFilter struct {
 	VaultID    string
-	CardIDs    []string
+	NoteIDs    []string
 	NowMS      int64
 	CooldownMS int64
 }
@@ -39,7 +39,7 @@ type Attempt struct {
 	VaultID           string  `json:"vault_id"`
 	ConceptID         string  `json:"concept_id"`
 	QuestionVersionID string  `json:"question_version_id"`
-	CardID            string  `json:"card_id"`
+	NoteID            string  `json:"note_id"`
 	InputMode         string  `json:"input_mode"`
 	FeedbackMode      string  `json:"feedback_mode"`
 	PipelineState     string  `json:"pipeline_state"`
@@ -142,9 +142,9 @@ type PracticeHistoryEntry struct {
 	AttemptID      *string `json:"attempt_id,omitempty"`
 	ConceptID      string  `json:"concept_id"`
 	ConceptTitle   string  `json:"concept_title"`
-	CardID         string  `json:"card_id"`
-	CardTitle      string  `json:"card_title"`
-	QuestionPrompt string  `json:"question_prompt"`
+	NoteID         string  `json:"note_id"`
+	NoteTitle      string  `json:"note_title"`
+	QuestionText   string  `json:"question_text"`
 	QType          string  `json:"qtype"`
 	Rating         int     `json:"rating"`
 	StateBefore    string  `json:"state_before"`
@@ -161,7 +161,7 @@ type PracticeHistoryFilter struct {
 	Limit   int
 }
 
-// DailyForecast represents projected card due volume for a specific calendar date.
+// DailyForecast represents projected note due volume for a specific calendar date.
 type DailyForecast struct {
 	Date     string `json:"date"`
 	DueCount int    `json:"due_count"`
@@ -171,7 +171,7 @@ type DailyForecast struct {
 type StrugglingConcept struct {
 	ConceptID    string  `json:"concept_id"`
 	ConceptTitle string  `json:"concept_title"`
-	CardTitle    string  `json:"card_title"`
+	NoteTitle    string  `json:"note_title"`
 	Lapses       int     `json:"lapses"`
 	Stability    float64 `json:"stability"`
 }

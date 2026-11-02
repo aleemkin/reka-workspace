@@ -4,7 +4,7 @@ package notes
 // required to evaluate identity matches during note revision reconciliation.
 type ExistingConceptInfo struct {
 	ID        string // Unique concept ID (ULID)
-	Key       string // Stable slug key within the card
+	Key       string // Stable slug key within the note
 	Title     string // Current concept title
 	Statement string // Current statement text from latest concept_version
 	Status    string // Lifecycle status: "active" or "retired"

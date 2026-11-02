@@ -1,10 +1,10 @@
 // Package cognitive manages persistence for atomic concepts, versioned definitions, and FSRS spaced repetition schedules.
 package cognitive
 
-// Concept is a distinct, atomic learning element extracted from a card note.
+// Concept is a distinct, atomic learning element extracted from a note note.
 type Concept struct {
 	ID               string `json:"id"`                 // Unique concept ULID
-	CardID           string `json:"card_id"`            // Parent card note ULID
+	NoteID           string `json:"note_id"`            // Parent note note ULID
 	Key              string `json:"key"`                // Human-readable slug unique within note (e.g. "calvin-cycle")
 	Status           string `json:"status"`             // "active", "suspended", or "retired"
 	CurrentVersionID string `json:"current_version_id"` // FK to active concept_version
@@ -25,7 +25,7 @@ type ConceptVersion struct {
 	KeyTerms         string `json:"key_terms"`          // JSON array of required terminology strings
 	Anchors          string `json:"anchors"`            // JSON array of source quotes and headings
 	ChangeKind       string `json:"change_kind"`        // "initial", "minor", or "major"
-	SourceRevisionID string `json:"source_revision_id"` // Card revision ULID that introduced this change
+	SourceRevisionID string `json:"source_revision_id"` // Note revision ULID that introduced this change
 	CreatedAt        int64  `json:"created_at"`         // Creation timestamp
 }
 
@@ -49,6 +49,3 @@ type ConceptSchedule struct {
 	MisconceptionClearStreak int     `json:"misconception_clear_streak"` // Consecutive Good reviews (2 needed to clear)
 	UpdatedAt                int64   `json:"updated_at"`                 // Timestamp of last schedule update
 }
-
-// MemorySchedule is the domain-aligned alias for ConceptSchedule.
-type MemorySchedule = ConceptSchedule

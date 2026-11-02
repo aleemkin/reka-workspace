@@ -18,7 +18,7 @@ Schema changes run explicitly through Core migration, Commerce migration and dep
 
 ## Learning and transport
 
-A job persists its model, tariff and task version. `learning-v1` selects the prompt/validation/repair behavior moved from Core. Inference derives a stable logical call ID for each initial or repair step, preserving checkpoint replay. Unsupported versions are rejected before provider execution.
+A job persists its model, tariff and task version. `learning-v2` selects the prompt/validation/repair behavior moved from Core. Inference derives a stable logical call ID for each initial or repair step, preserving checkpoint replay. Unsupported versions are rejected before provider execution.
 
 All internal APIs use named protobuf RPCs with typed request/response fields and explicit role authorization. Money is int64. Core forwards webhook body bytes and the signature exactly; Commerce verifies the raw-body signature before JSON parsing.
 

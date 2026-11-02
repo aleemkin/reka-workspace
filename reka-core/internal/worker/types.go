@@ -21,7 +21,7 @@ type Config struct {
 	PracticeRepo   *practice.PracticeRepo
 	QuestionRepo   *curriculum.QuestionRepo
 	ConceptRepo    *cognitive.ConceptRepo
-	CardRepo       *knowledge.CardRepo
+	NoteRepo       *knowledge.NoteRepo
 	EvaluationRepo *practice.EvaluationRepo
 	ReviewLogRepo  *practice.ReviewLogRepo
 	VaultRepo      *knowledge.VaultRepo

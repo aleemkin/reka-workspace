@@ -29,7 +29,7 @@ type JSONRequest struct {
 	Schema          any     // Optional JSON Schema object enforcing output structure
 	Temperature     float64 // Sampling temperature (0.0 for deterministic evaluation, 0.1-0.3 for extraction)
 	MaxOutputTokens int     // Maximum output generation token limit
-	Purpose         string  // Diagnostic purpose tag: "extract_card", "generate_questions", "evaluate_attempt"
+	Purpose         string  // Diagnostic purpose tag: "extract_note", "generate_questions", "evaluate_attempt"
 }
 
 // Usage captures token consumption and round-trip latency for billing and rate control.

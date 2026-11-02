@@ -1,4 +1,4 @@
-// Package knowledge_test tests vault and card storage repositories.
+// Package knowledge_test tests vault and note storage repositories.
 package knowledge_test
 
 import (
@@ -94,17 +94,17 @@ func TestVaultAndSettingsRepo(t *testing.T) {
 	}
 }
 
-func TestCardAndRevisionRepo(t *testing.T) {
+func TestNoteAndRevisionRepo(t *testing.T) {
 	db := setupTestDB(t)
 	ctx := context.Background()
 	vaultRepo := knowledge.NewVaultRepo(db)
-	cardRepo := knowledge.NewCardRepo(db)
+	noteRepo := knowledge.NewNoteRepo(db)
 
 	now := int64(1700000000000)
 	_ = vaultRepo.UpsertVault(ctx, "vault_1", "Vault 1", now)
 
-	card := &knowledge.Card{
-		ID:             "card_1",
+	note := &knowledge.Note{
+		ID:             "note_1",
 		VaultID:        "vault_1",
 		Path:           "Physics/Thermodynamics.md",
 		Title:          "Thermodynamics",
@@ -115,13 +115,13 @@ func TestCardAndRevisionRepo(t *testing.T) {
 		LastSeenAt:     now,
 		UpdatedAt:      now,
 	}
-	if err := cardRepo.UpsertCard(ctx, card); err != nil {
-		t.Fatalf("UpsertCard: %v", err)
+	if err := noteRepo.UpsertNote(ctx, note); err != nil {
+		t.Fatalf("UpsertNote: %v", err)
 	}
 
-	rev := &knowledge.CardRevision{
+	rev := &knowledge.NoteRevision{
 		ID:              "rev_1",
-		CardID:          "card_1",
+		NoteID:          "note_1",
 		RawHash:         "raw123",
 		SemanticHash:    "sem123",
 		WordCount:       250,
@@ -131,23 +131,23 @@ func TestCardAndRevisionRepo(t *testing.T) {
 		ObservedAt:      now,
 		ExtractionState: "pending",
 	}
-	if err := cardRepo.InsertRevision(ctx, rev); err != nil {
+	if err := noteRepo.InsertRevision(ctx, rev); err != nil {
 		t.Fatalf("InsertRevision: %v", err)
 	}
 
-	if err := cardRepo.UpdateCardCurrentRevision(ctx, "card_1", "rev_1", now); err != nil {
-		t.Fatalf("UpdateCardCurrentRevision: %v", err)
+	if err := noteRepo.UpdateNoteCurrentRevision(ctx, "note_1", "rev_1", now); err != nil {
+		t.Fatalf("UpdateNoteCurrentRevision: %v", err)
 	}
 
-	gotCard, err := cardRepo.GetCardByID(ctx, "card_1")
+	gotNote, err := noteRepo.GetNoteByID(ctx, "note_1")
 	if err != nil {
-		t.Fatalf("GetCardByID: %v", err)
+		t.Fatalf("GetNoteByID: %v", err)
 	}
-	if gotCard.Title != "Thermodynamics" || *gotCard.CurrentRevisionID != "rev_1" {
-		t.Fatalf("unexpected card: %+v", gotCard)
+	if gotNote.Title != "Thermodynamics" || *gotNote.CurrentRevisionID != "rev_1" {
+		t.Fatalf("unexpected note: %+v", gotNote)
 	}
 
-	latestRev, err := cardRepo.GetLatestRevision(ctx, "card_1")
+	latestRev, err := noteRepo.GetLatestRevision(ctx, "note_1")
 	if err != nil {
 		t.Fatalf("GetLatestRevision: %v", err)
 	}

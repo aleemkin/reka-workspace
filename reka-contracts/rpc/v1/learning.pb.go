@@ -7,11 +7,12 @@
 package v1
 
 import (
-	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
-	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
+
+	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
+	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 )
 
 const (
@@ -97,7 +98,7 @@ func (x *ExtractConceptsRequest) GetExisting() []*ExistingConceptRef {
 	return nil
 }
 
-type GeneratePromptRequest struct {
+type GenerateQuestionRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Identity      *Identity              `protobuf:"bytes,1,opt,name=identity,proto3" json:"identity,omitempty"`
 	TaskVersion   string                 `protobuf:"bytes,2,opt,name=task_version,json=taskVersion,proto3" json:"task_version,omitempty"`
@@ -108,20 +109,20 @@ type GeneratePromptRequest struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *GeneratePromptRequest) Reset() {
-	*x = GeneratePromptRequest{}
+func (x *GenerateQuestionRequest) Reset() {
+	*x = GenerateQuestionRequest{}
 	mi := &file_rpc_v1_learning_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GeneratePromptRequest) String() string {
+func (x *GenerateQuestionRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GeneratePromptRequest) ProtoMessage() {}
+func (*GenerateQuestionRequest) ProtoMessage() {}
 
-func (x *GeneratePromptRequest) ProtoReflect() protoreflect.Message {
+func (x *GenerateQuestionRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_rpc_v1_learning_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -133,40 +134,40 @@ func (x *GeneratePromptRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GeneratePromptRequest.ProtoReflect.Descriptor instead.
-func (*GeneratePromptRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use GenerateQuestionRequest.ProtoReflect.Descriptor instead.
+func (*GenerateQuestionRequest) Descriptor() ([]byte, []int) {
 	return file_rpc_v1_learning_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *GeneratePromptRequest) GetIdentity() *Identity {
+func (x *GenerateQuestionRequest) GetIdentity() *Identity {
 	if x != nil {
 		return x.Identity
 	}
 	return nil
 }
 
-func (x *GeneratePromptRequest) GetTaskVersion() string {
+func (x *GenerateQuestionRequest) GetTaskVersion() string {
 	if x != nil {
 		return x.TaskVersion
 	}
 	return ""
 }
 
-func (x *GeneratePromptRequest) GetQtype() string {
+func (x *GenerateQuestionRequest) GetQtype() string {
 	if x != nil {
 		return x.Qtype
 	}
 	return ""
 }
 
-func (x *GeneratePromptRequest) GetPrimary() *ConceptContext {
+func (x *GenerateQuestionRequest) GetPrimary() *ConceptContext {
 	if x != nil {
 		return x.Primary
 	}
 	return nil
 }
 
-func (x *GeneratePromptRequest) GetRelated() []*ConceptContext {
+func (x *GenerateQuestionRequest) GetRelated() []*ConceptContext {
 	if x != nil {
 		return x.Related
 	}
@@ -789,8 +790,7 @@ type QuestionResponse struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	Model            string                 `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
 	QType            string                 `protobuf:"bytes,2,opt,name=q_type,json=qType,proto3" json:"q_type,omitempty"`
-	PromptText       string                 `protobuf:"bytes,3,opt,name=prompt_text,json=promptText,proto3" json:"prompt_text,omitempty"`
-	Prompt           string                 `protobuf:"bytes,4,opt,name=prompt,proto3" json:"prompt,omitempty"`
+	QuestionText     string                 `protobuf:"bytes,3,opt,name=question_text,json=questionText,proto3" json:"question_text,omitempty"`
 	ExpectedAnswer   string                 `protobuf:"bytes,5,opt,name=expected_answer,json=expectedAnswer,proto3" json:"expected_answer,omitempty"`
 	Rubric           []*RubricPoint         `protobuf:"bytes,6,rep,name=rubric,proto3" json:"rubric,omitempty"`
 	EstAnswerSeconds int64                  `protobuf:"varint,7,opt,name=est_answer_seconds,json=estAnswerSeconds,proto3" json:"est_answer_seconds,omitempty"`
@@ -842,16 +842,9 @@ func (x *QuestionResponse) GetQType() string {
 	return ""
 }
 
-func (x *QuestionResponse) GetPromptText() string {
+func (x *QuestionResponse) GetQuestionText() string {
 	if x != nil {
-		return x.PromptText
-	}
-	return ""
-}
-
-func (x *QuestionResponse) GetPrompt() string {
-	if x != nil {
-		return x.Prompt
+		return x.QuestionText
 	}
 	return ""
 }
@@ -879,7 +872,7 @@ func (x *QuestionResponse) GetEstAnswerSeconds() int64 {
 
 type JudgeInput struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
-	PromptText     string                 `protobuf:"bytes,1,opt,name=prompt_text,json=promptText,proto3" json:"prompt_text,omitempty"`
+	QuestionText   string                 `protobuf:"bytes,1,opt,name=question_text,json=questionText,proto3" json:"question_text,omitempty"`
 	ExpectedAnswer string                 `protobuf:"bytes,2,opt,name=expected_answer,json=expectedAnswer,proto3" json:"expected_answer,omitempty"`
 	Rubric         []*RubricPoint         `protobuf:"bytes,3,rep,name=rubric,proto3" json:"rubric,omitempty"`
 	SourceExcerpts map[string]string      `protobuf:"bytes,4,rep,name=source_excerpts,json=sourceExcerpts,proto3" json:"source_excerpts,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
@@ -919,9 +912,9 @@ func (*JudgeInput) Descriptor() ([]byte, []int) {
 	return file_rpc_v1_learning_proto_rawDescGZIP(), []int{12}
 }
 
-func (x *JudgeInput) GetPromptText() string {
+func (x *JudgeInput) GetQuestionText() string {
 	if x != nil {
-		return x.PromptText
+		return x.QuestionText
 	}
 	return ""
 }
@@ -1300,8 +1293,8 @@ const file_rpc_v1_learning_proto_rawDesc = "" +
 	"\n" +
 	"note_title\x18\x03 \x01(\tR\tnoteTitle\x12:\n" +
 	"\bsections\x18\x04 \x03(\v2\x1e.reka.internal.v1.SectionInputR\bsections\x12@\n" +
-	"\bexisting\x18\x05 \x03(\v2$.reka.internal.v1.ExistingConceptRefR\bexisting\"\x80\x02\n" +
-	"\x15GeneratePromptRequest\x126\n" +
+	"\bexisting\x18\x05 \x03(\v2$.reka.internal.v1.ExistingConceptRefR\bexisting\"\x82\x02\n" +
+	"\x17GenerateQuestionRequest\x126\n" +
 	"\bidentity\x18\x01 \x01(\v2\x1a.reka.internal.v1.IdentityR\bidentity\x12!\n" +
 	"\ftask_version\x18\x02 \x01(\tR\vtaskVersion\x12\x14\n" +
 	"\x05qtype\x18\x03 \x01(\tR\x05qtype\x12:\n" +
@@ -1359,20 +1352,17 @@ const file_rpc_v1_learning_proto_rawDesc = "" +
 	"\x06weight\x18\x05 \x01(\x03R\x06weight\x12\x1a\n" +
 	"\brequired\x18\x06 \x01(\bR\brequired\x12\x1f\n" +
 	"\vconcept_key\x18\a \x01(\tR\n" +
-	"conceptKey\"\x86\x02\n" +
+	"conceptKey\"\xf2\x01\n" +
 	"\x10QuestionResponse\x12\x14\n" +
 	"\x05model\x18\x01 \x01(\tR\x05model\x12\x15\n" +
-	"\x06q_type\x18\x02 \x01(\tR\x05qType\x12\x1f\n" +
-	"\vprompt_text\x18\x03 \x01(\tR\n" +
-	"promptText\x12\x16\n" +
-	"\x06prompt\x18\x04 \x01(\tR\x06prompt\x12'\n" +
+	"\x06q_type\x18\x02 \x01(\tR\x05qType\x12#\n" +
+	"\rquestion_text\x18\x03 \x01(\tR\fquestionText\x12'\n" +
 	"\x0fexpected_answer\x18\x05 \x01(\tR\x0eexpectedAnswer\x125\n" +
 	"\x06rubric\x18\x06 \x03(\v2\x1d.reka.internal.v1.RubricPointR\x06rubric\x12,\n" +
-	"\x12est_answer_seconds\x18\a \x01(\x03R\x10estAnswerSeconds\"\xf1\x02\n" +
+	"\x12est_answer_seconds\x18\a \x01(\x03R\x10estAnswerSeconds\"\xf5\x02\n" +
 	"\n" +
-	"JudgeInput\x12\x1f\n" +
-	"\vprompt_text\x18\x01 \x01(\tR\n" +
-	"promptText\x12'\n" +
+	"JudgeInput\x12#\n" +
+	"\rquestion_text\x18\x01 \x01(\tR\fquestionText\x12'\n" +
 	"\x0fexpected_answer\x18\x02 \x01(\tR\x0eexpectedAnswer\x125\n" +
 	"\x06rubric\x18\x03 \x03(\v2\x1d.reka.internal.v1.RubricPointR\x06rubric\x12Y\n" +
 	"\x0fsource_excerpts\x18\x04 \x03(\v20.reka.internal.v1.JudgeInput.SourceExcerptsEntryR\x0esourceExcerpts\x12\x1e\n" +
@@ -1411,10 +1401,10 @@ const file_rpc_v1_learning_proto_rawDesc = "" +
 	"\x0ffeedback_spoken\x18\b \x01(\tR\x0efeedbackSpoken\x12'\n" +
 	"\x0fspoken_feedback\x18\t \x01(\tR\x0espokenFeedback\x12\x1b\n" +
 	"\tno_answer\x18\n" +
-	" \x01(\bR\bnoAnswer2\xa9\x02\n" +
+	" \x01(\bR\bnoAnswer2\xad\x02\n" +
 	"\rLanguageModel\x12a\n" +
-	"\x0fExtractConcepts\x12(.reka.internal.v1.ExtractConceptsRequest\x1a$.reka.internal.v1.ExtractionResponse\x12]\n" +
-	"\x0eGeneratePrompt\x12'.reka.internal.v1.GeneratePromptRequest\x1a\".reka.internal.v1.QuestionResponse\x12V\n" +
+	"\x0fExtractConcepts\x12(.reka.internal.v1.ExtractConceptsRequest\x1a$.reka.internal.v1.ExtractionResponse\x12a\n" +
+	"\x10GenerateQuestion\x12).reka.internal.v1.GenerateQuestionRequest\x1a\".reka.internal.v1.QuestionResponse\x12V\n" +
 	"\fJudgeAttempt\x12%.reka.internal.v1.JudgeAttemptRequest\x1a\x1f.reka.internal.v1.JudgeResponseB.Z,github.com/aleemkin/reka-contracts/rpc/v1;v1b\x06proto3"
 
 var (
@@ -1431,33 +1421,33 @@ func file_rpc_v1_learning_proto_rawDescGZIP() []byte {
 
 var file_rpc_v1_learning_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_rpc_v1_learning_proto_goTypes = []any{
-	(*ExtractConceptsRequest)(nil), // 0: reka.internal.v1.ExtractConceptsRequest
-	(*GeneratePromptRequest)(nil),  // 1: reka.internal.v1.GeneratePromptRequest
-	(*JudgeAttemptRequest)(nil),    // 2: reka.internal.v1.JudgeAttemptRequest
-	(*KeyTerm)(nil),                // 3: reka.internal.v1.KeyTerm
-	(*AnchorQuote)(nil),            // 4: reka.internal.v1.AnchorQuote
-	(*ExtractedConcept)(nil),       // 5: reka.internal.v1.ExtractedConcept
-	(*SectionInput)(nil),           // 6: reka.internal.v1.SectionInput
-	(*ExistingConceptRef)(nil),     // 7: reka.internal.v1.ExistingConceptRef
-	(*ExtractionResponse)(nil),     // 8: reka.internal.v1.ExtractionResponse
-	(*ConceptContext)(nil),         // 9: reka.internal.v1.ConceptContext
-	(*RubricPoint)(nil),            // 10: reka.internal.v1.RubricPoint
-	(*QuestionResponse)(nil),       // 11: reka.internal.v1.QuestionResponse
-	(*JudgeInput)(nil),             // 12: reka.internal.v1.JudgeInput
-	(*RubricInput)(nil),            // 13: reka.internal.v1.RubricInput
-	(*PointVerdict)(nil),           // 14: reka.internal.v1.PointVerdict
-	(*Contradiction)(nil),          // 15: reka.internal.v1.Contradiction
-	(*JudgeResponse)(nil),          // 16: reka.internal.v1.JudgeResponse
-	nil,                            // 17: reka.internal.v1.JudgeInput.SourceExcerptsEntry
-	(*Identity)(nil),               // 18: reka.internal.v1.Identity
+	(*ExtractConceptsRequest)(nil),  // 0: reka.internal.v1.ExtractConceptsRequest
+	(*GenerateQuestionRequest)(nil), // 1: reka.internal.v1.GenerateQuestionRequest
+	(*JudgeAttemptRequest)(nil),     // 2: reka.internal.v1.JudgeAttemptRequest
+	(*KeyTerm)(nil),                 // 3: reka.internal.v1.KeyTerm
+	(*AnchorQuote)(nil),             // 4: reka.internal.v1.AnchorQuote
+	(*ExtractedConcept)(nil),        // 5: reka.internal.v1.ExtractedConcept
+	(*SectionInput)(nil),            // 6: reka.internal.v1.SectionInput
+	(*ExistingConceptRef)(nil),      // 7: reka.internal.v1.ExistingConceptRef
+	(*ExtractionResponse)(nil),      // 8: reka.internal.v1.ExtractionResponse
+	(*ConceptContext)(nil),          // 9: reka.internal.v1.ConceptContext
+	(*RubricPoint)(nil),             // 10: reka.internal.v1.RubricPoint
+	(*QuestionResponse)(nil),        // 11: reka.internal.v1.QuestionResponse
+	(*JudgeInput)(nil),              // 12: reka.internal.v1.JudgeInput
+	(*RubricInput)(nil),             // 13: reka.internal.v1.RubricInput
+	(*PointVerdict)(nil),            // 14: reka.internal.v1.PointVerdict
+	(*Contradiction)(nil),           // 15: reka.internal.v1.Contradiction
+	(*JudgeResponse)(nil),           // 16: reka.internal.v1.JudgeResponse
+	nil,                             // 17: reka.internal.v1.JudgeInput.SourceExcerptsEntry
+	(*Identity)(nil),                // 18: reka.internal.v1.Identity
 }
 var file_rpc_v1_learning_proto_depIdxs = []int32{
 	18, // 0: reka.internal.v1.ExtractConceptsRequest.identity:type_name -> reka.internal.v1.Identity
 	6,  // 1: reka.internal.v1.ExtractConceptsRequest.sections:type_name -> reka.internal.v1.SectionInput
 	7,  // 2: reka.internal.v1.ExtractConceptsRequest.existing:type_name -> reka.internal.v1.ExistingConceptRef
-	18, // 3: reka.internal.v1.GeneratePromptRequest.identity:type_name -> reka.internal.v1.Identity
-	9,  // 4: reka.internal.v1.GeneratePromptRequest.primary:type_name -> reka.internal.v1.ConceptContext
-	9,  // 5: reka.internal.v1.GeneratePromptRequest.related:type_name -> reka.internal.v1.ConceptContext
+	18, // 3: reka.internal.v1.GenerateQuestionRequest.identity:type_name -> reka.internal.v1.Identity
+	9,  // 4: reka.internal.v1.GenerateQuestionRequest.primary:type_name -> reka.internal.v1.ConceptContext
+	9,  // 5: reka.internal.v1.GenerateQuestionRequest.related:type_name -> reka.internal.v1.ConceptContext
 	18, // 6: reka.internal.v1.JudgeAttemptRequest.identity:type_name -> reka.internal.v1.Identity
 	12, // 7: reka.internal.v1.JudgeAttemptRequest.input:type_name -> reka.internal.v1.JudgeInput
 	3,  // 8: reka.internal.v1.ExtractedConcept.key_terms:type_name -> reka.internal.v1.KeyTerm
@@ -1471,10 +1461,10 @@ var file_rpc_v1_learning_proto_depIdxs = []int32{
 	14, // 16: reka.internal.v1.JudgeResponse.evaluations:type_name -> reka.internal.v1.PointVerdict
 	15, // 17: reka.internal.v1.JudgeResponse.contradictions:type_name -> reka.internal.v1.Contradiction
 	0,  // 18: reka.internal.v1.LanguageModel.ExtractConcepts:input_type -> reka.internal.v1.ExtractConceptsRequest
-	1,  // 19: reka.internal.v1.LanguageModel.GeneratePrompt:input_type -> reka.internal.v1.GeneratePromptRequest
+	1,  // 19: reka.internal.v1.LanguageModel.GenerateQuestion:input_type -> reka.internal.v1.GenerateQuestionRequest
 	2,  // 20: reka.internal.v1.LanguageModel.JudgeAttempt:input_type -> reka.internal.v1.JudgeAttemptRequest
 	8,  // 21: reka.internal.v1.LanguageModel.ExtractConcepts:output_type -> reka.internal.v1.ExtractionResponse
-	11, // 22: reka.internal.v1.LanguageModel.GeneratePrompt:output_type -> reka.internal.v1.QuestionResponse
+	11, // 22: reka.internal.v1.LanguageModel.GenerateQuestion:output_type -> reka.internal.v1.QuestionResponse
 	16, // 23: reka.internal.v1.LanguageModel.JudgeAttempt:output_type -> reka.internal.v1.JudgeResponse
 	21, // [21:24] is the sub-list for method output_type
 	18, // [18:21] is the sub-list for method input_type

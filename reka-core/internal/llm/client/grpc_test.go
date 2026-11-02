@@ -3,6 +3,12 @@ package client
 import (
 	"context"
 	"errors"
+	"net"
+	"strings"
+	"testing"
+	"time"
+	"unicode/utf8"
+
 	"github.com/aleemkin/reka-contracts/commerce"
 	v1 "github.com/aleemkin/reka-contracts/rpc/v1"
 	"github.com/aleemkin/reka-core/internal/identity"
@@ -14,11 +20,6 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/status"
-	"net"
-	"strings"
-	"testing"
-	"time"
-	"unicode/utf8"
 )
 
 type fakeLanguage struct {
@@ -41,7 +42,7 @@ func (s *fakeLanguage) ExtractConcepts(ctx context.Context, r *v1.ExtractConcept
 	if r.NoteTitle == "unfunded" {
 		return nil, commerce.EncodeError(commerce.ErrBillingRequired)
 	}
-	if r.Identity.TenantId != "owner" || r.Identity.JobId != "job" || r.Identity.ClaimToken != "claim" || r.Identity.TariffVersion != "rate-v1" || r.Identity.Model != "model" || r.TaskVersion != "learning-v1" {
+	if r.Identity.TenantId != "owner" || r.Identity.JobId != "job" || r.Identity.ClaimToken != "claim" || r.Identity.TariffVersion != "rate-v1" || r.Identity.Model != "model" || r.TaskVersion != "learning-v2" {
 		s.t.Error("routing/fencing snapshot lost")
 	}
 	return &v1.ExtractionResponse{Model: "actual-version", Concepts: []*v1.ExtractedConcept{{Key: "concept", Title: "Concept"}}}, nil

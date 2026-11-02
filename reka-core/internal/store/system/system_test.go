@@ -24,9 +24,9 @@ func TestJobRepo(t *testing.T) {
 
 	job := &system.Job{
 		ID:          "job1",
-		Kind:        "extract_card",
+		Kind:        "extract_note",
 		Priority:    1,
-		Payload:     []byte(`{"card_id":"c1"}`),
+		Payload:     []byte(`{"note_id":"c1"}`),
 		Status:      "queued",
 		Attempts:    0,
 		MaxAttempts: 3,

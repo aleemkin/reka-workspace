@@ -1,25 +1,25 @@
-// Package sync orchestrates note synchronization, manifest diffing, file mutations, and card lifecycle.
+// Package sync orchestrates note synchronization, manifest diffing, file mutations, and note lifecycle.
 package sync
 
 import (
 	"context"
 	"database/sql"
 	"errors"
-	"github.com/aleemkin/reka-core/internal/identity"
 	"log/slog"
 
 	"github.com/aleemkin/reka-core/internal/domain/model"
+	"github.com/aleemkin/reka-core/internal/identity"
 	"github.com/aleemkin/reka-core/internal/jobs"
 	"github.com/aleemkin/reka-core/internal/store/db"
 	"github.com/aleemkin/reka-core/internal/store/knowledge"
 )
 
-// Service orchestrates note syncing, diff calculation, card revisions,
+// Service orchestrates note syncing, diff calculation, note revisions,
 // and async job scheduling for Obsidian / Markdown notes.
 type Service struct {
 	db        db.Database
 	vaultRepo *knowledge.VaultRepo
-	cardRepo  *knowledge.CardRepo
+	noteRepo  *knowledge.NoteRepo
 	jobQueue  *jobs.JobQueue
 	idGen     model.IDGen
 	clock     model.Clock
@@ -35,8 +35,8 @@ type Storage interface {
 	// Vaults returns the repository managing knowledge vaults.
 	Vaults() *knowledge.VaultRepo
 
-	// Cards returns the repository managing card notes and revision history.
-	Cards() *knowledge.CardRepo
+	// Notes returns the repository managing notes and revision history.
+	Notes() *knowledge.NoteRepo
 }
 
 // NewFromStore constructs a sync Service from a unified Store and runtime dependencies.
@@ -47,14 +47,14 @@ func NewFromStore(
 	clock model.Clock,
 	logger *slog.Logger,
 ) *Service {
-	return NewService(st.DB(), st.Vaults(), st.Cards(), jobQueue, idGen, clock, logger)
+	return NewService(st.DB(), st.Vaults(), st.Notes(), jobQueue, idGen, clock, logger)
 }
 
 // NewService creates a new Service instance from individual components.
 func NewService(
 	db db.Database,
 	vaultRepo *knowledge.VaultRepo,
-	cardRepo *knowledge.CardRepo,
+	noteRepo *knowledge.NoteRepo,
 	jobQueue *jobs.JobQueue,
 	idGen model.IDGen,
 	clock model.Clock,
@@ -66,7 +66,7 @@ func NewService(
 	return &Service{
 		db:        db,
 		vaultRepo: vaultRepo,
-		cardRepo:  cardRepo,
+		noteRepo:  noteRepo,
 		jobQueue:  jobQueue,
 		idGen:     idGen,
 		clock:     clock,
@@ -83,7 +83,7 @@ func (s *Service) withVaultWrite(ctx context.Context, vaultID string, fn func(*S
 		scoped := *s
 		scoped.tx = tx
 		scoped.vaultRepo = s.vaultRepo.WithTx(tx)
-		scoped.cardRepo = s.cardRepo.WithTx(tx)
+		scoped.noteRepo = s.noteRepo.WithTx(tx)
 		if err := scoped.vaultRepo.LockVault(ctx, vaultID); err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				return identity.ErrNotFound

@@ -45,8 +45,8 @@ Success returns `{token, token_type:"Bearer", expires_in:86400, user}`. Invalid 
 | PATCH | `/api/v1/vaults/{id}/settings` | Patch settings, including `model_mode`. |
 | POST | `/api/v1/vaults/{id}/sync/manifest` | Compare vault-relative paths and hashes. |
 | POST | `/api/v1/vaults/{id}/sync/notes` | Ingest note content and atomically enqueue extraction. |
-| GET | `/api/v1/vaults/{id}/notes` | List active notes; `/cards` is an alias. |
-| PATCH | `/api/v1/notes/{id}` | Patch owned note metadata; `/api/v1/cards/{id}` is an alias. |
+| GET | `/api/v1/vaults/{id}/notes` | List active notes. |
+| PATCH | `/api/v1/notes/{id}` | Patch owned note metadata. |
 | POST | `/api/v1/vaults/{id}/notes/rename` | Rename a note using `old_path` and `new_path`. |
 | DELETE | `/api/v1/vaults/{id}/notes?path=…` | Archive a vault-relative note path. |
 
@@ -64,14 +64,14 @@ Upload example:
 {"notes":[{"path":"Memory.md","content":"# Memory\n\nNotes…","enrolled":true}]}
 ```
 
-Each result reports the note's status and card ID. A note revision and its required job commit together. Caller-selected vault IDs cannot update or reveal another user's vault. Ownerless legacy vaults require explicit operator assignment.
+Each result reports the note's status and `note_id`. Practice responses use `question_text` and `note_title`; history entries use `question_text`. A note revision and its required job commit together. Caller-selected vault IDs cannot update or reveal another user's vault. Ownerless legacy vaults require explicit operator assignment.
 
 ## Practice, audio, and evaluations
 
 | Method | Route | Behavior |
 | --- | --- | --- |
-| POST | `/api/v1/vaults/{id}/practice/start` | Start a session; optional `card_ids` stay vault-scoped. |
-| GET | `/api/v1/vaults/{id}/practice/next` | Transactionally select a prompt and create an attempt. |
+| POST | `/api/v1/vaults/{id}/practice/start` | Start a session; optional `note_ids` stay vault-scoped. |
+| GET | `/api/v1/vaults/{id}/practice/next` | Transactionally select a question and create an attempt. |
 | GET | `/api/v1/vaults/{id}/practice/summary` | Current queue counts. |
 | GET | `/api/v1/vaults/{id}/practice/history` | Review history, with limit/time filters. |
 | GET | `/api/v1/vaults/{id}/analytics` | Learning analytics. |
@@ -92,6 +92,6 @@ A flag body contains `reason` and optional `note`. Reasons are `bad_question`, `
 
 `GET /healthz` and `GET /api/v1/health` expose public health/discovery metadata. Audio health checks the Whisper connection. Internal service connections use configured mTLS gRPC targets.
 
-Core calls the typed `ExtractConcepts`, `GeneratePrompt` and `JudgeAttempt` gRPC methods with task inputs, the persisted task version, server-selected model, tenant, operation, job, claim token and accounting metadata. Inference owns prompt construction, response validation and repair, and returns typed learning results. It validates the configured model allowlist and uses Commerce RPCs for quota admission and usage accounting. Internal errors carry typed status and retry details; the durable runner reschedules quota deferrals without consuming failure attempts.
+Core calls the typed `ExtractConcepts`, `GenerateQuestion` and `JudgeAttempt` gRPC methods with task inputs, the persisted task version, server-selected model, tenant, operation, job, claim token and accounting metadata. Inference owns prompt construction, response validation and repair, and returns typed learning results. It validates the configured model allowlist and uses Commerce RPCs for quota admission and usage accounting. Internal errors carry typed status and retry details; the durable runner reschedules quota deferrals without consuming failure attempts.
 
 Core forwards Razorpay webhooks through a typed Commerce RPC, preserving the bounded raw body and signature. Commerce verifies the signature and parses the payload. Public billing routes and the browser portal are documented in [commercial operations](COMMERCIAL_OPERATIONS.md).

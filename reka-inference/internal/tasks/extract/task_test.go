@@ -31,7 +31,7 @@ func TestExtractConcepts(t *testing.T) {
 		"retired_keys": [],
 		"skipped_reason": null
 	}`
-	fake.SetResponse("extract_card", []byte(rawValid))
+	fake.SetResponse("extract_note", []byte(rawValid))
 
 	sections := []taskmodels.SectionInput{
 		{

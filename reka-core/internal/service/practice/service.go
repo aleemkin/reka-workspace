@@ -75,7 +75,7 @@ func (s *Service) StartSession(ctx context.Context, req StartPracticeRequest) (*
 
 	filter := storepractice.CandidateFilter{
 		VaultID:    req.VaultID,
-		CardIDs:    req.CardIDs,
+		NoteIDs:    req.NoteIDs,
 		NowMS:      nowMS,
 		CooldownMS: 30 * 60 * 1000,
 	}

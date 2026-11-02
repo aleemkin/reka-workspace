@@ -9,17 +9,11 @@ var (
 	// ErrNoteNotFound indicates the note file was not found in the vault.
 	ErrNoteNotFound = errors.New("note not found")
 
-	// ErrCardNotFound is a backward-compatible alias for ErrNoteNotFound.
-	ErrCardNotFound = ErrNoteNotFound
-
 	// ErrConceptNotFound indicates the concept was not found.
 	ErrConceptNotFound = errors.New("concept not found")
 
-	// ErrPromptNotFound indicates the question prompt was not found.
-	ErrPromptNotFound = errors.New("prompt not found")
-
-	// ErrQuestionNotFound is a backward-compatible alias for ErrPromptNotFound.
-	ErrQuestionNotFound = ErrPromptNotFound
+	// ErrQuestionNotFound indicates the question was not found.
+	ErrQuestionNotFound = errors.New("question not found")
 
 	// ErrAttemptNotFound indicates the review attempt does not exist.
 	ErrAttemptNotFound = errors.New("attempt not found")

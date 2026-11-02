@@ -80,7 +80,7 @@ Key Term Hints Detected in Speech: %s
 
 <answer>
 %s
-</answer>`, input.PromptText, input.ExpectedAnswer, rubricBuf.String(), sourceBuf.String(),
+</answer>`, input.QuestionText, input.ExpectedAnswer, rubricBuf.String(), sourceBuf.String(),
 		strings.Join(input.KeyTermHints, ", "), input.Transcript)
 
 	expectedPointIDs := make(map[string]bool)

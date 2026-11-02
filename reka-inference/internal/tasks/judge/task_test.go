@@ -14,7 +14,7 @@ import (
 func TestJudgeSourceOrderingIsStableForCheckpointReplay(t *testing.T) {
 	fake := llm.NewFakeProvider()
 	fake.SetResponse("evaluate_attempt", []byte(`{"points":[{"id":"r1","verdict":"hit"}],"contradictions":[],"no_answer":false}`))
-	input := taskmodels.JudgeInput{PromptText: "Question", ExpectedAnswer: "Answer", Rubric: []taskmodels.RubricPoint{{ID: "r1", Text: "Criterion", Required: true, Weight: 1}}, Transcript: "A sufficient answer.", SourceExcerpts: map[string]string{"zeta": "Z", "alpha": "A", "middle": "M"}}
+	input := taskmodels.JudgeInput{QuestionText: "Question", ExpectedAnswer: "Answer", Rubric: []taskmodels.RubricPoint{{ID: "r1", Text: "Criterion", Required: true, Weight: 1}}, Transcript: "A sufficient answer.", SourceExcerpts: map[string]string{"zeta": "Z", "alpha": "A", "middle": "M"}}
 	for range 32 {
 		if _, err := judge.Run(context.Background(), fake, "model", input); err != nil {
 			t.Fatal(err)
@@ -50,7 +50,7 @@ func TestJudgeAnswer(t *testing.T) {
 	fake.SetResponse("evaluate_attempt", []byte(rawValid))
 
 	input := taskmodels.JudgeInput{
-		PromptText:     "How do mitochondria produce energy?",
+		QuestionText:   "How do mitochondria produce energy?",
 		ExpectedAnswer: "Mitochondria produce ATP through cellular respiration and oxidative phosphorylation.",
 		Rubric: []taskmodels.RubricPoint{
 			{ID: "r1", Text: "Defines ATP as product", Required: true, Weight: 2, ConceptKey: "mitochondria-energy"},
@@ -99,7 +99,7 @@ func TestTechnicalSoftwareDevWorkflows(t *testing.T) {
 	fake.SetResponse("evaluate_attempt", []byte(rawJudge))
 
 	input := taskmodels.JudgeInput{
-		PromptText:     "Explain the concurrency guarantees of sync.Mutex in Go.",
+		QuestionText:   "Explain the concurrency guarantees of sync.Mutex in Go.",
 		ExpectedAnswer: "sync.Mutex provides mutual exclusion so only one goroutine enters the critical section.",
 		Rubric: []taskmodels.RubricPoint{
 			{ID: "r1", Text: "Mutual exclusion guarantees", Required: true, Weight: 2, ConceptKey: "go-concurrency"},

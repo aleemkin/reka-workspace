@@ -25,18 +25,18 @@ func (r *ConceptRepo) WithTx(tx db.DBTX) *ConceptRepo {
 	return &ConceptRepo{DBTXBase: base.NewTxDBTXBase(r.DB(), tx)}
 }
 
-// GetConceptsByCardID returns all concepts for a card with their current versions.
-func (r *ConceptRepo) GetConceptsByCardID(ctx context.Context, cardID string) ([]ConceptWithVersion, error) {
+// GetConceptsByNoteID returns all concepts for a note with their current versions.
+func (r *ConceptRepo) GetConceptsByNoteID(ctx context.Context, noteID string) ([]ConceptWithVersion, error) {
 	query := `
-		SELECT c.id, c.card_id, c.key, c.status, COALESCE(c.current_version_id, ''), c.position, c.created_at, c.updated_at,
+		SELECT c.id, c.note_id, c.key, c.status, COALESCE(c.current_version_id, ''), c.position, c.created_at, c.updated_at,
 		       cv.id, cv.concept_id, cv.version, cv.title, cv.statement, cv.kind, cv.importance,
 		       cv.key_terms, cv.anchors, cv.change_kind, COALESCE(cv.source_revision_id, ''), cv.created_at
 		FROM concepts c
 		LEFT JOIN concept_versions cv ON c.current_version_id = cv.id
-		WHERE c.card_id = ?
+		WHERE c.note_id = ?
 		ORDER BY c.position ASC, c.created_at ASC, c.id ASC
 	`
-	rows, err := r.Reader().QueryContext(ctx, query, cardID)
+	rows, err := r.Reader().QueryContext(ctx, query, noteID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query concepts: %w", err)
 	}
@@ -49,7 +49,7 @@ func (r *ConceptRepo) GetConceptsByCardID(ctx context.Context, cardID string) ([
 		var cvVersion, cvCreatedAt sql.NullInt64
 
 		err := rows.Scan(
-			&item.Concept.ID, &item.Concept.CardID, &item.Concept.Key, &item.Concept.Status,
+			&item.Concept.ID, &item.Concept.NoteID, &item.Concept.Key, &item.Concept.Status,
 			&item.Concept.CurrentVersionID, &item.Concept.Position, &item.Concept.CreatedAt, &item.Concept.UpdatedAt,
 			&cvID, &cvConceptID, &cvVersion, &cvTitle, &cvStatement, &cvKind, &cvImportance,
 			&cvKeyTerms, &cvAnchors, &cvChangeKind, &cvSrc, &cvCreatedAt,
@@ -80,10 +80,10 @@ func (r *ConceptRepo) GetConceptsByCardID(ctx context.Context, cardID string) ([
 
 // GetConceptByID retrieves a concept by its primary ID.
 func (r *ConceptRepo) GetConceptByID(ctx context.Context, id string) (*Concept, error) {
-	query := `SELECT id, card_id, key, status, COALESCE(current_version_id, ''), position, created_at, updated_at FROM concepts WHERE id = ?`
+	query := `SELECT id, note_id, key, status, COALESCE(current_version_id, ''), position, created_at, updated_at FROM concepts WHERE id = ?`
 	row := r.Reader().QueryRowContext(ctx, query, id)
 	var c Concept
-	if err := row.Scan(&c.ID, &c.CardID, &c.Key, &c.Status, &c.CurrentVersionID, &c.Position, &c.CreatedAt, &c.UpdatedAt); err != nil {
+	if err := row.Scan(&c.ID, &c.NoteID, &c.Key, &c.Status, &c.CurrentVersionID, &c.Position, &c.CreatedAt, &c.UpdatedAt); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
 		}
@@ -95,9 +95,9 @@ func (r *ConceptRepo) GetConceptByID(ctx context.Context, id string) (*Concept, 
 // UpsertConcept inserts or updates a concept.
 func (r *ConceptRepo) UpsertConcept(ctx context.Context, c *Concept) error {
 	query := `
-		INSERT INTO concepts (id, card_id, key, status, current_version_id, position, created_at, updated_at)
+		INSERT INTO concepts (id, note_id, key, status, current_version_id, position, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT(card_id, key) DO UPDATE SET
+		ON CONFLICT(note_id, key) DO UPDATE SET
 			status = excluded.status,
 			current_version_id = excluded.current_version_id,
 			position = excluded.position,
@@ -108,7 +108,7 @@ func (r *ConceptRepo) UpsertConcept(ctx context.Context, c *Concept) error {
 		curVer = &c.CurrentVersionID
 	}
 	_, err := r.Writer().ExecContext(ctx, query,
-		c.ID, c.CardID, c.Key, c.Status, curVer, c.Position, c.CreatedAt, c.UpdatedAt,
+		c.ID, c.NoteID, c.Key, c.Status, curVer, c.Position, c.CreatedAt, c.UpdatedAt,
 	)
 	if err != nil {
 		return fmt.Errorf("failed to upsert concept: %w", err)
@@ -119,7 +119,7 @@ func (r *ConceptRepo) UpsertConcept(ctx context.Context, c *Concept) error {
 // InsertConcept inserts a new concept record.
 func (r *ConceptRepo) InsertConcept(ctx context.Context, c *Concept) error {
 	query := `
-		INSERT INTO concepts (id, card_id, key, status, current_version_id, position, created_at, updated_at)
+		INSERT INTO concepts (id, note_id, key, status, current_version_id, position, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 	`
 	var curVer *string
@@ -127,7 +127,7 @@ func (r *ConceptRepo) InsertConcept(ctx context.Context, c *Concept) error {
 		curVer = &c.CurrentVersionID
 	}
 	_, err := r.Writer().ExecContext(ctx, query,
-		c.ID, c.CardID, c.Key, c.Status, curVer, c.Position, c.CreatedAt, c.UpdatedAt,
+		c.ID, c.NoteID, c.Key, c.Status, curVer, c.Position, c.CreatedAt, c.UpdatedAt,
 	)
 	if err != nil {
 		return fmt.Errorf("failed to insert concept: %w", err)

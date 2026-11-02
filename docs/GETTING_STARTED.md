@@ -1,5 +1,7 @@
 # Working from the standalone workspace
 
+For a guided code tour and workflow diagrams, read [developer onboarding](ONBOARDING.md) and the [domain glossary](GLOSSARY.md).
+
 You can move or copy this whole directory to a new location and open it as the
 project root. No original `services/`, `shared/`, `deploy/` or parent Go module is
 needed. The five Go modules use the shared Contracts and Platform modules within this folder;

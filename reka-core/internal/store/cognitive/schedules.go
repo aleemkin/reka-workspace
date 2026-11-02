@@ -70,20 +70,20 @@ func (r *ConceptRepo) UpsertSchedule(ctx context.Context, cs *ConceptSchedule) e
 	return nil
 }
 
-// RecomputeKnowledgeState updates a card's knowledge_state based on its concepts and schedules.
+// RecomputeKnowledgeState updates a note's knowledge_state based on its concepts and schedules.
 // Rules:
 // - unseen: no concept introduced (reps == 0 for all)
 // - learning: some not introduced OR mean stability < 7 d
 // - familiar: all introduced, mean S >= 7 d
 // - mastered: all S >= 60 d and no active misconception
-func (r *ConceptRepo) RecomputeKnowledgeState(ctx context.Context, cardID string, now int64) (model.KnowledgeState, error) {
+func (r *ConceptRepo) RecomputeKnowledgeState(ctx context.Context, noteID string, now int64) (model.KnowledgeState, error) {
 	query := `
 		SELECT cs.stability, cs.reps, cs.active_misconception
 		FROM concepts c
 		JOIN concept_schedule cs ON cs.concept_id = c.id
-		WHERE c.card_id = ? AND c.status = 'active'
+		WHERE c.note_id = ? AND c.status = 'active'
 	`
-	rows, err := r.Reader().QueryContext(ctx, query, cardID)
+	rows, err := r.Reader().QueryContext(ctx, query, noteID)
 	if err != nil {
 		return model.KnowledgeUnseen, fmt.Errorf("querying schedules: %w", err)
 	}
@@ -130,9 +130,9 @@ func (r *ConceptRepo) RecomputeKnowledgeState(ctx context.Context, cardID string
 		}
 	}
 
-	updateQ := `UPDATE cards SET knowledge_state = ?, updated_at = ? WHERE id = ?`
-	if _, err := r.Writer().ExecContext(ctx, updateQ, string(state), now, cardID); err != nil {
-		return state, fmt.Errorf("updating card knowledge state: %w", err)
+	updateQ := `UPDATE notes SET knowledge_state = ?, updated_at = ? WHERE id = ?`
+	if _, err := r.Writer().ExecContext(ctx, updateQ, string(state), now, noteID); err != nil {
+		return state, fmt.Errorf("updating note knowledge state: %w", err)
 	}
 	return state, nil
 }

@@ -9,57 +9,57 @@ import (
 	"time"
 )
 
-func (e *Engine) post(ctx context.Context, tx *sql.Tx, tenant, event, kind, reference, reason string, amount int64, credit bool) (bool, error) {
+func (engine *Engine) post(ctx context.Context, tx *sql.Tx, tenant, event, kind, reference, reason string, amount int64, credit bool) (bool, error) {
 	if amount <= 0 {
 		return false, errors.New("journal amount must be positive")
 	}
 	id := uid()
-	res, err := tx.ExecContext(ctx, e.Bind("INSERT INTO commerce_journal(id,event_key,tenant_id,kind,amount_units,reference,reason,created_at) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(event_key) DO NOTHING"), id, event, tenant, kind, amount, reference, reason, time.Now().UnixMilli())
+	result, err := tx.ExecContext(ctx, engine.Bind("INSERT INTO commerce_journal(id,event_key,tenant_id,kind,amount_units,reference,reason,created_at) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(event_key) DO NOTHING"), id, event, tenant, kind, amount, reference, reason, time.Now().UnixMilli())
 	if err != nil {
 		return false, err
 	}
-	n, err := res.RowsAffected()
+	insertedRows, err := result.RowsAffected()
 	if err != nil {
 		return false, err
 	}
-	if n == 0 {
+	if insertedRows == 0 {
 		return false, nil
 	}
 	signed := amount
 	if !credit {
 		signed = -amount
 	}
-	if _, err = tx.ExecContext(ctx, e.Bind("INSERT INTO commerce_entries(journal_id,account,amount_units) VALUES(?,?,?),(?,?,?)"), id, "customer:"+tenant, signed, id, "platform:"+kind, -signed); err != nil {
+	if _, err = tx.ExecContext(ctx, engine.Bind("INSERT INTO commerce_entries(journal_id,account,amount_units) VALUES(?,?,?),(?,?,?)"), id, "customer:"+tenant, signed, id, "platform:"+kind, -signed); err != nil {
 		return false, err
 	}
 	var balance int64
-	if err = tx.QueryRowContext(ctx, e.Bind("SELECT balance_units FROM commerce_accounts WHERE tenant_id=?"), tenant).Scan(&balance); err != nil {
+	if err = tx.QueryRowContext(ctx, engine.Bind("SELECT balance_units FROM commerce_accounts WHERE tenant_id=?"), tenant).Scan(&balance); err != nil {
 		return false, err
 	}
 	balance, err = safeAdd(balance, signed)
 	if err != nil || balance < 0 {
 		return false, ErrBillingRequired
 	}
-	if _, err = tx.ExecContext(ctx, e.Bind("UPDATE commerce_accounts SET balance_units=? WHERE tenant_id=?"), balance, tenant); err != nil {
+	if _, err = tx.ExecContext(ctx, engine.Bind("UPDATE commerce_accounts SET balance_units=? WHERE tenant_id=?"), balance, tenant); err != nil {
 		return false, err
 	}
 	return true, nil
 }
 
 // Adjust is an audited compensating entry; positive adjustments are never refundable funding.
-func (e *Engine) Adjust(ctx context.Context, tenant, idempotencyKey string, amountUnits int64, reason string) error {
+func (engine *Engine) Adjust(ctx context.Context, tenant, idempotencyKey string, amountUnits int64, reason string) error {
 
 	if idempotencyKey == "" || reason == "" || amountUnits == 0 || amountUnits == math.MinInt64 {
 		return errors.New("idempotency key, nonzero amount and reason required")
 	}
-	return e.withTx(ctx, func(tx *sql.Tx) error {
-		b, err := e.lockAccount(ctx, tx, tenant)
+	return engine.withTx(ctx, func(tx *sql.Tx) error {
+		balance, err := engine.lockAccount(ctx, tx, tenant)
 		if err != nil {
 			return err
 		}
 		var prevAmount int64
 		var prevReason, kind string
-		err = tx.QueryRowContext(ctx, e.Bind("SELECT amount_units,reason,kind FROM commerce_journal WHERE event_key=?"), "adjust:"+tenant+":"+idempotencyKey).Scan(&prevAmount, &prevReason, &kind)
+		err = tx.QueryRowContext(ctx, engine.Bind("SELECT amount_units,reason,kind FROM commerce_journal WHERE event_key=?"), "adjust:"+tenant+":"+idempotencyKey).Scan(&prevAmount, &prevReason, &kind)
 		if err == nil {
 			expected := amountUnits
 			if expected < 0 {
@@ -79,105 +79,105 @@ func (e *Engine) Adjust(ctx context.Context, tenant, idempotencyKey string, amou
 		if !credit {
 			amount = -amount
 			kind = "adjust_debit"
-			if b.AvailableUnits < amount {
+			if balance.AvailableUnits < amount {
 				return ErrBillingRequired
 			}
-			h, err := e.createHold(ctx, tx, b, "adjust:"+idempotencyKey, "adjustment", amount, "", "")
+			hold, err := engine.createHold(ctx, tx, balance, "adjust:"+idempotencyKey, "adjustment", amount, "", "")
 			if err != nil {
 				return err
 			}
-			if err = e.consumeHold(ctx, tx, h, amount); err != nil {
+			if err = engine.consumeHold(ctx, tx, hold, amount); err != nil {
 				return err
 			}
 		}
-		posted, err := e.post(ctx, tx, tenant, "adjust:"+tenant+":"+idempotencyKey, kind, "", reason, amount, credit)
+		posted, err := engine.post(ctx, tx, tenant, "adjust:"+tenant+":"+idempotencyKey, kind, "", reason, amount, credit)
 		if err != nil {
 			return err
 		}
 		if posted && credit {
-			_, err = tx.ExecContext(ctx, e.Bind("INSERT INTO commerce_funding_lots(id,tenant_id,payment_id,remaining_units,created_at) VALUES(?,?,'',?,?)"), uid(), tenant, amount, time.Now().UnixMilli())
+			_, err = tx.ExecContext(ctx, engine.Bind("INSERT INTO commerce_funding_lots(id,tenant_id,payment_id,remaining_units,created_at) VALUES(?,?,'',?,?)"), uid(), tenant, amount, time.Now().UnixMilli())
 		}
 		return err
 	})
 }
 
-func (e *Engine) ReserveHold(ctx context.Context, tenant, logicalID, model, tariff string) (Hold, error) {
+func (engine *Engine) ReserveHold(ctx context.Context, tenant, logicalID, model, tariff string) (Hold, error) {
 
-	var h Hold
-	err := e.withTx(ctx, func(tx *sql.Tx) error {
+	var hold Hold
+	err := engine.withTx(ctx, func(tx *sql.Tx) error {
 		var err error
-		h, err = e.ReserveHoldTx(ctx, tx, tenant, logicalID, model, tariff)
+		hold, err = engine.ReserveHoldTx(ctx, tx, tenant, logicalID, model, tariff)
 		return err
 	})
-	return h, err
+	return hold, err
 }
-func (e *Engine) ReserveHoldTx(ctx context.Context, tx *sql.Tx, tenant, logicalID, model, tariff string) (Hold, error) {
+func (engine *Engine) ReserveHoldTx(ctx context.Context, tx *sql.Tx, tenant, logicalID, model, tariff string) (Hold, error) {
 
-	b, err := e.lockAccount(ctx, tx, tenant)
+	balance, err := engine.lockAccount(ctx, tx, tenant)
 	if err != nil {
 		return Hold{}, err
 	}
-	if err = e.admission(ctx, tx, b); err != nil {
+	if err = engine.admission(ctx, tx, balance); err != nil {
 		return Hold{}, err
 	}
 	amount := int64(0)
-	if e.cfg.Mode == ModeEnforced {
-		r, err := e.rate(ctx, tx, tariff, model)
+	if engine.cfg.Mode == ModeEnforced {
+		rate, err := engine.rate(ctx, tx, tariff, model)
 		if err != nil {
 			return Hold{}, err
 		}
-		if r.Model != model {
+		if rate.Model != model {
 			return Hold{}, ErrConflict
 		}
-		amount, err = Estimate(r, int64(e.cfg.InputTokenLimit), 4096)
+		amount, err = Estimate(rate, int64(engine.cfg.InputTokenLimit), 4096)
 		if err != nil {
 			return Hold{}, err
 		}
 	}
-	return e.createHold(ctx, tx, b, logicalID, "audio", amount, "", "")
+	return engine.createHold(ctx, tx, balance, logicalID, "audio", amount, "", "")
 }
-func (e *Engine) createHold(ctx context.Context, tx *sql.Tx, b Balance, logicalID, kind string, amount int64, jobID, paymentID string) (Hold, error) {
+func (engine *Engine) createHold(ctx context.Context, tx *sql.Tx, balance Balance, logicalID, kind string, amount int64, jobID, paymentID string) (Hold, error) {
 	if logicalID == "" || amount < 0 {
 		return Hold{}, errors.New("invalid hold")
 	}
-	var h Hold
+	var hold Hold
 	var storedKind string
-	err := tx.QueryRowContext(ctx, e.Bind("SELECT id,tenant_id,amount_units,state,job_id,expires_at,kind FROM commerce_holds WHERE tenant_id=? AND logical_id=?"), b.TenantID, logicalID).Scan(&h.ID, &h.TenantID, &h.AmountUnits, &h.State, &h.JobID, &h.ExpiresAt, &storedKind)
+	err := tx.QueryRowContext(ctx, engine.Bind("SELECT id,tenant_id,amount_units,state,job_id,expires_at,kind FROM commerce_holds WHERE tenant_id=? AND logical_id=?"), balance.TenantID, logicalID).Scan(&hold.ID, &hold.TenantID, &hold.AmountUnits, &hold.State, &hold.JobID, &hold.ExpiresAt, &storedKind)
 	if err == nil {
-		if h.AmountUnits != amount || storedKind != kind {
+		if hold.AmountUnits != amount || storedKind != kind {
 			return Hold{}, ErrConflict
 		}
-		return h, nil
+		return hold, nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
-		return h, err
+		return hold, err
 	}
-	if b.AvailableUnits < amount {
-		return h, ErrBillingRequired
+	if balance.AvailableUnits < amount {
+		return hold, ErrBillingRequired
 	}
-	h = Hold{ID: uid(), TenantID: b.TenantID, AmountUnits: amount, State: "active", JobID: jobID, ExpiresAt: time.Now().Add(24 * time.Hour).UnixMilli()}
-	if _, err = tx.ExecContext(ctx, e.Bind("INSERT INTO commerce_holds(id,tenant_id,logical_id,kind,amount_units,state,job_id,created_at,expires_at) VALUES(?,?,?,?,?,'active',?,?,?)"), h.ID, h.TenantID, logicalID, kind, amount, jobID, time.Now().UnixMilli(), h.ExpiresAt); err != nil {
-		return h, err
+	hold = Hold{ID: uid(), TenantID: balance.TenantID, AmountUnits: amount, State: "active", JobID: jobID, ExpiresAt: time.Now().Add(24 * time.Hour).UnixMilli()}
+	if _, err = tx.ExecContext(ctx, engine.Bind("INSERT INTO commerce_holds(id,tenant_id,logical_id,kind,amount_units,state,job_id,created_at,expires_at) VALUES(?,?,?,?,?,'active',?,?,?)"), hold.ID, hold.TenantID, logicalID, kind, amount, jobID, time.Now().UnixMilli(), hold.ExpiresAt); err != nil {
+		return hold, err
 	}
-	if err = e.allocateLots(ctx, tx, h, paymentID); err != nil {
-		return h, err
+	if err = engine.allocateLots(ctx, tx, hold, paymentID); err != nil {
+		return hold, err
 	}
-	_, err = tx.ExecContext(ctx, e.Bind("UPDATE commerce_accounts SET reserved_units=reserved_units+? WHERE tenant_id=?"), amount, b.TenantID)
-	return h, err
+	_, err = tx.ExecContext(ctx, engine.Bind("UPDATE commerce_accounts SET reserved_units=reserved_units+? WHERE tenant_id=?"), amount, balance.TenantID)
+	return hold, err
 }
-func (e *Engine) allocateLots(ctx context.Context, tx *sql.Tx, h Hold, paymentID string) error {
-	if h.AmountUnits == 0 {
+func (engine *Engine) allocateLots(ctx context.Context, tx *sql.Tx, hold Hold, paymentID string) error {
+	if hold.AmountUnits == 0 {
 		return nil
 	}
-	q := "SELECT id,remaining_units-reserved_units FROM commerce_funding_lots WHERE tenant_id=? AND remaining_units>reserved_units"
-	args := []any{h.TenantID}
+	query := "SELECT id,remaining_units-reserved_units FROM commerce_funding_lots WHERE tenant_id=? AND remaining_units>reserved_units"
+	args := []any{hold.TenantID}
 	if paymentID != "" {
-		q += " AND payment_id=?"
+		query += " AND payment_id=?"
 		args = append(args, paymentID)
 	}
-	q += " ORDER BY created_at,id"
-	q += " FOR UPDATE"
-	rows, err := tx.QueryContext(ctx, e.Bind(q), args...)
+	query += " ORDER BY created_at,id"
+	query += " FOR UPDATE"
+	rows, err := tx.QueryContext(ctx, engine.Bind(query), args...)
 	if err != nil {
 		return err
 	}
@@ -187,31 +187,31 @@ func (e *Engine) allocateLots(ctx context.Context, tx *sql.Tx, h Hold, paymentID
 	}
 	lots := []lot{}
 	for rows.Next() {
-		var l lot
-		if err = rows.Scan(&l.id, &l.available); err != nil {
+		var fundingLot lot
+		if err = rows.Scan(&fundingLot.id, &fundingLot.available); err != nil {
 			rows.Close()
 			return err
 		}
-		lots = append(lots, l)
+		lots = append(lots, fundingLot)
 	}
 	err = rows.Err()
 	rows.Close()
 	if err != nil {
 		return err
 	}
-	left := h.AmountUnits
-	for _, l := range lots {
-		n := min(left, l.available)
-		if n == 0 {
+	left := hold.AmountUnits
+	for _, fundingLot := range lots {
+		allocatedUnits := min(left, fundingLot.available)
+		if allocatedUnits == 0 {
 			continue
 		}
-		if _, err = tx.ExecContext(ctx, e.Bind("INSERT INTO commerce_hold_lots(hold_id,lot_id,amount_units) VALUES(?,?,?)"), h.ID, l.id, n); err != nil {
+		if _, err = tx.ExecContext(ctx, engine.Bind("INSERT INTO commerce_hold_lots(hold_id,lot_id,amount_units) VALUES(?,?,?)"), hold.ID, fundingLot.id, allocatedUnits); err != nil {
 			return err
 		}
-		if _, err = tx.ExecContext(ctx, e.Bind("UPDATE commerce_funding_lots SET reserved_units=reserved_units+? WHERE id=?"), n, l.id); err != nil {
+		if _, err = tx.ExecContext(ctx, engine.Bind("UPDATE commerce_funding_lots SET reserved_units=reserved_units+? WHERE id=?"), allocatedUnits, fundingLot.id); err != nil {
 			return err
 		}
-		left -= n
+		left -= allocatedUnits
 		if left == 0 {
 			break
 		}
@@ -221,41 +221,41 @@ func (e *Engine) allocateLots(ctx context.Context, tx *sql.Tx, h Hold, paymentID
 	}
 	return nil
 }
-func (e *Engine) hold(ctx context.Context, tx *sql.Tx, tenant, id string) (Hold, error) {
-	q := "SELECT id,tenant_id,amount_units,state,job_id,expires_at FROM commerce_holds WHERE id=? AND tenant_id=? FOR UPDATE"
-	var h Hold
-	err := tx.QueryRowContext(ctx, e.Bind(q), id, tenant).Scan(&h.ID, &h.TenantID, &h.AmountUnits, &h.State, &h.JobID, &h.ExpiresAt)
+func (engine *Engine) hold(ctx context.Context, tx *sql.Tx, tenant, id string) (Hold, error) {
+	query := "SELECT id,tenant_id,amount_units,state,job_id,expires_at FROM commerce_holds WHERE id=? AND tenant_id=? FOR UPDATE"
+	var hold Hold
+	err := tx.QueryRowContext(ctx, engine.Bind(query), id, tenant).Scan(&hold.ID, &hold.TenantID, &hold.AmountUnits, &hold.State, &hold.JobID, &hold.ExpiresAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNotFound
 	}
-	return h, err
+	return hold, err
 }
-func (e *Engine) ReleaseHold(ctx context.Context, tenant, id string) error {
+func (engine *Engine) ReleaseHold(ctx context.Context, tenant, id string) error {
 
-	return e.withTx(ctx, func(tx *sql.Tx) error {
-		if _, err := e.lockAccount(ctx, tx, tenant); err != nil {
+	return engine.withTx(ctx, func(tx *sql.Tx) error {
+		if _, err := engine.lockAccount(ctx, tx, tenant); err != nil {
 			return err
 		}
-		h, err := e.hold(ctx, tx, tenant, id)
+		hold, err := engine.hold(ctx, tx, tenant, id)
 		if err != nil {
 			return err
 		}
-		if h.State != "active" || h.JobID != "" {
+		if hold.State != "active" || hold.JobID != "" {
 			return nil
 		}
-		return e.consumeHold(ctx, tx, h, 0)
+		return engine.consumeHold(ctx, tx, hold, 0)
 	})
 }
 
 // consumeHold releases all reservations and consumes exactly the charged amount from oldest funding lots.
-func (e *Engine) consumeHold(ctx context.Context, tx *sql.Tx, h Hold, charge int64) error {
-	if h.State != "active" {
+func (engine *Engine) consumeHold(ctx context.Context, tx *sql.Tx, hold Hold, charge int64) error {
+	if hold.State != "active" {
 		return ErrConflict
 	}
-	if charge < 0 || charge > h.AmountUnits {
+	if charge < 0 || charge > hold.AmountUnits {
 		return errors.New("charge exceeds admitted amount")
 	}
-	rows, err := tx.QueryContext(ctx, e.Bind("SELECT l.id,a.amount_units FROM commerce_hold_lots a JOIN commerce_funding_lots l ON l.id=a.lot_id WHERE a.hold_id=? ORDER BY l.created_at,l.id"), h.ID)
+	rows, err := tx.QueryContext(ctx, engine.Bind("SELECT l.id,a.amount_units FROM commerce_hold_lots a JOIN commerce_funding_lots l ON l.id=a.lot_id WHERE a.hold_id=? ORDER BY l.created_at,l.id"), hold.ID)
 	if err != nil {
 		return err
 	}
@@ -265,12 +265,12 @@ func (e *Engine) consumeHold(ctx context.Context, tx *sql.Tx, h Hold, charge int
 	}
 	lots := []lot{}
 	for rows.Next() {
-		var l lot
-		if err = rows.Scan(&l.id, &l.amount); err != nil {
+		var fundingLot lot
+		if err = rows.Scan(&fundingLot.id, &fundingLot.amount); err != nil {
 			rows.Close()
 			return err
 		}
-		lots = append(lots, l)
+		lots = append(lots, fundingLot)
 	}
 	err = rows.Err()
 	rows.Close()
@@ -278,23 +278,23 @@ func (e *Engine) consumeHold(ctx context.Context, tx *sql.Tx, h Hold, charge int
 		return err
 	}
 	left := charge
-	for _, l := range lots {
-		n := min(left, l.amount)
-		if _, err = tx.ExecContext(ctx, e.Bind("UPDATE commerce_funding_lots SET remaining_units=remaining_units-?,reserved_units=reserved_units-? WHERE id=?"), n, l.amount, l.id); err != nil {
+	for _, fundingLot := range lots {
+		consumedUnits := min(left, fundingLot.amount)
+		if _, err = tx.ExecContext(ctx, engine.Bind("UPDATE commerce_funding_lots SET remaining_units=remaining_units-?,reserved_units=reserved_units-? WHERE id=?"), consumedUnits, fundingLot.amount, fundingLot.id); err != nil {
 			return err
 		}
-		left -= n
+		left -= consumedUnits
 	}
 	if left != 0 {
 		return fmt.Errorf("funding lot mismatch: %w", ErrConflict)
 	}
-	if _, err = tx.ExecContext(ctx, e.Bind("UPDATE commerce_accounts SET reserved_units=reserved_units-? WHERE tenant_id=?"), h.AmountUnits, h.TenantID); err != nil {
+	if _, err = tx.ExecContext(ctx, engine.Bind("UPDATE commerce_accounts SET reserved_units=reserved_units-? WHERE tenant_id=?"), hold.AmountUnits, hold.TenantID); err != nil {
 		return err
 	}
 	state := "released"
 	if charge > 0 {
 		state = "consumed"
 	}
-	_, err = tx.ExecContext(ctx, e.Bind("UPDATE commerce_holds SET state=? WHERE id=? AND state='active'"), state, h.ID)
+	_, err = tx.ExecContext(ctx, engine.Bind("UPDATE commerce_holds SET state=? WHERE id=? AND state='active'"), state, hold.ID)
 	return err
 }

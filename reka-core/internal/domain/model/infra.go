@@ -16,11 +16,11 @@ const (
 	ReviewImport ReviewSource = "import"
 )
 
-// ExtractionState tracks the background LLM concept extraction lifecycle for a card revision.
+// ExtractionState tracks the background LLM concept extraction lifecycle for a note revision.
 type ExtractionState string
 
 const (
-	// ExtractionPending: Card note synced; waiting in PostgreSQL jobs queue for worker.
+	// ExtractionPending: Note note synced; waiting in PostgreSQL jobs queue for worker.
 	ExtractionPending ExtractionState = "pending"
 
 	// ExtractionRunning: Currently being analyzed by the LLM extraction provider.
@@ -93,7 +93,7 @@ const (
 	// FlagOpen: Newly submitted flag awaiting review or automatic re-evaluation.
 	FlagOpen FlagStatus = "open"
 
-	// FlagResolved: Flag addressed (e.g. question regenerated or card updated).
+	// FlagResolved: Flag addressed (e.g. question regenerated or note updated).
 	FlagResolved FlagStatus = "resolved"
 
 	// FlagDismissed: Investigated and deemed non-actionable.

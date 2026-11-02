@@ -16,7 +16,7 @@ func TestGenerateQuestion(t *testing.T) {
 
 	rawValid := `{
 		"qtype": "explain",
-		"prompt_text": "How do mitochondria convert nutrient energy into ATP for the cell?",
+		"question_text": "How do mitochondria convert nutrient energy into ATP for the cell?",
 		"expected_answer": "Mitochondria produce ATP by oxidizing glucose and fatty acids through the Krebs cycle and oxidative phosphorylation.",
 		"rubric": [
 			{"id": "r1", "text": "States that ATP is the produced energy currency", "weight": 2, "required": true, "concept_key": "mitochondria-energy"},
@@ -39,8 +39,8 @@ func TestGenerateQuestion(t *testing.T) {
 		t.Fatalf("GenerateQuestion: %v", err)
 	}
 
-	if resp.PromptText != "How do mitochondria convert nutrient energy into ATP for the cell?" {
-		t.Errorf("prompt_text mismatch: %s", resp.PromptText)
+	if resp.QuestionText != "How do mitochondria convert nutrient energy into ATP for the cell?" {
+		t.Errorf("question_text mismatch: %s", resp.QuestionText)
 	}
 	if len(resp.Rubric) != 2 {
 		t.Fatalf("expected 2 rubric points, got %d", len(resp.Rubric))

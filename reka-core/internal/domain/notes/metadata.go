@@ -18,7 +18,7 @@ var (
 )
 
 // ShouldIgnore inspects note markdown content to determine if it should be excluded
-// from ingestion and card creation.
+// from ingestion and note creation.
 //
 // Exclusion rules:
 //  1. Presence of tag `#reka/ignore` or legacy `#vr/ignore` in note body.

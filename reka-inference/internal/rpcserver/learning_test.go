@@ -59,7 +59,7 @@ func TestTypedLearningRepairsKeepStableIdentityAndRejectUnknownVersions(t *testi
 	}
 	defer conn.Close()
 	client := pb.NewLanguageModelClient(conn)
-	request := &pb.ExtractConceptsRequest{TaskVersion: learning.TaskVersion, Identity: &pb.Identity{Model: "configured-model", TenantId: "owner", JobId: "job", OperationId: "operation", ClaimToken: "claim", TariffVersion: "rate", HoldId: "audio-hold", Pool: "background", Purpose: "extract_card"}, NoteTitle: "Biology", Sections: []*pb.SectionInput{{HeadingPath: []string{"Biology"}, Content: "Mitochondria generate ATP through cellular respiration."}}}
+	request := &pb.ExtractConceptsRequest{TaskVersion: learning.TaskVersion, Identity: &pb.Identity{Model: "configured-model", TenantId: "owner", JobId: "job", OperationId: "operation", ClaimToken: "claim", TariffVersion: "rate", HoldId: "audio-hold", Pool: "background", Purpose: "extract_note"}, NoteTitle: "Biology", Sections: []*pb.SectionInput{{HeadingPath: []string{"Biology"}, Content: "Mitochondria generate ATP through cellular respiration."}}}
 	for range 2 {
 		out, err := client.ExtractConcepts(context.Background(), request)
 		if err != nil {
@@ -72,7 +72,7 @@ func TestTypedLearningRepairsKeepStableIdentityAndRejectUnknownVersions(t *testi
 	upstream.mu.Lock()
 	for i, r := range upstream.requests {
 		step := i%2 + 1
-		expected := []string{"job:extract_card:1", "job:extract_card:2"}[step-1]
+		expected := []string{"job:extract_note:1", "job:extract_note:2"}[step-1]
 		if r.LogicalCallID != expected || r.TenantID != "owner" || r.Model != "configured-model" || r.ClaimToken != "claim" || r.TariffVersion != "rate" || r.JobID != "job" || r.OperationID != "operation" {
 			t.Errorf("repair identity changed: %+v", r.Identity)
 		}
@@ -87,9 +87,11 @@ func TestTypedLearningRepairsKeepStableIdentityAndRejectUnknownVersions(t *testi
 		}
 	}
 	upstream.mu.Unlock()
-	request.TaskVersion = "unknown-future-version"
-	if _, err = client.ExtractConcepts(context.Background(), request); status.Code(err) != codes.FailedPrecondition {
-		t.Fatal("unknown task version accepted", err)
+	for _, unsupported := range []string{"learning-v1", "unknown-future-version"} {
+		request.TaskVersion = unsupported
+		if _, err = client.ExtractConcepts(context.Background(), request); status.Code(err) != codes.FailedPrecondition {
+			t.Fatalf("unsupported task version %s accepted: %v", unsupported, err)
+		}
 	}
 	pki.Role("whisper")
 	other, err := transport.Dial(listener.Addr().String())

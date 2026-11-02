@@ -10,7 +10,7 @@ import (
 	"github.com/aleemkin/reka-core/internal/store/db"
 )
 
-// QuestionRepo provides data access for questions, prompts, and their versions.
+// QuestionRepo provides data access for questions and their versions.
 type QuestionRepo struct {
 	base.DBTXBase
 }
@@ -21,21 +21,18 @@ func NewQuestionRepo(db db.Database) *QuestionRepo {
 }
 
 // WithTx returns a QuestionRepo operating within an active transaction.
-func (r *QuestionRepo) WithTx(tx db.DBTX) *QuestionRepo {
-	return &QuestionRepo{DBTXBase: base.NewTxDBTXBase(r.DB(), tx)}
+func (repository *QuestionRepo) WithTx(tx db.DBTX) *QuestionRepo {
+	return &QuestionRepo{DBTXBase: base.NewTxDBTXBase(repository.DB(), tx)}
 }
 
-// PromptRepo is the domain-aligned alias for QuestionRepo.
-type PromptRepo = QuestionRepo
-
 // InsertQuestion inserts a new question entity.
-func (r *QuestionRepo) InsertQuestion(ctx context.Context, q *Question) error {
+func (repository *QuestionRepo) InsertQuestion(ctx context.Context, question *Question) error {
 	query := `
 		INSERT INTO questions (id, vault_id, primary_concept_id, qtype, status, created_at)
 		VALUES (?, ?, ?, ?, ?, ?)
 	`
-	_, err := r.Writer().ExecContext(ctx, query,
-		q.ID, q.VaultID, q.PrimaryConceptID, q.QType, q.Status, q.CreatedAt,
+	_, err := repository.Writer().ExecContext(ctx, query,
+		question.ID, question.VaultID, question.PrimaryConceptID, question.QType, question.Status, question.CreatedAt,
 	)
 	if err != nil {
 		return fmt.Errorf("failed to insert question: %w", err)
@@ -44,31 +41,31 @@ func (r *QuestionRepo) InsertQuestion(ctx context.Context, q *Question) error {
 }
 
 // GetQuestionByID retrieves a question by its primary ID.
-func (r *QuestionRepo) GetQuestionByID(ctx context.Context, id string) (*Question, error) {
+func (repository *QuestionRepo) GetQuestionByID(ctx context.Context, id string) (*Question, error) {
 	query := `SELECT id, vault_id, primary_concept_id, qtype, status, created_at FROM questions WHERE id = ?`
-	row := r.Reader().QueryRowContext(ctx, query, id)
-	var q Question
-	err := row.Scan(&q.ID, &q.VaultID, &q.PrimaryConceptID, &q.QType, &q.Status, &q.CreatedAt)
+	row := repository.Reader().QueryRowContext(ctx, query, id)
+	var question Question
+	err := row.Scan(&question.ID, &question.VaultID, &question.PrimaryConceptID, &question.QType, &question.Status, &question.CreatedAt)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
 		}
 		return nil, fmt.Errorf("failed to get question: %w", err)
 	}
-	return &q, nil
+	return &question, nil
 }
 
 // InsertQuestionVersion inserts a version of a question.
-func (r *QuestionRepo) InsertQuestionVersion(ctx context.Context, qv *QuestionVersion) error {
+func (repository *QuestionRepo) InsertQuestionVersion(ctx context.Context, qv *QuestionVersion) error {
 	query := `
 		INSERT INTO question_versions (
-			id, question_id, version, prompt_text, expected_answer,
+			id, question_id, version, question_text, expected_answer,
 			rubric, concept_version_ids, est_answer_seconds, gen_model, prompt_version,
 			times_asked, last_asked_at, created_at
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
-	_, err := r.Writer().ExecContext(ctx, query,
-		qv.ID, qv.QuestionID, qv.Version, qv.PromptText, qv.ExpectedAnswer,
+	_, err := repository.Writer().ExecContext(ctx, query,
+		qv.ID, qv.QuestionID, qv.Version, qv.QuestionText, qv.ExpectedAnswer,
 		qv.Rubric, qv.ConceptVersionIDs, qv.EstAnswerSeconds, qv.GenModel, qv.PromptVersion,
 		qv.TimesAsked, qv.LastAskedAt, qv.CreatedAt,
 	)
@@ -79,21 +76,21 @@ func (r *QuestionRepo) InsertQuestionVersion(ctx context.Context, qv *QuestionVe
 }
 
 // GetQuestionVersionByID retrieves a question version by its ID.
-func (r *QuestionRepo) GetQuestionVersionByID(ctx context.Context, id string) (*QuestionVersion, error) {
+func (repository *QuestionRepo) GetQuestionVersionByID(ctx context.Context, id string) (*QuestionVersion, error) {
 	query := `
-		SELECT id, question_id, version, prompt_text, expected_answer,
+		SELECT id, question_id, version, question_text, expected_answer,
 		       rubric, concept_version_ids, est_answer_seconds, gen_model, prompt_version,
 		       times_asked, last_asked_at, created_at
 		FROM question_versions WHERE id = ?
 	`
-	row := r.Reader().QueryRowContext(ctx, query, id)
+	row := repository.Reader().QueryRowContext(ctx, query, id)
 	var qv QuestionVersion
 	var estSeconds sql.NullInt64
 	var genModel, promptVer, expAns, rubric, cvIDs sql.NullString
 	var lastAsked sql.NullInt64
 
 	err := row.Scan(
-		&qv.ID, &qv.QuestionID, &qv.Version, &qv.PromptText, &expAns,
+		&qv.ID, &qv.QuestionID, &qv.Version, &qv.QuestionText, &expAns,
 		&rubric, &cvIDs, &estSeconds, &genModel, &promptVer,
 		&qv.TimesAsked, &lastAsked, &qv.CreatedAt,
 	)
@@ -129,12 +126,12 @@ func (r *QuestionRepo) GetQuestionVersionByID(ctx context.Context, id string) (*
 }
 
 // LinkQuestionConcept links a question version to a tested concept version.
-func (r *QuestionRepo) LinkQuestionConcept(ctx context.Context, qvID, conceptID, cvID string) error {
+func (repository *QuestionRepo) LinkQuestionConcept(ctx context.Context, qvID, conceptID, cvID string) error {
 	query := `
 		INSERT INTO question_version_concepts (question_version_id, concept_id, concept_version_id)
 		VALUES (?, ?, ?) ON CONFLICT DO NOTHING
 	`
-	_, err := r.Writer().ExecContext(ctx, query, qvID, conceptID, cvID)
+	_, err := repository.Writer().ExecContext(ctx, query, qvID, conceptID, cvID)
 	if err != nil {
 		return fmt.Errorf("failed to link question concept: %w", err)
 	}
@@ -142,14 +139,14 @@ func (r *QuestionRepo) LinkQuestionConcept(ctx context.Context, qvID, conceptID,
 }
 
 // LinkQuestionVersionConcept links a question version to a tested concept via struct.
-func (r *QuestionRepo) LinkQuestionVersionConcept(ctx context.Context, qvc *QuestionVersionConcept) error {
-	return r.LinkQuestionConcept(ctx, qvc.QuestionVersionID, qvc.ConceptID, qvc.ConceptVersionID)
+func (repository *QuestionRepo) LinkQuestionVersionConcept(ctx context.Context, qvc *QuestionVersionConcept) error {
+	return repository.LinkQuestionConcept(ctx, qvc.QuestionVersionID, qvc.ConceptID, qvc.ConceptVersionID)
 }
 
 // GetActiveQuestionVersionByConceptID returns the best candidate question version for a concept.
-func (r *QuestionRepo) GetActiveQuestionVersionByConceptID(ctx context.Context, conceptID string) (*QuestionVersion, error) {
+func (repository *QuestionRepo) GetActiveQuestionVersionByConceptID(ctx context.Context, conceptID string) (*QuestionVersion, error) {
 	query := `
-		SELECT qv.id, qv.question_id, qv.version, qv.prompt_text, qv.expected_answer,
+		SELECT qv.id, qv.question_id, qv.version, qv.question_text, qv.expected_answer,
 		       qv.rubric, qv.concept_version_ids, qv.est_answer_seconds, qv.gen_model, qv.prompt_version,
 		       qv.times_asked, qv.last_asked_at, qv.created_at
 		FROM question_versions qv
@@ -158,14 +155,14 @@ func (r *QuestionRepo) GetActiveQuestionVersionByConceptID(ctx context.Context, 
 		ORDER BY qv.times_asked ASC, qv.version DESC
 		LIMIT 1
 	`
-	row := r.Reader().QueryRowContext(ctx, query, conceptID)
+	row := repository.Reader().QueryRowContext(ctx, query, conceptID)
 	var qv QuestionVersion
 	var estSeconds sql.NullInt64
 	var genModel, promptVer, expAns, rubric, cvIDs sql.NullString
 	var lastAsked sql.NullInt64
 
 	err := row.Scan(
-		&qv.ID, &qv.QuestionID, &qv.Version, &qv.PromptText, &expAns,
+		&qv.ID, &qv.QuestionID, &qv.Version, &qv.QuestionText, &expAns,
 		&rubric, &cvIDs, &estSeconds, &genModel, &promptVer,
 		&qv.TimesAsked, &lastAsked, &qv.CreatedAt,
 	)
@@ -201,9 +198,9 @@ func (r *QuestionRepo) GetActiveQuestionVersionByConceptID(ctx context.Context, 
 }
 
 // IncrementTimesAsked increments times_asked and updates last_asked_at for a question version.
-func (r *QuestionRepo) IncrementTimesAsked(ctx context.Context, id string, askedAt int64) error {
+func (repository *QuestionRepo) IncrementTimesAsked(ctx context.Context, id string, askedAt int64) error {
 	query := `UPDATE question_versions SET times_asked = times_asked + 1, last_asked_at = ? WHERE id = ?`
-	_, err := r.Writer().ExecContext(ctx, query, askedAt, id)
+	_, err := repository.Writer().ExecContext(ctx, query, askedAt, id)
 	if err != nil {
 		return fmt.Errorf("failed to increment times_asked: %w", err)
 	}

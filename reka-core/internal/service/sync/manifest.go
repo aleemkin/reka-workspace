@@ -3,9 +3,9 @@ package sync
 import (
 	"context"
 	"fmt"
-	"github.com/aleemkin/reka-core/internal/identity"
 
 	"github.com/aleemkin/reka-core/internal/domain/model"
+	"github.com/aleemkin/reka-core/internal/identity"
 )
 
 // SyncManifest compares client note hashes with the server database to determine
@@ -41,30 +41,30 @@ func (s *Service) syncManifest(ctx context.Context, vaultID string, req Manifest
 	for _, n := range req.Notes {
 		manifestPaths = append(manifestPaths, n.Path)
 
-		card, err := s.cardRepo.GetCardByPath(ctx, vaultID, n.Path)
-		if err != nil || card == nil {
-			// Card does not exist on server
+		note, err := s.noteRepo.GetNoteByPath(ctx, vaultID, n.Path)
+		if err != nil || note == nil {
+			// Note does not exist on server
 			resp.NeedUpload = append(resp.NeedUpload, n.Path)
 			continue
 		}
 
-		if card.Lifecycle == string(model.LifecycleArchived) {
+		if note.Lifecycle == string(model.LifecycleArchived) {
 			resp.NeedUpload = append(resp.NeedUpload, n.Path)
 			continue
 		}
 
 		// Check enrollment difference
-		if card.Enrolled != n.Enrolled {
+		if note.Enrolled != n.Enrolled {
 			resp.EnrollmentChanged = append(resp.EnrollmentChanged, n.Path)
-			card.Enrolled = n.Enrolled
-			card.UpdatedAt = now
-			if err := s.cardRepo.UpsertCard(ctx, card); err != nil {
+			note.Enrolled = n.Enrolled
+			note.UpdatedAt = now
+			if err := s.noteRepo.UpsertNote(ctx, note); err != nil {
 				return nil, fmt.Errorf("updating enrollment: %w", err)
 			}
 		}
 
 		// Check latest revision raw hash
-		rev, err := s.cardRepo.GetLatestRevision(ctx, card.ID)
+		rev, err := s.noteRepo.GetLatestRevision(ctx, note.ID)
 		if err != nil || rev == nil || rev.RawHash != n.RawHash {
 			resp.NeedUpload = append(resp.NeedUpload, n.Path)
 		} else {
@@ -72,14 +72,14 @@ func (s *Service) syncManifest(ctx context.Context, vaultID string, req Manifest
 		}
 	}
 
-	// If full sync, archive any active cards not in the manifest
+	// If full sync, archive any active notes not in the manifest
 	if req.Full {
-		archivedCount, err := s.cardRepo.ArchiveCardsNotInList(ctx, vaultID, manifestPaths, now)
+		archivedCount, err := s.noteRepo.ArchiveNotesNotInList(ctx, vaultID, manifestPaths, now)
 		if err != nil {
-			return nil, fmt.Errorf("archiving absent cards: %w", err)
+			return nil, fmt.Errorf("archiving absent notes: %w", err)
 		}
 		if archivedCount > 0 {
-			s.logger.Info("archived absent cards during full sync", "vault_id", vaultID, "count", archivedCount)
+			s.logger.Info("archived absent notes during full sync", "vault_id", vaultID, "count", archivedCount)
 		}
 	}
 

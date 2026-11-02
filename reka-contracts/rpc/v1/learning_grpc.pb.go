@@ -8,6 +8,7 @@ package v1
 
 import (
 	context "context"
+
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
@@ -19,9 +20,9 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	LanguageModel_ExtractConcepts_FullMethodName = "/reka.internal.v1.LanguageModel/ExtractConcepts"
-	LanguageModel_GeneratePrompt_FullMethodName  = "/reka.internal.v1.LanguageModel/GeneratePrompt"
-	LanguageModel_JudgeAttempt_FullMethodName    = "/reka.internal.v1.LanguageModel/JudgeAttempt"
+	LanguageModel_ExtractConcepts_FullMethodName  = "/reka.internal.v1.LanguageModel/ExtractConcepts"
+	LanguageModel_GenerateQuestion_FullMethodName = "/reka.internal.v1.LanguageModel/GenerateQuestion"
+	LanguageModel_JudgeAttempt_FullMethodName     = "/reka.internal.v1.LanguageModel/JudgeAttempt"
 )
 
 // LanguageModelClient is the client API for LanguageModel service.
@@ -29,7 +30,7 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type LanguageModelClient interface {
 	ExtractConcepts(ctx context.Context, in *ExtractConceptsRequest, opts ...grpc.CallOption) (*ExtractionResponse, error)
-	GeneratePrompt(ctx context.Context, in *GeneratePromptRequest, opts ...grpc.CallOption) (*QuestionResponse, error)
+	GenerateQuestion(ctx context.Context, in *GenerateQuestionRequest, opts ...grpc.CallOption) (*QuestionResponse, error)
 	JudgeAttempt(ctx context.Context, in *JudgeAttemptRequest, opts ...grpc.CallOption) (*JudgeResponse, error)
 }
 
@@ -51,10 +52,10 @@ func (c *languageModelClient) ExtractConcepts(ctx context.Context, in *ExtractCo
 	return out, nil
 }
 
-func (c *languageModelClient) GeneratePrompt(ctx context.Context, in *GeneratePromptRequest, opts ...grpc.CallOption) (*QuestionResponse, error) {
+func (c *languageModelClient) GenerateQuestion(ctx context.Context, in *GenerateQuestionRequest, opts ...grpc.CallOption) (*QuestionResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(QuestionResponse)
-	err := c.cc.Invoke(ctx, LanguageModel_GeneratePrompt_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, LanguageModel_GenerateQuestion_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -76,7 +77,7 @@ func (c *languageModelClient) JudgeAttempt(ctx context.Context, in *JudgeAttempt
 // for forward compatibility.
 type LanguageModelServer interface {
 	ExtractConcepts(context.Context, *ExtractConceptsRequest) (*ExtractionResponse, error)
-	GeneratePrompt(context.Context, *GeneratePromptRequest) (*QuestionResponse, error)
+	GenerateQuestion(context.Context, *GenerateQuestionRequest) (*QuestionResponse, error)
 	JudgeAttempt(context.Context, *JudgeAttemptRequest) (*JudgeResponse, error)
 	mustEmbedUnimplementedLanguageModelServer()
 }
@@ -91,8 +92,8 @@ type UnimplementedLanguageModelServer struct{}
 func (UnimplementedLanguageModelServer) ExtractConcepts(context.Context, *ExtractConceptsRequest) (*ExtractionResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ExtractConcepts not implemented")
 }
-func (UnimplementedLanguageModelServer) GeneratePrompt(context.Context, *GeneratePromptRequest) (*QuestionResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method GeneratePrompt not implemented")
+func (UnimplementedLanguageModelServer) GenerateQuestion(context.Context, *GenerateQuestionRequest) (*QuestionResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GenerateQuestion not implemented")
 }
 func (UnimplementedLanguageModelServer) JudgeAttempt(context.Context, *JudgeAttemptRequest) (*JudgeResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method JudgeAttempt not implemented")
@@ -136,20 +137,20 @@ func _LanguageModel_ExtractConcepts_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
-func _LanguageModel_GeneratePrompt_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(GeneratePromptRequest)
+func _LanguageModel_GenerateQuestion_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GenerateQuestionRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(LanguageModelServer).GeneratePrompt(ctx, in)
+		return srv.(LanguageModelServer).GenerateQuestion(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: LanguageModel_GeneratePrompt_FullMethodName,
+		FullMethod: LanguageModel_GenerateQuestion_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(LanguageModelServer).GeneratePrompt(ctx, req.(*GeneratePromptRequest))
+		return srv.(LanguageModelServer).GenerateQuestion(ctx, req.(*GenerateQuestionRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -184,8 +185,8 @@ var LanguageModel_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _LanguageModel_ExtractConcepts_Handler,
 		},
 		{
-			MethodName: "GeneratePrompt",
-			Handler:    _LanguageModel_GeneratePrompt_Handler,
+			MethodName: "GenerateQuestion",
+			Handler:    _LanguageModel_GenerateQuestion_Handler,
 		},
 		{
 			MethodName: "JudgeAttempt",

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/aleemkin/reka-contracts/learning"
 	"github.com/aleemkin/reka-core/internal/store/base"
 	"github.com/aleemkin/reka-core/internal/store/db"
 )
@@ -190,7 +191,7 @@ func boolFlag(value bool) int {
 
 func defaultTaskVersion(v string) string {
 	if v == "" {
-		return "learning-v1"
+		return learning.TaskVersion
 	}
 	return v
 }

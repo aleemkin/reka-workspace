@@ -4,11 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/aleemkin/reka-core/internal/identity"
 	"time"
 
 	"github.com/aleemkin/reka-core/internal/domain/model"
 	"github.com/aleemkin/reka-core/internal/domain/notes"
+	"github.com/aleemkin/reka-core/internal/identity"
 	"github.com/aleemkin/reka-core/internal/store/knowledge"
 )
 
@@ -65,7 +65,7 @@ func (s *Service) processNoteUpload(ctx context.Context, vaultID string, item No
 	sectionsJSON, _ := json.Marshal(sectionsList)
 	title := notes.ExtractTitle(item.Content, item.Path)
 
-	card, isNew, unchangedRes, err := s.resolveUploadCard(
+	note, isNew, unchangedRes, err := s.resolveUploadNote(
 		ctx, vaultID, item, rawHash, semanticHash, minhash, title, wordCount, sectionsJSON, now,
 	)
 	if unchangedRes != nil {
@@ -80,23 +80,23 @@ func (s *Service) processNoteUpload(ctx context.Context, vaultID string, item No
 	}
 
 	return s.commitNoteRevisionAndJob(
-		ctx, vaultID, card, isNew, item, rawHash, semanticHash, wordCount, minhash, sectionsJSON, now,
+		ctx, vaultID, note, isNew, item, rawHash, semanticHash, wordCount, minhash, sectionsJSON, now,
 	)
 }
 
 func (s *Service) handleIgnoredNote(ctx context.Context, vaultID string, item NoteUploadItem, now int64) NoteUploadResult {
-	existing, _ := s.cardRepo.GetCardByPath(ctx, vaultID, item.Path)
-	cardID := s.idGen.NewID()
+	existing, _ := s.noteRepo.GetNoteByPath(ctx, vaultID, item.Path)
+	noteID := s.idGen.NewID()
 	if existing != nil {
-		cardID = existing.ID
+		noteID = existing.ID
 		existing.Lifecycle = string(model.LifecycleExcluded)
 		existing.UpdatedAt = now
-		if err := s.cardRepo.UpsertCard(ctx, existing); err != nil {
+		if err := s.noteRepo.UpsertNote(ctx, existing); err != nil {
 			return NoteUploadResult{Status: "failed", Path: item.Path, Error: "failed to persist note"}
 		}
 	} else {
-		card := &knowledge.Card{
-			ID:             cardID,
+		note := &knowledge.Note{
+			ID:             noteID,
 			VaultID:        vaultID,
 			Path:           item.Path,
 			Title:          item.Path,
@@ -107,18 +107,18 @@ func (s *Service) handleIgnoredNote(ctx context.Context, vaultID string, item No
 			LastSeenAt:     now,
 			UpdatedAt:      now,
 		}
-		if err := s.cardRepo.UpsertCard(ctx, card); err != nil {
+		if err := s.noteRepo.UpsertNote(ctx, note); err != nil {
 			return NoteUploadResult{Status: "failed", Path: item.Path, Error: "failed to persist note"}
 		}
 	}
 	return NoteUploadResult{
 		Status: "ignored",
 		Path:   item.Path,
-		CardID: cardID,
+		NoteID: noteID,
 	}
 }
 
-func (s *Service) resolveUploadCard(
+func (s *Service) resolveUploadNote(
 	ctx context.Context,
 	vaultID string,
 	item NoteUploadItem,
@@ -128,16 +128,16 @@ func (s *Service) resolveUploadCard(
 	wordCount int,
 	sectionsJSON []byte,
 	now int64,
-) (*knowledge.Card, bool, *NoteUploadResult, error) {
-	existingCard, _ := s.cardRepo.GetCardByPath(ctx, vaultID, item.Path)
-	if existingCard != nil {
-		latestRev, err := s.cardRepo.GetLatestRevision(ctx, existingCard.ID)
+) (*knowledge.Note, bool, *NoteUploadResult, error) {
+	existingNote, _ := s.noteRepo.GetNoteByPath(ctx, vaultID, item.Path)
+	if existingNote != nil {
+		latestRev, err := s.noteRepo.GetLatestRevision(ctx, existingNote.ID)
 		if err == nil && latestRev != nil {
 			if latestRev.ClientMtime > item.Mtime && latestRev.RawHash != rawHash {
 				return nil, false, &NoteUploadResult{
 					Status:     "unchanged",
 					Path:       item.Path,
-					CardID:     existingCard.ID,
+					NoteID:     existingNote.ID,
 					RevisionID: latestRev.ID,
 					Error:      "conflict: client modification time is older than current revision",
 				}, nil
@@ -145,9 +145,9 @@ func (s *Service) resolveUploadCard(
 
 			if latestRev.SemanticHash == semanticHash {
 				revID := s.idGen.NewID()
-				rev := &knowledge.CardRevision{
+				rev := &knowledge.NoteRevision{
 					ID:              revID,
-					CardID:          existingCard.ID,
+					NoteID:          existingNote.ID,
 					RawHash:         rawHash,
 					SemanticHash:    semanticHash,
 					WordCount:       wordCount,
@@ -158,41 +158,41 @@ func (s *Service) resolveUploadCard(
 					ObservedAt:      now,
 					ExtractionState: string(model.ExtractionSkipped),
 				}
-				if err := s.cardRepo.InsertRevision(ctx, rev); err != nil {
+				if err := s.noteRepo.InsertRevision(ctx, rev); err != nil {
 					return nil, false, nil, err
 				}
-				if err := s.cardRepo.UpdateCardCurrentRevision(ctx, existingCard.ID, revID, now); err != nil {
+				if err := s.noteRepo.UpdateNoteCurrentRevision(ctx, existingNote.ID, revID, now); err != nil {
 					return nil, false, nil, err
 				}
 
 				return nil, false, &NoteUploadResult{
 					Status:     "unchanged",
 					Path:       item.Path,
-					CardID:     existingCard.ID,
+					NoteID:     existingNote.ID,
 					RevisionID: revID,
 				}, nil
 			}
 		}
-		return existingCard, false, nil, nil
+		return existingNote, false, nil, nil
 	}
 
-	// Try to relink archived card via MinHash Jaccard >= 0.80
-	archivedCard, sim, err := s.cardRepo.FindArchivedByMinHash(ctx, vaultID, minhash, 0.80)
-	if err == nil && archivedCard != nil {
-		s.logger.Info("relinking archived card via minhash", "card_id", archivedCard.ID, "similarity", sim)
-		archivedCard.Path = item.Path
-		archivedCard.Title = title
-		archivedCard.Lifecycle = string(model.LifecycleActive)
-		archivedCard.ArchivedAt = nil
-		archivedCard.UpdatedAt = now
-		return archivedCard, false, nil, nil
+	// Try to relink archived note via MinHash Jaccard >= 0.80
+	archivedNote, sim, err := s.noteRepo.FindArchivedByMinHash(ctx, vaultID, minhash, 0.80)
+	if err == nil && archivedNote != nil {
+		s.logger.Info("relinking archived note via minhash", "note_id", archivedNote.ID, "similarity", sim)
+		archivedNote.Path = item.Path
+		archivedNote.Title = title
+		archivedNote.Lifecycle = string(model.LifecycleActive)
+		archivedNote.ArchivedAt = nil
+		archivedNote.UpdatedAt = now
+		return archivedNote, false, nil, nil
 	}
 
 	enrolled := false
 	if item.Enrolled != nil {
 		enrolled = *item.Enrolled
 	}
-	newCard := &knowledge.Card{
+	newNote := &knowledge.Note{
 		ID:             s.idGen.NewID(),
 		VaultID:        vaultID,
 		Path:           item.Path,
@@ -204,13 +204,13 @@ func (s *Service) resolveUploadCard(
 		LastSeenAt:     now,
 		UpdatedAt:      now,
 	}
-	return newCard, true, nil, nil
+	return newNote, true, nil, nil
 }
 
 func (s *Service) commitNoteRevisionAndJob(
 	ctx context.Context,
 	vaultID string,
-	card *knowledge.Card,
+	note *knowledge.Note,
 	isNew bool,
 	item NoteUploadItem,
 	rawHash, semanticHash string,
@@ -220,16 +220,16 @@ func (s *Service) commitNoteRevisionAndJob(
 	now int64,
 ) NoteUploadResult {
 	if item.Enrolled != nil {
-		card.Enrolled = *item.Enrolled
+		note.Enrolled = *item.Enrolled
 	}
-	card.Lifecycle = string(model.LifecycleActive)
-	card.LastSeenAt = now
-	card.UpdatedAt = now
+	note.Lifecycle = string(model.LifecycleActive)
+	note.LastSeenAt = now
+	note.UpdatedAt = now
 
 	revID := s.idGen.NewID()
-	rev := &knowledge.CardRevision{
+	rev := &knowledge.NoteRevision{
 		ID:              revID,
-		CardID:          card.ID,
+		NoteID:          note.ID,
 		RawHash:         rawHash,
 		SemanticHash:    semanticHash,
 		WordCount:       wordCount,
@@ -244,17 +244,17 @@ func (s *Service) commitNoteRevisionAndJob(
 	if s.tx == nil || s.jobQueue == nil {
 		return NoteUploadResult{Status: "failed", Path: item.Path, Error: "durable processing unavailable"}
 	}
-	if err := s.cardRepo.UpsertCard(ctx, card); err != nil {
+	if err := s.noteRepo.UpsertNote(ctx, note); err != nil {
 		return NoteUploadResult{Status: "failed", Path: item.Path, Error: "failed to persist note"}
 	}
-	if err := s.cardRepo.InsertRevision(ctx, rev); err != nil {
+	if err := s.noteRepo.InsertRevision(ctx, rev); err != nil {
 		return NoteUploadResult{Status: "failed", Path: item.Path, Error: "failed to persist note"}
 	}
-	if err := s.cardRepo.UpdateCardCurrentRevision(ctx, card.ID, revID, now); err != nil {
+	if err := s.noteRepo.UpdateNoteCurrentRevision(ctx, note.ID, revID, now); err != nil {
 		return NoteUploadResult{Status: "failed", Path: item.Path, Error: "failed to persist note"}
 	}
-	payload := ExtractCardJobPayload{CardID: card.ID, RevisionID: revID, VaultID: vaultID}
-	if err := s.jobQueue.EnqueueTx(ctx, s.jobQueue.Repo.WithTx(s.tx), "extract_card", model.JobPriorityBackground, payload, fmt.Sprintf("extract:%s:%s", card.ID, revID), 10*time.Second); err != nil {
+	payload := ExtractNoteJobPayload{NoteID: note.ID, RevisionID: revID, VaultID: vaultID}
+	if err := s.jobQueue.EnqueueTx(ctx, s.jobQueue.Repo.WithTx(s.tx), "extract_note", model.JobPriorityBackground, payload, fmt.Sprintf("extract:%s:%s", note.ID, revID), 10*time.Second); err != nil {
 		return NoteUploadResult{Status: "failed", Path: item.Path, Error: "failed to persist note"}
 	}
 
@@ -265,7 +265,7 @@ func (s *Service) commitNoteRevisionAndJob(
 	return NoteUploadResult{
 		Status:     status,
 		Path:       item.Path,
-		CardID:     card.ID,
+		NoteID:     note.ID,
 		RevisionID: revID,
 	}
 }

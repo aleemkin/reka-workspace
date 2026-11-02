@@ -1,0 +1,168 @@
+// Package httpapi defines HTTP routing, middleware, and request dispatching for reka-server.
+//
+// File handlers_test.go tests HTTP route registrations, status codes, and error formatting.
+package httpapi_test
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/aleemkin/reka-core/internal/store/knowledge"
+)
+
+func (fixture *httpFixture) assertTenantIsolation(t *testing.T, vaultID, noteID, attemptID string) {
+	t.Helper()
+	ctx, router, token := fixture.ctx, fixture.router, fixture.token
+	authSvc, vaultRepo, noteRepo, attemptRepo := fixture.authService, fixture.vaultRepository, fixture.noteRepository, fixture.attemptRepository
+	vaultSvc, doReq := fixture.vaultService, fixture.doRequest
+	nowMS := fixture.clock.Now().UnixMilli()
+	// Every ID-bearing route hides foreign, missing, and ownerless resources.
+	_, otherToken, err := authSvc.CreateUserWithToken(context.Background(), "foreign@local", "Other", "foreign")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := vaultRepo.UpsertVault(context.Background(), "legacy", "Unassigned", nowMS); err != nil {
+		t.Fatal(err)
+	}
+	legacyNote := &knowledge.Note{ID: "legacy-note", VaultID: "legacy", Path: "legacy.md", Title: "Legacy", Lifecycle: "active", Importance: "core", KnowledgeState: "unseen", LastSeenAt: nowMS, UpdatedAt: nowMS}
+	if err := noteRepo.UpsertNote(ctx, legacyNote); err != nil {
+		t.Fatal(err)
+	}
+	legacyAttempt, err := attemptRepo.GetAttemptByID(ctx, attemptID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacyAttempt.ID = "legacy-attempt"
+	legacyAttempt.VaultID = "legacy"
+	legacyAttempt.NoteID = legacyNote.ID
+	if err := attemptRepo.InsertAttempt(ctx, legacyAttempt); err != nil {
+		t.Fatal(err)
+	}
+	vaultRoutes := []struct{ method, suffix string }{
+		{"GET", ""}, {"PATCH", "/settings"}, {"POST", "/sync/manifest"}, {"POST", "/sync/notes"}, {"POST", "/notes/rename"}, {"DELETE", "/notes?path=Bio/Plant.md"}, {"GET", "/notes"}, {"POST", "/practice/start"}, {"GET", "/practice/next"}, {"GET", "/practice/summary"}, {"GET", "/practice/history"}, {"GET", "/analytics"}, {"POST", "/practice/finish"},
+	}
+	for _, route := range vaultRoutes {
+		for _, vaultID := range []string{vaultID, "missing", "legacy"} {
+			body := &deniedBody{}
+			req := httptest.NewRequest(route.method, "/api/v1/vaults/"+vaultID+route.suffix, body)
+			req.Header.Set("Authorization", "Bearer "+otherToken)
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, req)
+			if response.Code != http.StatusNotFound || body.read {
+				t.Errorf("%s %s: code=%d bodyRead=%v", route.method, req.URL.Path, response.Code, body.read)
+			}
+		}
+	}
+	for _, prefix := range []string{"/api/v1/notes/"} {
+		for _, id := range []string{noteID, "missing", legacyNote.ID} {
+			body := &deniedBody{}
+			req := httptest.NewRequest("PATCH", prefix+id, body)
+			req.Header.Set("Authorization", "Bearer "+otherToken)
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, req)
+			if response.Code != http.StatusNotFound || body.read {
+				t.Errorf("PATCH %s: code=%d bodyRead=%v", req.URL.Path, response.Code, body.read)
+			}
+		}
+	}
+	for _, suffix := range []string{"/audio", "/status", "/evaluation"} {
+		for _, id := range []string{attemptID, "missing", legacyAttempt.ID} {
+			method := "GET"
+			if suffix == "/audio" {
+				method = "POST"
+			}
+			body := &deniedBody{}
+			req := httptest.NewRequest(method, "/api/v1/attempts/"+id+suffix, body)
+			req.Header.Set("Authorization", "Bearer "+otherToken)
+			if suffix == "/audio" {
+				req.ContentLength = 33 << 20
+			}
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, req)
+			if response.Code != http.StatusNotFound || body.read {
+				t.Errorf("%s %s: code=%d bodyRead=%v", method, req.URL.Path, response.Code, body.read)
+			}
+		}
+	}
+	for _, id := range []string{"eval_123", "missing"} {
+		response := doReq("POST", "/api/v1/evaluations/"+id+"/flag", []byte(`{"reason":"other"}`), false)
+		if response.Code != http.StatusUnauthorized {
+			t.Errorf("unauthenticated flag code=%d", response.Code)
+		}
+		request := httptest.NewRequest("POST", "/api/v1/evaluations/"+id+"/flag", strings.NewReader(`{"reason":"other"}`))
+		request.Header.Set("Authorization", "Bearer "+otherToken)
+		response = httptest.NewRecorder()
+		router.ServeHTTP(response, request)
+		if response.Code != http.StatusNotFound {
+			t.Errorf("foreign/missing flag code=%d body=%s", response.Code, response.Body.String())
+		}
+	}
+	// A forged create/upsert cannot rename a vault belonging to another tenant.
+	forged := httptest.NewRequest("POST", "/api/v1/vaults", strings.NewReader(`{"vault_id":"`+vaultID+`","name":"Hijacked"}`))
+	forged.Header.Set("Authorization", "Bearer "+otherToken)
+	forgedResponse := httptest.NewRecorder()
+	router.ServeHTTP(forgedResponse, forged)
+	if forgedResponse.Code != http.StatusNotFound {
+		t.Errorf("foreign upsert code=%d", forgedResponse.Code)
+	}
+	owned, err := vaultSvc.GetVault(ctx, vaultID)
+	if err != nil || owned.Name != "Biology" {
+		t.Fatalf("foreign upsert changed owner data: %+v %v", owned, err)
+	}
+	// The same hidden-resource response wins even when audio capacity is full.
+	entered, release := make(chan struct{}), make(chan struct{})
+	blocked := httptest.NewRequest("POST", "/api/v1/attempts/"+attemptID+"/audio", &blockingAudioBody{entered: entered, release: release})
+	blocked.Header.Set("Authorization", "Bearer "+token)
+	done := make(chan struct{})
+	go func() { defer close(done); router.ServeHTTP(httptest.NewRecorder(), blocked) }()
+	select {
+	case <-entered:
+	case <-time.After(time.Second):
+		t.Fatal("owner upload did not reach bounded body read")
+	}
+	denied := httptest.NewRequest("POST", "/api/v1/attempts/"+attemptID+"/audio", &deniedBody{})
+	denied.Header.Set("Authorization", "Bearer "+otherToken)
+	deniedResponse := httptest.NewRecorder()
+	router.ServeHTTP(deniedResponse, denied)
+	close(release)
+	<-done
+	if deniedResponse.Code != http.StatusNotFound {
+		t.Fatalf("capacity leaked inaccessible attempt: code=%d", deniedResponse.Code)
+	}
+	// Owner mutations continue to work after all denial checks.
+	renamed := doReq("POST", "/api/v1/vaults/"+vaultID+"/notes/rename", []byte(`{"old_path":"Bio/Plant.md","new_path":"Bio/Renamed.md"}`), true)
+	if renamed.Code != http.StatusOK {
+		t.Fatalf("owner rename: %d %s", renamed.Code, renamed.Body.String())
+	}
+	archived := doReq("DELETE", "/api/v1/vaults/"+vaultID+"/notes?path=Bio/Renamed.md", nil, true)
+	if archived.Code != http.StatusOK {
+		t.Fatalf("owner archive: %d %s", archived.Code, archived.Body.String())
+	}
+
+}
+
+type deniedBody struct{ read bool }
+
+func (b *deniedBody) Read([]byte) (int, error) { b.read = true; return 0, io.EOF }
+func (*deniedBody) Close() error               { return nil }
+
+type blockingAudioBody struct {
+	entered chan struct{}
+	release chan struct{}
+}
+
+func (b *blockingAudioBody) Read([]byte) (int, error) {
+	select {
+	case <-b.entered:
+	default:
+		close(b.entered)
+	}
+	<-b.release
+	return 0, io.EOF
+}
+func (*blockingAudioBody) Close() error { return nil }

@@ -13,7 +13,7 @@ import (
 // initializes an FSRS spaced repetition schedule, and enqueues question generation.
 func (s *Service) commitNewConcept(
 	ctx context.Context,
-	cardID string,
+	noteID string,
 	position int,
 	item notes.ReconciledItem,
 	now int64,
@@ -23,7 +23,7 @@ func (s *Service) commitNewConcept(
 
 	c := &cognitive.Concept{
 		ID:               conceptID,
-		CardID:           cardID,
+		NoteID:           noteID,
 		Key:              item.Key,
 		Status:           string(model.ConceptActive),
 		CurrentVersionID: versionID,

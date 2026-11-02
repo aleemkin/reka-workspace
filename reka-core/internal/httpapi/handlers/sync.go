@@ -99,51 +99,41 @@ func ArchiveNoteHandler(ss *sync.Service) http.HandlerFunc {
 	}
 }
 
-// ListCardsHandler handles GET /api/v1/vaults/{id}/cards.
-func ListCardsHandler(ss *sync.Service) http.HandlerFunc {
+// ListNotesHandler handles GET /api/v1/vaults/{id}/notes.
+func ListNotesHandler(ss *sync.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		vaultID := r.PathValue("id")
 		limit := httputil.QueryInt(r, "limit", 50)
 		cursor := r.URL.Query().Get("cursor")
 
-		cards, nextCursor, err := ss.ListCards(r.Context(), vaultID, "active", nil, limit, cursor)
+		notes, nextCursor, err := ss.ListNotes(r.Context(), vaultID, "active", nil, limit, cursor)
 		if err != nil {
-			httputil.WriteJSONError(w, http.StatusInternalServerError, "failed to list cards", "")
+			httputil.WriteJSONError(w, http.StatusInternalServerError, "failed to list notes", "")
 			return
 		}
-		httputil.WriteJSON(w, http.StatusOK, map[string]any{"cards": cards, "cursor": nextCursor})
+		httputil.WriteJSON(w, http.StatusOK, map[string]any{"notes": notes, "cursor": nextCursor})
 	}
 }
 
-// PatchCardHandler handles PATCH /api/v1/cards/{id}.
-func PatchCardHandler(ss *sync.Service) http.HandlerFunc {
+// PatchNoteHandler handles PATCH /api/v1/notes/{id}.
+func PatchNoteHandler(ss *sync.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		cardID := r.PathValue("id")
-		if _, err := ss.AuthorizeCard(r.Context(), cardID); err != nil {
+		noteID := r.PathValue("id")
+		if _, err := ss.AuthorizeNote(r.Context(), noteID); err != nil {
 			httputil.WriteServiceError(w, err, "note not found")
 			return
 		}
-		var patch sync.CardPatch
+		var patch sync.NotePatch
 		if err := httputil.DecodeJSON(w, r, &patch); err != nil {
 			httputil.WriteJSONError(w, http.StatusBadRequest, "invalid request json", "")
 			return
 		}
 
-		updated, err := ss.PatchCard(r.Context(), cardID, patch)
+		updated, err := ss.PatchNote(r.Context(), noteID, patch)
 		if err != nil {
-			httputil.WriteJSONError(w, http.StatusInternalServerError, "failed to update card", "")
+			httputil.WriteJSONError(w, http.StatusInternalServerError, "failed to update note", "")
 			return
 		}
 		httputil.WriteJSON(w, http.StatusOK, updated)
 	}
-}
-
-// ListNotesHandler is a domain-aligned alias for ListCardsHandler.
-func ListNotesHandler(ss *sync.Service) http.HandlerFunc {
-	return ListCardsHandler(ss)
-}
-
-// PatchNoteHandler is a domain-aligned alias for PatchCardHandler.
-func PatchNoteHandler(ss *sync.Service) http.HandlerFunc {
-	return PatchCardHandler(ss)
 }

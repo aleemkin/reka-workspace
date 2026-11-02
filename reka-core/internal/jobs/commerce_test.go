@@ -3,10 +3,10 @@ package jobs
 import (
 	"bytes"
 	"context"
-	commerce "github.com/aleemkin/reka-commerce"
 	"os"
 	"testing"
 
+	commerce "github.com/aleemkin/reka-commerce"
 	"github.com/aleemkin/reka-core/internal/store/auth"
 	"github.com/aleemkin/reka-core/internal/store/knowledge"
 	"github.com/aleemkin/reka-core/internal/store/system"
@@ -25,7 +25,7 @@ func TestQueuedCommercialEraAndDescendantTariffRemainImmutable(t *testing.T) {
 	if err := knowledge.NewVaultRepo(database).UpsertVaultWithUser(ctx, "vault", "owner", "Vault", 1); err != nil {
 		t.Fatal(err)
 	}
-	if err := knowledge.NewCardRepo(database).UpsertCard(ctx, &knowledge.Card{ID: "card", VaultID: "vault", Path: "Card.md", Title: "Card", Lifecycle: "active", KnowledgeState: "unseen", Importance: "core", LastSeenAt: 1, UpdatedAt: 1}); err != nil {
+	if err := knowledge.NewNoteRepo(database).UpsertNote(ctx, &knowledge.Note{ID: "note", VaultID: "vault", Path: "Note.md", Title: "Note", Lifecycle: "active", KnowledgeState: "unseen", Importance: "core", LastSeenAt: 1, UpdatedAt: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if err := commerce.Migrate(context.Background(), database.Writer()); err != nil {
@@ -38,7 +38,7 @@ func TestQueuedCommercialEraAndDescendantTariffRemainImmutable(t *testing.T) {
 	queue := NewJobQueue(system.NewJobRepo(database))
 	queue.Commerce = engine
 	queue.SetModelProfiles(map[string]string{"balanced": "original-model"})
-	if err = queue.Enqueue(ctx, "extract_card", 1, map[string]string{"card_id": "card"}, "historical", 0); err != nil {
+	if err = queue.Enqueue(ctx, "extract_note", 1, map[string]string{"note_id": "note"}, "historical", 0); err != nil {
 		t.Fatal(err)
 	}
 	engine, err = commerce.New(ctx, database.Writer(), commerce.Config{Mode: "enforced", RequireRecoveryGate: true, CheckpointKey: bytes.Repeat([]byte{7}, 32), Models: []string{"new-model"}, Rates: []commerce.RateCard{{Version: "v2", Model: "new-model", InputPaisePerMillion: 3, OutputPaisePerMillion: 4}}})
@@ -47,12 +47,12 @@ func TestQueuedCommercialEraAndDescendantTariffRemainImmutable(t *testing.T) {
 	}
 	queue.Commerce = engine
 	queue.SetModelProfiles(map[string]string{"balanced": "new-model"})
-	if err = queue.Enqueue(ctx, "extract_card", 1, map[string]string{"card_id": "card"}, "paid", 0); err != nil {
+	if err = queue.Enqueue(ctx, "extract_note", 1, map[string]string{"note_id": "note"}, "paid", 0); err != nil {
 		t.Fatal(err)
 	}
 	parent := &system.Job{Model: "original-model", Mode: "balanced", ModelConfigRevision: "old-config", TariffVersion: "v1", BillingExempt: true}
 	childCtx := context.WithValue(ctx, claimKey{}, parent)
-	if err = queue.Enqueue(childCtx, "extract_card", 1, map[string]string{"card_id": "card"}, "historical-child", 0); err != nil {
+	if err = queue.Enqueue(childCtx, "extract_note", 1, map[string]string{"note_id": "note"}, "historical-child", 0); err != nil {
 		t.Fatal(err)
 	}
 	for _, test := range []struct {

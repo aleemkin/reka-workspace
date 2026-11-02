@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/aleemkin/reka-contracts/invocation"
+	"github.com/aleemkin/reka-contracts/learning"
 )
 
 type invocationKey struct{}
@@ -42,5 +43,5 @@ func TaskVersion(ctx context.Context) string {
 	if version, ok := ctx.Value(taskVersionKey{}).(string); ok && version != "" {
 		return version
 	}
-	return "learning-v1"
+	return learning.TaskVersion
 }

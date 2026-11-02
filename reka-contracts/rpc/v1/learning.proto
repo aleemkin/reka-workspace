@@ -4,11 +4,11 @@ option go_package = "github.com/aleemkin/reka-contracts/rpc/v1;v1";
 import "rpc/v1/commerce.proto";
 service LanguageModel {
  rpc ExtractConcepts(ExtractConceptsRequest) returns (ExtractionResponse);
- rpc GeneratePrompt(GeneratePromptRequest) returns (QuestionResponse);
+ rpc GenerateQuestion(GenerateQuestionRequest) returns (QuestionResponse);
  rpc JudgeAttempt(JudgeAttemptRequest) returns (JudgeResponse);
 }
 message ExtractConceptsRequest {Identity identity=1; string task_version=2; string note_title=3; repeated SectionInput sections=4; repeated ExistingConceptRef existing=5;}
-message GeneratePromptRequest {Identity identity=1; string task_version=2; string qtype=3; ConceptContext primary=4; repeated ConceptContext related=5;}
+message GenerateQuestionRequest {Identity identity=1; string task_version=2; string qtype=3; ConceptContext primary=4; repeated ConceptContext related=5;}
 message JudgeAttemptRequest {Identity identity=1; string task_version=2; JudgeInput input=3;}
 message KeyTerm {
  string term=1;
@@ -62,14 +62,13 @@ message RubricPoint {
 message QuestionResponse {
  string model=1;
  string q_type=2;
- string prompt_text=3;
- string prompt=4;
+ string question_text=3;
  string expected_answer=5;
  repeated RubricPoint rubric=6;
  int64 est_answer_seconds=7;
 }
 message JudgeInput {
- string prompt_text=1;
+ string question_text=1;
  string expected_answer=2;
  repeated RubricPoint rubric=3;
  map<string,string> source_excerpts=4;

@@ -12,7 +12,7 @@ import (
 )
 
 // IngestionWorker handles asynchronous note concept extraction and edit reconciliation.
-// (Job kind: "extract_card" / "ingest_note").
+// (Job kind: "extract_note").
 type IngestionWorker struct {
 	svc *Service
 }
@@ -22,55 +22,55 @@ func NewIngestionWorker(svc *Service) *IngestionWorker {
 	return &IngestionWorker{svc: svc}
 }
 
-// Handle processes an extract_card / ingest_note job payload.
-func (w *IngestionWorker) Handle(ctx context.Context, payload []byte) error {
-	return w.HandleExtractCard(ctx, payload)
+// Handle processes an extract_note job payload.
+func (worker *IngestionWorker) Handle(ctx context.Context, payload []byte) error {
+	return worker.HandleExtractNote(ctx, payload)
 }
 
-// HandleExtractCard processes note markdown, invokes LLM concept extraction,
-// reconciles with existing concept versions, and triggers downstream prompt generation.
-func (w *IngestionWorker) HandleExtractCard(ctx context.Context, payload []byte) error {
+// HandleExtractNote processes note markdown, invokes LLM concept extraction,
+// reconciles with existing concept versions, and triggers downstream question generation.
+func (worker *IngestionWorker) HandleExtractNote(ctx context.Context, payload []byte) error {
 	var req struct {
-		CardID     string `json:"card_id"`
+		NoteID     string `json:"note_id"`
 		RevisionID string `json:"revision_id"`
 		VaultID    string `json:"vault_id"`
 	}
 	if err := json.Unmarshal(payload, &req); err != nil {
-		return fmt.Errorf("unmarshaling extract_card payload: %w", err)
+		return fmt.Errorf("unmarshaling extract_note payload: %w", err)
 	}
 
-	if committed, err := w.svc.domainCommitted(ctx); err != nil {
+	if committed, err := worker.svc.domainCommitted(ctx); err != nil {
 		return err
 	} else if committed {
 		return nil
 	}
 
-	card, err := w.svc.cardRepo.GetCardByID(ctx, req.CardID)
-	if err != nil || card == nil {
-		return fmt.Errorf("card not found: %s", req.CardID)
+	note, err := worker.svc.noteRepo.GetNoteByID(ctx, req.NoteID)
+	if err != nil || note == nil {
+		return fmt.Errorf("note not found: %s", req.NoteID)
 	}
 
-	if req.VaultID != "" && req.VaultID != card.VaultID {
-		return fmt.Errorf("extraction vault does not match card")
+	if req.VaultID != "" && req.VaultID != note.VaultID {
+		return fmt.Errorf("extraction vault does not match note")
 	}
-	var rev *knowledge.CardRevision
+	var rev *knowledge.NoteRevision
 	if req.RevisionID != "" {
-		rev, err = w.svc.cardRepo.GetRevisionByID(ctx, req.RevisionID)
+		rev, err = worker.svc.noteRepo.GetRevisionByID(ctx, req.RevisionID)
 	}
 	if req.RevisionID != "" && (err != nil || rev == nil) {
 		return fmt.Errorf("requested revision not found")
 	}
 	if rev == nil {
-		rev, err = w.svc.cardRepo.GetLatestRevision(ctx, req.CardID)
+		rev, err = worker.svc.noteRepo.GetLatestRevision(ctx, req.NoteID)
 	}
 	if err != nil || rev == nil {
-		return fmt.Errorf("revision not found for card: %s", req.CardID)
+		return fmt.Errorf("revision not found for note: %s", req.NoteID)
 	}
 
-	if rev.CardID != card.ID {
-		return fmt.Errorf("revision does not belong to card")
+	if rev.NoteID != note.ID {
+		return fmt.Errorf("revision does not belong to note")
 	}
-	if card.CurrentRevisionID == nil || *card.CurrentRevisionID != rev.ID {
+	if note.CurrentRevisionID == nil || *note.CurrentRevisionID != rev.ID {
 		return nil
 	}
 	rawMarkdown := string(rev.Content)
@@ -83,16 +83,16 @@ func (w *IngestionWorker) HandleExtractCard(ctx context.Context, payload []byte)
 		}
 	}
 
-	ctx, err = w.svc.invocation(ctx, card.VaultID, "extract:"+rev.ID)
+	ctx, err = worker.svc.invocation(ctx, note.VaultID, "extract:"+rev.ID)
 	if err != nil {
 		return err
 	}
-	modelName := w.svc.modelFor(ctx)
+	modelName := worker.svc.modelFor(ctx)
 	if modelName == "" {
 		modelName = "gemini-flash-lite-latest"
 	}
 
-	existingWithVersions, err := w.svc.conceptRepo.GetConceptsByCardID(ctx, card.ID)
+	existingWithVersions, err := worker.svc.conceptRepo.GetConceptsByNoteID(ctx, note.ID)
 	if err != nil {
 		return fmt.Errorf("loading existing concepts: %w", err)
 	}
@@ -107,12 +107,12 @@ func (w *IngestionWorker) HandleExtractCard(ctx context.Context, payload []byte)
 		}
 	}
 
-	extractResp, err := tasks.ExtractConcepts(ctx, w.svc.llmProvider, modelName, card.Title, sections, existingRefs)
+	extractResp, err := tasks.ExtractConcepts(ctx, worker.svc.llmProvider, modelName, note.Title, sections, existingRefs)
 	if err != nil {
 		return fmt.Errorf("extracting concepts: %w", err)
 	}
 
-	reconciler := w.svc.getReconcileService()
+	reconciler := worker.svc.getReconcileService()
 	extractedInfos := make([]notes.ExtractedConceptInfo, len(extractResp.Concepts))
 	for i, c := range extractResp.Concepts {
 		keyTermsJSON, _ := json.Marshal(c.KeyTerms)
@@ -142,7 +142,7 @@ func (w *IngestionWorker) HandleExtractCard(ctx context.Context, payload []byte)
 		}
 	}
 
-	_, err = reconciler.ApplyExtractionResults(ctx, card.ID, extractedInfos, changedSections, rev.ID)
+	_, err = reconciler.ApplyExtractionResults(ctx, note.ID, extractedInfos, changedSections, rev.ID)
 	if err != nil {
 		return fmt.Errorf("applying concept reconciliation: %w", err)
 	}
@@ -150,17 +150,17 @@ func (w *IngestionWorker) HandleExtractCard(ctx context.Context, payload []byte)
 	return nil
 }
 
-func (s *Service) getReconcileService() *reconcile.Service {
-	if s.reconcileSvc != nil {
-		return s.reconcileSvc
+func (service *Service) getReconcileService() *reconcile.Service {
+	if service.reconcileSvc != nil {
+		return service.reconcileSvc
 	}
 	return reconcile.NewService(
-		s.evalRepo.DB(),
-		s.conceptRepo,
-		s.cardRepo,
-		s.jobQueue,
-		s.idGen,
-		s.clock,
+		service.evalRepo.DB(),
+		service.conceptRepo,
+		service.noteRepo,
+		service.jobQueue,
+		service.idGen,
+		service.clock,
 		nil,
 	)
 }

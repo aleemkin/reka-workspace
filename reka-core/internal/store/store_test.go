@@ -28,14 +28,14 @@ func TestStoreInitializationAndAccessors(t *testing.T) {
 	if st.Vaults() == nil {
 		t.Fatal("expected non-nil Vaults repo")
 	}
-	if st.Cards() == nil || st.Notes() == nil {
-		t.Fatal("expected non-nil Cards/Notes repo")
+	if st.Notes() == nil {
+		t.Fatal("expected non-nil Notes repo")
 	}
 	if st.Concepts() == nil {
 		t.Fatal("expected non-nil Concepts repo")
 	}
-	if st.Questions() == nil || st.Prompts() == nil {
-		t.Fatal("expected non-nil Questions/Prompts repo")
+	if st.Questions() == nil {
+		t.Fatal("expected non-nil Questions repo")
 	}
 	if st.Attempts() == nil {
 		t.Fatal("expected non-nil Attempts repo")
@@ -73,7 +73,7 @@ func TestStoreWriteTxCommit(t *testing.T) {
 			return err
 		}
 
-		card := &knowledge.Card{
+		note := &knowledge.Note{
 			ID:             "c_tx_1",
 			VaultID:        "v_tx_1",
 			Path:           "Notes/Math.md",
@@ -85,13 +85,13 @@ func TestStoreWriteTxCommit(t *testing.T) {
 			LastSeenAt:     now,
 			UpdatedAt:      now,
 		}
-		if err := tx.Cards().UpsertCard(ctx, card); err != nil {
+		if err := tx.Notes().UpsertNote(ctx, note); err != nil {
 			return err
 		}
 
 		concept := &cognitive.Concept{
 			ID:        "cp_tx_1",
-			CardID:    "c_tx_1",
+			NoteID:    "c_tx_1",
 			Key:       "calculus",
 			Status:    "active",
 			Position:  1,
@@ -127,9 +127,9 @@ func TestStoreWriteTxCommit(t *testing.T) {
 		t.Fatalf("vault not persisted correctly: %v", err)
 	}
 
-	c, err := st.Cards().GetCardByID(ctx, "c_tx_1")
+	c, err := st.Notes().GetNoteByID(ctx, "c_tx_1")
 	if err != nil || c == nil || c.Title != "Math" {
-		t.Fatalf("card not persisted correctly: %v", err)
+		t.Fatalf("note not persisted correctly: %v", err)
 	}
 
 	cp, err := st.Concepts().GetConceptByID(ctx, "cp_tx_1")

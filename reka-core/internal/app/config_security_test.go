@@ -1,12 +1,12 @@
 package app_test
 
 import (
-	"github.com/aleemkin/reka-core/internal/app"
-	"github.com/aleemkin/reka-core/internal/netx"
-
-	"github.com/aleemkin/reka-platform/transport/testkit"
 	"os"
 	"testing"
+
+	"github.com/aleemkin/reka-core/internal/app"
+	"github.com/aleemkin/reka-core/internal/tlsconfig"
+	"github.com/aleemkin/reka-platform/transport/testkit"
 )
 
 func TestConfigRejectsMalformedLimitsAndMissingHostedModels(t *testing.T) {
@@ -35,7 +35,7 @@ func TestConfigRejectsMalformedLimitsAndMissingHostedModels(t *testing.T) {
 func TestOperatorTLSCertificate(t *testing.T) {
 	pki := testkit.New(t)
 	pki.Role("core")
-	loaded, err := netx.LoadTLS(os.Getenv("RPC_CERT_FILE"), os.Getenv("RPC_KEY_FILE"))
+	loaded, err := tlsconfig.LoadTLS(os.Getenv("RPC_CERT_FILE"), os.Getenv("RPC_KEY_FILE"))
 	if err != nil || loaded.SPKIPin == "" {
 		t.Fatal("operator TLS identity unavailable", err)
 	}

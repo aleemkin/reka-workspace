@@ -7,15 +7,16 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"github.com/aleemkin/reka-contracts/commerce"
-	"go.opentelemetry.io/otel"
-	"go.opentelemetry.io/otel/propagation"
 	"math"
 	"sync"
 	"time"
 
+	"github.com/aleemkin/reka-contracts/commerce"
+	"github.com/aleemkin/reka-contracts/learning"
 	"github.com/aleemkin/reka-core/internal/domain/model"
 	"github.com/aleemkin/reka-core/internal/store/system"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/propagation"
 )
 
 // JobQueue manages the transactional enqueuing of durable background jobs into PostgreSQL
@@ -45,13 +46,13 @@ func NewJobQueue(r *system.JobRepo) *JobQueue {
 //
 // Parameters:
 //   - ctx: Context for the database operation.
-//   - kind: Unique job kind string (e.g. "extract_card", "transcribe_attempt", "evaluate_attempt", "generate_questions").
+//   - kind: Unique job kind string (e.g. "extract_note", "transcribe_attempt", "evaluate_attempt", "generate_questions").
 //   - priority: Scheduling priority pool:
 //     0 = Interactive (user waiting: speech transcription, answer evaluation)
 //     1 = Background (note concept extraction, question pool generation)
 //     2 = Maintenance (database backups, audio purges, lease sweeps)
 //   - payload: Arbitrary JSON-serializable struct or raw byte slice.
-//   - dedupeKey: Optional key ensuring only one job of this kind runs concurrently (e.g. "extract:card_123").
+//   - dedupeKey: Optional key ensuring only one job of this kind runs concurrently (e.g. "extract:note_123").
 //   - delay: Optional duration to wait before this job becomes eligible to run (run_after = now + delay).
 func (q *JobQueue) Enqueue(ctx context.Context, kind string, priority int, payload any, dedupeKey string, delay time.Duration) error {
 	if err := q.EnqueueTx(ctx, q.Repo, kind, priority, payload, dedupeKey, delay); err != nil {
@@ -89,7 +90,7 @@ func (q *JobQueue) EnqueueTx(ctx context.Context, repo *system.JobRepo, kind str
 
 	job := &system.Job{
 		ID:          q.idGen.NewID(),
-		TaskVersion: "learning-v1",
+		TaskVersion: learning.TaskVersion,
 		Kind:        kind,
 		Priority:    priority,
 		Payload:     payloadBytes,
@@ -115,7 +116,7 @@ func (q *JobQueue) EnqueueTx(ctx context.Context, repo *system.JobRepo, kind str
 		job.BillingExempt = parent.BillingExempt
 		job.TaskVersion = parent.TaskVersion
 	}
-	if job.TenantID == "" && (kind == "extract_card" || kind == "ingest_note" || kind == "evaluate_attempt" || kind == "generate_questions" || kind == "synthesize_prompts") {
+	if job.TenantID == "" && (kind == "extract_note" || kind == "evaluate_attempt" || kind == "generate_questions") {
 		job.BlockedReason = "ownerless_data"
 		job.RunAfter = math.MaxInt64
 	}
@@ -156,11 +157,11 @@ func (q *JobQueue) snapshot(ctx context.Context, repo *system.JobRepo, j *system
 	var query string
 	var id any
 	switch j.Kind {
-	case "extract_card", "ingest_note":
-		query = `SELECT COALESCE(s.model_mode,'balanced'),COALESCE(v.user_id,'') FROM cards c JOIN vaults v ON v.id=c.vault_id LEFT JOIN vault_settings s ON c.vault_id=s.vault_id WHERE c.id=?`
-		id = payload["card_id"]
-	case "generate_questions", "synthesize_prompts":
-		query = `SELECT COALESCE(s.model_mode,'balanced'),COALESCE(v.user_id,'') FROM concepts co JOIN cards c ON co.card_id=c.id JOIN vaults v ON v.id=c.vault_id LEFT JOIN vault_settings s ON c.vault_id=s.vault_id WHERE co.id=?`
+	case "extract_note":
+		query = `SELECT COALESCE(s.model_mode,'balanced'),COALESCE(v.user_id,'') FROM notes c JOIN vaults v ON v.id=c.vault_id LEFT JOIN vault_settings s ON c.vault_id=s.vault_id WHERE c.id=?`
+		id = payload["note_id"]
+	case "generate_questions":
+		query = `SELECT COALESCE(s.model_mode,'balanced'),COALESCE(v.user_id,'') FROM concepts co JOIN notes c ON co.note_id=c.id JOIN vaults v ON v.id=c.vault_id LEFT JOIN vault_settings s ON c.vault_id=s.vault_id WHERE co.id=?`
 		id = payload["concept_id"]
 	case "evaluate_attempt":
 		query = `SELECT COALESCE(s.model_mode,'balanced'),COALESCE(v.user_id,'') FROM attempts a JOIN vaults v ON v.id=a.vault_id LEFT JOIN vault_settings s ON a.vault_id=s.vault_id WHERE a.id=?`
@@ -261,11 +262,11 @@ func (q *JobQueue) backfillTenants(ctx context.Context) error {
 			query := ""
 			var id any
 			switch item.kind {
-			case "extract_card", "ingest_note":
-				query = `SELECT COALESCE(v.user_id,'') FROM cards c JOIN vaults v ON v.id=c.vault_id WHERE c.id=?`
-				id = payload["card_id"]
-			case "generate_questions", "synthesize_prompts":
-				query = `SELECT COALESCE(v.user_id,'') FROM concepts co JOIN cards c ON c.id=co.card_id JOIN vaults v ON v.id=c.vault_id WHERE co.id=?`
+			case "extract_note":
+				query = `SELECT COALESCE(v.user_id,'') FROM notes c JOIN vaults v ON v.id=c.vault_id WHERE c.id=?`
+				id = payload["note_id"]
+			case "generate_questions":
+				query = `SELECT COALESCE(v.user_id,'') FROM concepts co JOIN notes c ON c.id=co.note_id JOIN vaults v ON v.id=c.vault_id WHERE co.id=?`
 				id = payload["concept_id"]
 			case "evaluate_attempt":
 				query = `SELECT COALESCE(v.user_id,'') FROM attempts a JOIN vaults v ON v.id=a.vault_id WHERE a.id=?`

@@ -81,7 +81,7 @@ Existing concepts on this note:
 			System:      SystemPrompt,
 			User:        currentPrompt,
 			Temperature: 0.1,
-			Purpose:     "extract_card",
+			Purpose:     "extract_note",
 		}
 
 		raw, usage, err := provider.GenerateJSON(ctx, llm.ApplyInvocation(ctx, req))

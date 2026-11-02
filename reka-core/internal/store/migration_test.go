@@ -1,10 +1,11 @@
 package store_test
 
 import (
-	"github.com/aleemkin/reka-core/internal/store/db"
-	"github.com/aleemkin/reka-core/internal/store/testdb"
 	"sync"
 	"testing"
+
+	"github.com/aleemkin/reka-core/internal/store/db"
+	"github.com/aleemkin/reka-core/internal/store/testdb"
 )
 
 func TestIndependentDatabaseMigrationStartup(t *testing.T) {
@@ -29,7 +30,7 @@ func TestIndependentDatabaseMigrationStartup(t *testing.T) {
 	}
 	{
 		var count int
-		if err := first.Reader().QueryRow("SELECT count(*) FROM reka_schema_migrations").Scan(&count); err != nil || count != 3 {
+		if err := first.Reader().QueryRow("SELECT count(*) FROM reka_schema_migrations").Scan(&count); err != nil || count != 4 {
 			t.Fatalf("migration ledger: %d %v", count, err)
 		}
 		if _, err := first.Writer().Exec("INSERT INTO reka_schema_migrations(version,applied_at) VALUES(999,0)"); err != nil {

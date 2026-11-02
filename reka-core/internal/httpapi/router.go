@@ -4,11 +4,11 @@ package httpapi
 import (
 	"context"
 	"errors"
-	"github.com/aleemkin/reka-contracts/commerce"
 	"log/slog"
 	"net/http"
 	"time"
 
+	"github.com/aleemkin/reka-contracts/commerce"
 	"github.com/aleemkin/reka-core/internal/httpapi/handlers"
 	"github.com/aleemkin/reka-core/internal/httpapi/httputil"
 	"github.com/aleemkin/reka-core/internal/httpapi/middleware"
@@ -137,9 +137,6 @@ func registerSyncRoutes(mux *http.ServeMux, svc *sync.Service, vs *vault.Service
 		mux.Handle("POST /api/v1/vaults/{id}/sync/notes", middleware.RequireVaultAccess(vs, handlers.SyncNotesHandler(svc)))
 		mux.Handle("POST /api/v1/vaults/{id}/notes/rename", middleware.RequireVaultAccess(vs, handlers.RenameNoteHandler(svc)))
 		mux.Handle("DELETE /api/v1/vaults/{id}/notes", middleware.RequireVaultAccess(vs, handlers.ArchiveNoteHandler(svc)))
-		mux.Handle("GET /api/v1/vaults/{id}/cards", middleware.RequireVaultAccess(vs, handlers.ListCardsHandler(svc)))
-		mux.Handle("PATCH /api/v1/cards/{id}", handlers.PatchCardHandler(svc))
-		// Canonical Note-centric endpoints (domain-aligned):
 		mux.Handle("GET /api/v1/vaults/{id}/notes", middleware.RequireVaultAccess(vs, handlers.ListNotesHandler(svc)))
 		mux.Handle("PATCH /api/v1/notes/{id}", handlers.PatchNoteHandler(svc))
 	}

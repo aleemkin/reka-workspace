@@ -3,7 +3,7 @@ package audio
 import "math"
 
 // RemoveDC subtracts the mean signal value across all samples to eliminate DC offset bias.
-// DC offsets commonly arise from microphone hardware and sound card ground loops,
+// DC offsets commonly arise from microphone hardware and sound note ground loops,
 // which can distort energy-based VAD classification.
 func RemoveDC(samples []float32) {
 	if len(samples) == 0 {

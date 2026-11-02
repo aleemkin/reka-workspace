@@ -3,7 +3,6 @@ package sync_test
 import (
 	"context"
 	"errors"
-
 	"testing"
 	"time"
 
@@ -29,19 +28,19 @@ func TestSyncServicesRequireOwnerPrincipal(t *testing.T) {
 	if err != nil || len(results) != 1 {
 		t.Fatalf("seed note: %+v %v", results, err)
 	}
-	cards, _, err := env.syncSvc.ListCards(owner, "owned", "active", nil, 10, "")
-	if err != nil || len(cards) != 1 {
-		t.Fatalf("seed card: %+v %v", cards, err)
+	notes, _, err := env.syncSvc.ListNotes(owner, "owned", "active", nil, 10, "")
+	if err != nil || len(notes) != 1 {
+		t.Fatalf("seed note: %+v %v", notes, err)
 	}
 	foreign := identity.WithPrincipal(context.Background(), identity.Principal{UserID: "other"})
-	if _, err := env.syncSvc.GetCard(foreign, cards[0].ID); !errors.Is(err, identity.ErrNotFound) {
-		t.Fatalf("foreign card read: %v", err)
+	if _, err := env.syncSvc.GetNote(foreign, notes[0].ID); !errors.Is(err, identity.ErrNotFound) {
+		t.Fatalf("foreign note read: %v", err)
 	}
-	if _, err := env.syncSvc.PatchCard(foreign, cards[0].ID, sync.CardPatch{}); !errors.Is(err, identity.ErrNotFound) {
-		t.Fatalf("foreign card patch: %v", err)
+	if _, err := env.syncSvc.PatchNote(foreign, notes[0].ID, sync.NotePatch{}); !errors.Is(err, identity.ErrNotFound) {
+		t.Fatalf("foreign note patch: %v", err)
 	}
-	if _, err := env.syncSvc.GetCard(foreign, "missing"); !errors.Is(err, identity.ErrNotFound) {
-		t.Fatalf("missing card: %v", err)
+	if _, err := env.syncSvc.GetNote(foreign, "missing"); !errors.Is(err, identity.ErrNotFound) {
+		t.Fatalf("missing note: %v", err)
 	}
 	if _, err := env.syncSvc.SyncManifest(context.Background(), "owned", sync.ManifestRequest{}); !errors.Is(err, identity.ErrUnauthenticated) {
 		t.Fatalf("manifest without principal: %v", err)
@@ -66,7 +65,7 @@ func TestUploadPersistsRequiredJobAtomicallyAndSnapshotsMode(t *testing.T) {
 	if err != nil || len(result) != 1 || result[0].Status != "failed" {
 		t.Fatalf("enqueue failure not reported: %+v %v", result, err)
 	}
-	for _, table := range []string{"cards", "card_revisions", "jobs"} {
+	for _, table := range []string{"notes", "note_revisions", "jobs"} {
 		var n int
 		if err := env.db.Reader().QueryRow(`SELECT COUNT(*) FROM ` + table).Scan(&n); err != nil || n != 0 {
 			t.Fatalf("partial %s write: %d %v", table, n, err)
@@ -109,7 +108,7 @@ func TestUploadPersistsRequiredJobAtomicallyAndSnapshotsMode(t *testing.T) {
 type testSyncEnv struct {
 	db        storedb.Database
 	vaultRepo *knowledge.VaultRepo
-	cardRepo  *knowledge.CardRepo
+	noteRepo  *knowledge.NoteRepo
 	jobRepo   *system.JobRepo
 	jobQueue  *jobs.JobQueue
 	clock     *model.FakeClock
@@ -127,19 +126,19 @@ func setupSyncTestEnv(t *testing.T) *testSyncEnv {
 		t.Fatal(err)
 	}
 	vaultRepo := knowledge.NewVaultRepo(db)
-	cardRepo := knowledge.NewCardRepo(db)
+	noteRepo := knowledge.NewNoteRepo(db)
 	jobRepo := system.NewJobRepo(db)
 	jobQueue := jobs.NewJobQueue(jobRepo)
 	clock := model.NewFakeClock(time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC))
 	idGen := model.NewFakeIDGen("test-sync-")
 
 	vaultSvc := vault.NewService(vaultRepo, clock)
-	syncSvc := sync.NewService(db, vaultRepo, cardRepo, jobQueue, idGen, clock, nil)
+	syncSvc := sync.NewService(db, vaultRepo, noteRepo, jobQueue, idGen, clock, nil)
 
 	return &testSyncEnv{
 		db:        db,
 		vaultRepo: vaultRepo,
-		cardRepo:  cardRepo,
+		noteRepo:  noteRepo,
 		jobRepo:   jobRepo,
 		jobQueue:  jobQueue,
 		clock:     clock,

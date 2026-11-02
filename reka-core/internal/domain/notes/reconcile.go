@@ -5,7 +5,7 @@ import (
 )
 
 // ReconcileConcepts evaluates candidate concepts produced by LLM extraction against
-// the existing concepts currently stored for a card.
+// the existing concepts currently stored for a note.
 //
 // Reconciliation Algorithm:
 //  1. Builds a lookup index of existing concepts by their stable slug key.

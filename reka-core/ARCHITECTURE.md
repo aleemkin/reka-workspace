@@ -31,18 +31,20 @@ flowchart TD
 
 Contracts supplies the typed wire schemas. Platform supplies shared transport, telemetry, schema gating and operator PKI tooling. Production Inference has no database access. Core imports Commerce implementation code only through the explicit `bootstrap` and `coordination` packages.
 
+See [developer onboarding](../docs/ONBOARDING.md) for a guided code tour and [the glossary](../docs/GLOSSARY.md) for learning, billing and security terms.
+
 ## Domain vocabulary
 
 To eliminate confusion between Obsidian personal knowledge management (PKM) and spaced-repetition software (SRS/Anki), Reka enforces a clear conceptual hierarchy:
 
-| Canonical Domain Name | Legacy / DB Name | Real-World Role |
+| Domain name | Storage / algorithm name | Role |
 | :--- | :--- | :--- |
 | **`Vault`** | `vaults` | The learner's knowledge repository directory (e.g. an Obsidian vault). |
-| **`Note`** | `Card` / `cards` | The physical Markdown file (`Physics/Entropy.md`) with title, path, and lifecycle. |
-| **`NoteRevision`** | `CardRevision` | Immutable historical snapshot of a note's text, semantic hash, and MinHash fingerprints. |
+| **`Note`** | `Note` / `notes` | The physical Markdown file (`Physics/Entropy.md`) with title, path, and lifecycle. |
+| **`NoteRevision`** | `NoteRevision` | Immutable historical snapshot of a note's text, semantic hash, and MinHash fingerprints. |
 | **`Concept`** | `Concept` / `concepts` | Atomic, speakable unit of knowledge (<= 150 words) extracted from a note revision. |
 | **`MemorySchedule`** | `ConceptSchedule` | FSRS cognitive parameters: stability ($S$), difficulty ($D$), reps, lapses, and next due date. |
-| **`Prompt`** | `Question` / `questions` | Oral retrieval question prompt synthesized to test a concept with a weighted rubric. |
+| **`Question`** | `Question` / `questions` | Oral retrieval question synthesized to test a concept with a weighted rubric. |
 | **`OralAttempt`** | `Attempt` / `attempts` | A learner's live spoken review attempt (`recording` $\to$ `transcribing` $\to$ `evaluating` $\to$ `evaluated`). |
 | **`AudioTake`** | `AttemptTake` | 16kHz WAV recording file submitted during an attempt. |
 | **`Evaluation`** | `Evaluation` | Deterministic rubric evidence matching, contradiction checks, and FSRS rating (1 to 4). |
@@ -57,12 +59,12 @@ To eliminate confusion between Obsidian personal knowledge management (PKM) and 
 | `internal/domain/` | Domain models, FSRS scheduling, deterministic evaluation and note reconciliation algorithms. |
 | `internal/httpapi/` | Public routes, authentication, tenant access checks, browser sessions, CSRF and bounded input handling. |
 | `internal/service/` | Domain workflows, transactional orchestration and a thin Commerce RPC facade. |
-| `internal/worker/` | Extraction, prompt generation and evaluation job handlers; commits require a live claim token. |
+| `internal/worker/` | Extraction, question generation and evaluation job handlers; commits require a live claim token. |
 | `internal/jobs/` | Durable queue, model/tariff/task-version snapshots, fenced leases, retries, priority pools and draining. |
 | `internal/store/` | PostgreSQL repositories, transactions, explicit migrations and schema checks. |
 | `internal/speech/` | Bounded audio decoding, FFmpeg fallback, resampling, VAD, transcription RPC client and transcript analysis. |
 | `internal/llm/` | Typed learning task port, RPC adapter, invocation context and conversion into Core domain inputs. |
-| `internal/netx/` | Operator-managed HTTPS certificate loading, SPKI fingerprints and telemetry socket address parsing. |
+| `internal/tlsconfig/` | Operator-managed HTTPS certificate loading, SPKI fingerprints and telemetry socket address parsing. |
 
 Prompt templates, response validation and repair loops live in `reka-inference/internal/tasks/`. Core's `internal/llm/tasks/` converts typed learning results into domain values. Razorpay integration and commercial reconciliation live in Commerce.
 
@@ -74,10 +76,10 @@ Vault row locks serialize conflicting mutations across processes. In-process vau
 
 ```go
 err := st.WriteTx(ctx, func(tx store.TxStore) error {
-    if err := tx.Vaults().LockVault(ctx, card.VaultID); err != nil {
+    if err := tx.Vaults().LockVault(ctx, note.VaultID); err != nil {
         return err
     }
-    return tx.Cards().UpsertCard(ctx, card)
+    return tx.Notes().UpsertNote(ctx, note)
 })
 ```
 
@@ -88,14 +90,14 @@ Operators run `reka-server db migrate`, `reka-commerce db migrate`, then `reka-c
 ### Note sync
 
 1. The client submits a manifest and changed note content through the vault sync routes.
-2. Core authorizes the vault and commits the revision with an `extract_card` job.
+2. Core authorizes the vault and commits the revision with an `extract_note` job.
 3. The worker sends typed note inputs, the persisted task version and accounting identity to Inference.
 4. Inference builds the prompt, validates the response and performs any repair calls.
-5. Core reconciles concepts with existing knowledge, preserves scheduling history, and commits under the job's live claim token. Prompt generation uses the same task boundary.
+5. Core reconciles concepts with existing knowledge, preserves scheduling history, and commits under the job's live claim token. Question generation uses the same task boundary.
 
 ### Spoken practice
 
-1. Core selects a practice prompt and creates an owned attempt.
+1. Core selects a practice question and creates an owned attempt.
 2. The audio route authorizes the attempt and applies billing and resource admission before processing.
 3. Core decodes and conditions audio, runs VAD, and calls the hosted Whisper gateway over mTLS.
 4. Core commits the transcript and an `evaluate_attempt` job, then returns `202` with processing status. Raw audio is discarded after transcription.

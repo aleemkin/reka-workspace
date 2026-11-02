@@ -4,11 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"github.com/aleemkin/reka-contracts/learning"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/aleemkin/reka-contracts/learning"
 	"github.com/aleemkin/reka-core/internal/domain/model"
 	"github.com/aleemkin/reka-core/internal/jobs"
 	"github.com/aleemkin/reka-core/internal/llm"
@@ -46,11 +46,11 @@ func (p *gatedProvider) ExtractConcepts(ctx context.Context, model, title string
 	}
 	return p.provider.ExtractConcepts(ctx, model, title, sections, existing)
 }
-func (p *gatedProvider) GeneratePrompt(ctx context.Context, model, kind string, primary learning.ConceptContext, related []learning.ConceptContext) (*learning.QuestionResponse, error) {
+func (p *gatedProvider) GenerateQuestion(ctx context.Context, model, kind string, primary learning.ConceptContext, related []learning.ConceptContext) (*learning.QuestionResponse, error) {
 	if err := p.gate(ctx); err != nil {
 		return nil, err
 	}
-	return p.provider.GeneratePrompt(ctx, model, kind, primary, related)
+	return p.provider.GenerateQuestion(ctx, model, kind, primary, related)
 }
 func (p *gatedProvider) JudgeAttempt(ctx context.Context, model string, input learning.JudgeInput) (*learning.JudgeResponse, error) {
 	if err := p.gate(ctx); err != nil {
@@ -69,17 +69,17 @@ func newWorkerFixture(t *testing.T) (store.Store, *llm.FakeProvider) {
 	if err := st.Vaults().UpsertVaultWithUser(ctx, "vault", "owner", "Vault", now); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.Cards().UpsertCard(ctx, &knowledge.Card{ID: "card", VaultID: "vault", Path: "note.md", Title: "Mitochondria", Lifecycle: "active", Enrolled: true, KnowledgeState: "unseen", Importance: "core", LastSeenAt: now, UpdatedAt: now}); err != nil {
+	if err := st.Notes().UpsertNote(ctx, &knowledge.Note{ID: "note", VaultID: "vault", Path: "note.md", Title: "Mitochondria", Lifecycle: "active", Enrolled: true, KnowledgeState: "unseen", Importance: "core", LastSeenAt: now, UpdatedAt: now}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.Concepts().InsertConcept(ctx, &cognitive.Concept{ID: "concept", CardID: "card", Key: "mitochondria", Status: "active", CurrentVersionID: "version", CreatedAt: now, UpdatedAt: now}); err != nil {
+	if err := st.Concepts().InsertConcept(ctx, &cognitive.Concept{ID: "concept", NoteID: "note", Key: "mitochondria", Status: "active", CurrentVersionID: "version", CreatedAt: now, UpdatedAt: now}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.Concepts().InsertConceptVersion(ctx, &cognitive.ConceptVersion{ID: "version", ConceptID: "concept", Version: 1, Title: "Mitochondria", Statement: "Mitochondria generate ATP chemical energy through cellular respiration.", Kind: "mechanism", Importance: "core", KeyTerms: `[{"term":"ATP"}]`, Anchors: `[]`, ChangeKind: "initial", CreatedAt: now}); err != nil {
 		t.Fatal(err)
 	}
 	fake := llm.NewFakeProvider()
-	fake.SetResponse("generate_questions", []byte(`{"qtype":"explain","prompt_text":"Explain how mitochondria power cellular functions.","expected_answer":"Mitochondria generate ATP chemical energy through cellular respiration.","rubric":[{"id":"r1","text":"Mentions ATP generation","weight":2,"required":true,"concept_key":"mitochondria"},{"id":"r2","text":"Mentions cellular respiration","weight":1,"required":false,"concept_key":"mitochondria"}],"est_answer_seconds":30}`))
+	fake.SetResponse("generate_questions", []byte(`{"qtype":"explain","question_text":"Explain how mitochondria power cellular functions.","expected_answer":"Mitochondria generate ATP chemical energy through cellular respiration.","rubric":[{"id":"r1","text":"Mentions ATP generation","weight":2,"required":true,"concept_key":"mitochondria"},{"id":"r2","text":"Mentions cellular respiration","weight":1,"required":false,"concept_key":"mitochondria"}],"est_answer_seconds":30}`))
 	return st, fake
 }
 func TestLostLeaseCannotCommitGeneratedQuestion(t *testing.T) {
@@ -156,11 +156,11 @@ func TestEvaluationRejectsForeignQuestionBeforeProvider(t *testing.T) {
 	if err := st.Questions().InsertQuestion(ctx, &curriculum.Question{ID: "question", VaultID: "foreign-vault", PrimaryConceptID: "concept", QType: "explain", Status: "active", CreatedAt: now}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.Questions().InsertQuestionVersion(ctx, &curriculum.QuestionVersion{ID: "question-version", QuestionID: "question", Version: 1, PromptText: "Explain ATP.", ExpectedAnswer: "ATP energy", Rubric: `[]`, ConceptVersionIDs: `["version"]`, CreatedAt: now}); err != nil {
+	if err := st.Questions().InsertQuestionVersion(ctx, &curriculum.QuestionVersion{ID: "question-version", QuestionID: "question", Version: 1, QuestionText: "Explain ATP.", ExpectedAnswer: "ATP energy", Rubric: `[]`, ConceptVersionIDs: `["version"]`, CreatedAt: now}); err != nil {
 		t.Fatal(err)
 	}
 	transcript := "Mitochondria produce ATP energy."
-	if err := st.Attempts().InsertAttempt(ctx, &practice.Attempt{ID: "attempt", VaultID: "vault", CardID: "card", ConceptID: "concept", QuestionVersionID: "question-version", InputMode: "text", FeedbackMode: "deferred", PipelineState: string(model.PipeTranscribed), Transcript: &transcript, CreatedAt: now}); err != nil {
+	if err := st.Attempts().InsertAttempt(ctx, &practice.Attempt{ID: "attempt", VaultID: "vault", NoteID: "note", ConceptID: "concept", QuestionVersionID: "question-version", InputMode: "text", FeedbackMode: "deferred", PipelineState: string(model.PipeTranscribed), Transcript: &transcript, CreatedAt: now}); err != nil {
 		t.Fatal(err)
 	}
 	svc := worker.NewService(worker.Config{Store: st, LLMProvider: fake})

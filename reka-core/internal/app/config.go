@@ -3,14 +3,15 @@ package app
 import (
 	"errors"
 	"fmt"
-	"github.com/aleemkin/reka-core/internal/envx"
-	"github.com/aleemkin/reka-core/internal/llm"
-	"github.com/aleemkin/reka-core/internal/netx"
 	"net"
 	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/aleemkin/reka-core/internal/envconfig"
+	"github.com/aleemkin/reka-core/internal/llm"
+	"github.com/aleemkin/reka-core/internal/tlsconfig"
 )
 
 // Config contains only Core-owned runtime settings. Gateway and pricing settings belong to Commerce.
@@ -50,13 +51,13 @@ type Config struct {
 
 func DefaultConfig() Config {
 	c := Config{
-		LLMRPCTarget: envx.String("LLM_RPC_TARGET", ""), WhisperRPCTarget: envx.String("WHISPER_RPC_TARGET", ""), CommerceRPCTarget: envx.String("COMMERCE_RPC_TARGET", ""),
-		PublicBaseURL: envx.String("PUBLIC_BASE_URL", ""), TrustedProxyCIDRs: strings.FieldsFunc(envx.String("TRUSTED_PROXY_CIDRS", ""), func(r rune) bool { return r == ',' || r == ' ' }),
-		TLSCertFile: envx.String("TLS_CERT_FILE", ""), TLSKeyFile: envx.String("TLS_KEY_FILE", ""), DatabaseURL: envx.String("DATABASE_URL", ""),
-		StarterModel: envx.String("STARTER_MODEL", ""), BalancedModel: envx.String("BALANCED_MODEL", ""), FlagshipModel: envx.String("FLAGSHIP_MODEL", ""),
-		NativeClientsJSON: envx.String("NATIVE_CLIENTS", "[]"), TelemetrySocket: envx.String("OTEL_SOCKET", ""), LogPath: envx.String("LOG_PATH", ""),
-		DataDir: envx.String("DATA_DIR", "/var/lib/reka"), HTTPSAddr: envx.String("HTTPS_ADDR", ":8443"), FFmpegPath: envx.String("FFMPEG_PATH", "ffmpeg"), ServerID: envx.String("SERVER_ID", ""),
-		GoogleClientID: envx.String("GOOGLE_CLIENT_ID", ""), GoogleClientSecret: envx.String("GOOGLE_CLIENT_SECRET", ""), GoogleRedirectURL: envx.String("GOOGLE_REDIRECT_URL", ""), Version: "v0.0.1",
+		LLMRPCTarget: envconfig.String("LLM_RPC_TARGET", ""), WhisperRPCTarget: envconfig.String("WHISPER_RPC_TARGET", ""), CommerceRPCTarget: envconfig.String("COMMERCE_RPC_TARGET", ""),
+		PublicBaseURL: envconfig.String("PUBLIC_BASE_URL", ""), TrustedProxyCIDRs: strings.FieldsFunc(envconfig.String("TRUSTED_PROXY_CIDRS", ""), func(r rune) bool { return r == ',' || r == ' ' }),
+		TLSCertFile: envconfig.String("TLS_CERT_FILE", ""), TLSKeyFile: envconfig.String("TLS_KEY_FILE", ""), DatabaseURL: envconfig.String("DATABASE_URL", ""),
+		StarterModel: envconfig.String("STARTER_MODEL", ""), BalancedModel: envconfig.String("BALANCED_MODEL", ""), FlagshipModel: envconfig.String("FLAGSHIP_MODEL", ""),
+		NativeClientsJSON: envconfig.String("NATIVE_CLIENTS", "[]"), TelemetrySocket: envconfig.String("OTEL_SOCKET", ""), LogPath: envconfig.String("LOG_PATH", ""),
+		DataDir: envconfig.String("DATA_DIR", "/var/lib/reka"), HTTPSAddr: envconfig.String("HTTPS_ADDR", ":8443"), FFmpegPath: envconfig.String("FFMPEG_PATH", "ffmpeg"), ServerID: envconfig.String("SERVER_ID", ""),
+		GoogleClientID: envconfig.String("GOOGLE_CLIENT_ID", ""), GoogleClientSecret: envconfig.String("GOOGLE_CLIENT_SECRET", ""), GoogleRedirectURL: envconfig.String("GOOGLE_REDIRECT_URL", ""), Version: "v0.0.1",
 	}
 	for _, v := range []struct {
 		key, def string
@@ -65,11 +66,11 @@ func DefaultConfig() Config {
 		{"CORE_DB_MAX_CONNS", "8", &c.CoreDBMaxConns}, {"WORKER_INTERACTIVE", "4", &c.WorkerInteractive}, {"WORKER_BACKGROUND", "2", &c.WorkerBackground}, {"WORKER_MAINTENANCE", "1", &c.WorkerMaintenance}, {"AUDIO_CONCURRENCY", "2", &c.AudioConcurrency}, {"AUDIO_PER_TENANT", "1", &c.AudioPerTenant},
 	} {
 		var err error
-		*v.out, err = strconv.Atoi(envx.String(v.key, v.def))
+		*v.out, err = strconv.Atoi(envconfig.String(v.key, v.def))
 		c.configErr = errors.Join(c.configErr, err)
 	}
 	var err error
-	c.AudioMaxBytes, err = strconv.ParseInt(envx.String("AUDIO_MAX_BYTES", "33554432"), 10, 64)
+	c.AudioMaxBytes, err = strconv.ParseInt(envconfig.String("AUDIO_MAX_BYTES", "33554432"), 10, 64)
 	c.configErr = errors.Join(c.configErr, err)
 	return c
 }
@@ -110,7 +111,7 @@ func (c Config) Validate() error {
 		return errors.New("invalid audio resource limits")
 	}
 	if c.TelemetrySocket != "" {
-		if _, err := netx.ParseUnixSocketAddress(c.TelemetrySocket); err != nil {
+		if _, err := tlsconfig.ParseUnixSocketAddress(c.TelemetrySocket); err != nil {
 			return fmt.Errorf("telemetry socket: %w", err)
 		}
 	}

@@ -7,7 +7,7 @@ One Go module builds two binaries:
 | `cmd/server` | Typed learning tasks, prompts, output validation, repair loops and Gemini execution |
 | `cmd/whisper` | Bounded audio transcription through Cloudflare Workers AI |
 
-The LLM service exposes extraction, prompt generation and answer judging. Task version `learning-v1` identifies the migrated prompt and repair policy. Core stores that version with each job. Initial calls and repairs retain stable logical call IDs so Commerce checkpoints can be replayed safely.
+The LLM service exposes extraction, question generation and answer judging. Task version `learning-v2` identifies the migrated prompt and repair policy. Core stores that version with each job. Initial calls and repairs retain stable logical call IDs so Commerce checkpoints can be replayed safely.
 
 Production binaries contain no SQL driver or database access. They use typed Commerce RPCs for provider quota admission, billing and settlement. Cross-service integration tests intentionally launch Commerce against isolated PostgreSQL; this is a test-only dependency.
 

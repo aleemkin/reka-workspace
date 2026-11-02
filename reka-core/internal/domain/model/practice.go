@@ -86,7 +86,7 @@ const (
 	// FeedbackConfirm pauses after Whisper transcription, allowing the user to review or edit text before grading.
 	FeedbackConfirm FeedbackMode = "confirm"
 
-	// FeedbackDeferred allows rapid-fire practice: audio is queued for background grading while the user moves to the next card.
+	// FeedbackDeferred allows rapid-fire practice: audio is queued for background grading while the user moves to the next note.
 	FeedbackDeferred FeedbackMode = "deferred"
 )
 

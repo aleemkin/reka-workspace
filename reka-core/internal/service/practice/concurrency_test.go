@@ -4,7 +4,6 @@ package practice_test
 import (
 	"context"
 	"fmt"
-
 	"sync"
 	"testing"
 	"time"
@@ -36,7 +35,7 @@ func TestContinuousQuestioningAndVaultLock(t *testing.T) {
 	}
 
 	vr := knowledge.NewVaultRepo(db)
-	cr := knowledge.NewCardRepo(db)
+	cr := knowledge.NewNoteRepo(db)
 	conR := cognitive.NewConceptRepo(db)
 	qr := curriculum.NewQuestionRepo(db)
 	pr := storepractice.NewPracticeRepo(db)
@@ -52,18 +51,18 @@ func TestContinuousQuestioningAndVaultLock(t *testing.T) {
 
 	// Seed 3 concepts with active questions
 	for i := 1; i <= 3; i++ {
-		cardID := fmt.Sprintf("card_%d", i)
+		noteID := fmt.Sprintf("note_%d", i)
 		conceptID := fmt.Sprintf("concept_%d", i)
 		qID := fmt.Sprintf("q_%d", i)
 		qvID := fmt.Sprintf("qv_%d", i)
 
-		_ = cr.UpsertCard(ctx, &knowledge.Card{
-			ID: cardID, VaultID: vaultID, Path: fmt.Sprintf("note_%d.md", i), Title: fmt.Sprintf("Note %d", i),
+		_ = cr.UpsertNote(ctx, &knowledge.Note{
+			ID: noteID, VaultID: vaultID, Path: fmt.Sprintf("note_%d.md", i), Title: fmt.Sprintf("Note %d", i),
 			Lifecycle: "active", Enrolled: true, KnowledgeState: "unseen", Importance: "core",
 			LastSeenAt: nowMS, UpdatedAt: nowMS,
 		})
 		_ = conR.InsertConcept(ctx, &cognitive.Concept{
-			ID: conceptID, CardID: cardID, Key: fmt.Sprintf("key_%d", i), CurrentVersionID: fmt.Sprintf("cv_%d", i),
+			ID: conceptID, NoteID: noteID, Key: fmt.Sprintf("key_%d", i), CurrentVersionID: fmt.Sprintf("cv_%d", i),
 			Position: 0, Status: "active", CreatedAt: nowMS, UpdatedAt: nowMS,
 		})
 		_ = conR.InsertConceptVersion(ctx, &cognitive.ConceptVersion{
@@ -79,7 +78,7 @@ func TestContinuousQuestioningAndVaultLock(t *testing.T) {
 			ID: qID, VaultID: vaultID, PrimaryConceptID: conceptID, QType: "explain", Status: "active", CreatedAt: nowMS,
 		})
 		_ = qr.InsertQuestionVersion(ctx, &curriculum.QuestionVersion{
-			ID: qvID, QuestionID: qID, Version: 1, PromptText: fmt.Sprintf("Question %d", i), Rubric: "[]", CreatedAt: nowMS,
+			ID: qvID, QuestionID: qID, Version: 1, QuestionText: fmt.Sprintf("Question %d", i), Rubric: "[]", CreatedAt: nowMS,
 		})
 	}
 

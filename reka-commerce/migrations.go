@@ -7,8 +7,8 @@ import (
 	"strings"
 )
 
-func (e *Engine) migrate(ctx context.Context) error {
-	return e.withTx(ctx, func(tx *sql.Tx) error {
+func (engine *Engine) migrate(ctx context.Context) error {
+	return engine.withTx(ctx, func(tx *sql.Tx) error {
 		{
 			if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(724135823)"); err != nil {
 				return err

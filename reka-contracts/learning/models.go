@@ -143,8 +143,7 @@ type RubricPoint struct {
 type QuestionResponse struct {
 	Model            string        `json:"-"`                  // Actual provider model, supplied as response metadata.
 	QType            string        `json:"qtype"`              // Pedagogical type: "explain", "apply", "compare", "troubleshoot"
-	PromptText       string        `json:"prompt_text"`        // Question text (<= 35 words, speakable, no answer leakage)
-	Prompt           string        `json:"prompt,omitempty"`   // Legacy alias for PromptText
+	QuestionText     string        `json:"question_text"`      // Question text (<= 35 words, speakable, no answer leakage)
 	ExpectedAnswer   string        `json:"expected_answer"`    // Canonical reference answer (<= 120 words)
 	Rubric           []RubricPoint `json:"rubric"`             // Grading criteria (2-5 points)
 	EstAnswerSeconds int           `json:"est_answer_seconds"` // Estimated verbal response duration (20-60s)
@@ -152,7 +151,7 @@ type QuestionResponse struct {
 
 // JudgeInput packages inputs required for the answer evaluation task.
 type JudgeInput struct {
-	PromptText     string            `json:"prompt_text"`
+	QuestionText   string            `json:"question_text"`
 	ExpectedAnswer string            `json:"expected_answer"`
 	Rubric         []RubricPoint     `json:"rubric"`
 	SourceExcerpts map[string]string `json:"source_excerpts"`

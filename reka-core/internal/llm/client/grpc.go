@@ -3,6 +3,7 @@ package client
 
 import (
 	"context"
+
 	"github.com/aleemkin/reka-contracts/commerce"
 	"github.com/aleemkin/reka-contracts/learning"
 	pb "github.com/aleemkin/reka-contracts/rpc/v1"
@@ -23,33 +24,33 @@ func NewGRPC(target string) (*GRPCClient, error) {
 	}
 	return &GRPCClient{conn: conn, service: pb.NewLanguageModelClient(conn)}, nil
 }
-func (c *GRPCClient) Close() error                   { return c.conn.Close() }
-func (c *GRPCClient) Ping(ctx context.Context) error { return transport.Check(ctx, c.conn) }
+func (client *GRPCClient) Close() error                   { return client.conn.Close() }
+func (client *GRPCClient) Ping(ctx context.Context) error { return transport.Check(ctx, client.conn) }
 func taskIdentity(ctx context.Context, model, purpose string) *pb.Identity {
 	return commerce.ToProtoIdentity(llm.TaskIdentity(ctx, model, purpose))
 }
-func (c *GRPCClient) ExtractConcepts(ctx context.Context, model, title string, sections []learning.SectionInput, existing []learning.ExistingConceptRef) (*learning.ExtractionResponse, error) {
-	r, err := c.service.ExtractConcepts(ctx, &pb.ExtractConceptsRequest{Identity: taskIdentity(ctx, model, "extract_card"), TaskVersion: llm.TaskVersion(ctx), NoteTitle: title, Sections: learning.ToProtoSectionInputList(sections), Existing: learning.ToProtoExistingConceptRefList(existing)})
+func (client *GRPCClient) ExtractConcepts(ctx context.Context, model, title string, sections []learning.SectionInput, existing []learning.ExistingConceptRef) (*learning.ExtractionResponse, error) {
+	response, err := client.service.ExtractConcepts(ctx, &pb.ExtractConceptsRequest{Identity: taskIdentity(ctx, model, "extract_note"), TaskVersion: llm.TaskVersion(ctx), NoteTitle: title, Sections: learning.ToProtoSectionInputList(sections), Existing: learning.ToProtoExistingConceptRefList(existing)})
 	if err != nil {
 		return nil, taskError(err)
 	}
-	out := learning.FromProtoExtractionResponse(r)
+	out := learning.FromProtoExtractionResponse(response)
 	return &out, nil
 }
-func (c *GRPCClient) GeneratePrompt(ctx context.Context, model, qtype string, primary learning.ConceptContext, related []learning.ConceptContext) (*learning.QuestionResponse, error) {
-	r, err := c.service.GeneratePrompt(ctx, &pb.GeneratePromptRequest{Identity: taskIdentity(ctx, model, "generate_questions"), TaskVersion: llm.TaskVersion(ctx), Qtype: qtype, Primary: learning.ToProtoConceptContext(primary), Related: learning.ToProtoConceptContextList(related)})
+func (client *GRPCClient) GenerateQuestion(ctx context.Context, model, qtype string, primary learning.ConceptContext, related []learning.ConceptContext) (*learning.QuestionResponse, error) {
+	response, err := client.service.GenerateQuestion(ctx, &pb.GenerateQuestionRequest{Identity: taskIdentity(ctx, model, "generate_questions"), TaskVersion: llm.TaskVersion(ctx), Qtype: qtype, Primary: learning.ToProtoConceptContext(primary), Related: learning.ToProtoConceptContextList(related)})
 	if err != nil {
 		return nil, taskError(err)
 	}
-	out := learning.FromProtoQuestionResponse(r)
+	out := learning.FromProtoQuestionResponse(response)
 	return &out, nil
 }
-func (c *GRPCClient) JudgeAttempt(ctx context.Context, model string, input learning.JudgeInput) (*learning.JudgeResponse, error) {
-	r, err := c.service.JudgeAttempt(ctx, &pb.JudgeAttemptRequest{Identity: taskIdentity(ctx, model, "evaluate_attempt"), TaskVersion: llm.TaskVersion(ctx), Input: learning.ToProtoJudgeInput(input)})
+func (client *GRPCClient) JudgeAttempt(ctx context.Context, model string, input learning.JudgeInput) (*learning.JudgeResponse, error) {
+	response, err := client.service.JudgeAttempt(ctx, &pb.JudgeAttemptRequest{Identity: taskIdentity(ctx, model, "evaluate_attempt"), TaskVersion: llm.TaskVersion(ctx), Input: learning.ToProtoJudgeInput(input)})
 	if err != nil {
 		return nil, taskError(err)
 	}
-	out := learning.FromProtoJudgeResponse(r)
+	out := learning.FromProtoJudgeResponse(response)
 	return &out, nil
 }
 

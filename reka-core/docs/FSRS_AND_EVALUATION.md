@@ -31,7 +31,7 @@ When $r = 0.90$ and $w = 0.5$, $I(0.90, S) = S$.
 
 ## 2. Parameter Evolution (State Transitions)
 
-When a card is reviewed, the learner receives an integer grade $G \in \{1, 2, 3, 4\}$:
+When a note is reviewed, the learner receives an integer grade $G \in \{1, 2, 3, 4\}$:
 - **1 (Again)**: Memory lapse, complete failure to recall, or contradictory claim.
 - **2 (Hard)**: Recalled with significant difficulty or hesitation.
 - **3 (Good)**: Clean, accurate recall.
@@ -78,7 +78,7 @@ flowchart TD
     ContradictionCheck -- No --> ScoreCompute["Compute Weighted Rubric Score<br/>(Verified points / Total points)"]
     ScoreCompute --> DiscreteMap["Map Score to FSRS Grade<br/>1: <0.4 | 2: 0.4-0.7 | 3: 0.7-0.9 | 4: >=0.9"]
     DiscreteMap --> FSRSEngine["FSRS-6 State Transition Engine"]
-    FSRSEngine --> UpdateDB["Atomic DB Commit (ReviewLog, Card FSRS)"]
+    FSRSEngine --> UpdateDB["Atomic DB Commit (ReviewLog, Note FSRS)"]
 ```
 
 ### 1. Silence & Short-Circuit Optimization
@@ -101,14 +101,14 @@ When the LLM claims the learner satisfied a key point, it must provide the exact
 In medical, technical, or legal learning, a confident contradiction (e.g. stating *"mitochondria produce glucose"*) is worse than simple omission.
 - If the LLM identifies a factual contradiction, or if a known misconception is triggered, **Contradiction Gating** immediately overrides the score:
   - Final Grade is capped at **1 (Again)**.
-  - The card is marked with `active_misconception = 1` and prioritized for immediate re-testing in the next session.
+  - The note is marked with `active_misconception = 1` and prioritized for immediate re-testing in the next session.
 
 ### 4. Discrete Rating Thresholds
 The verified rubric score ($0.0 \le \text{score} \le 1.0$) maps deterministically to FSRS grades:
 
 | Verified Score Range | FSRS Grade | Cognitive Status | Action |
 | :--- | :--- | :--- | :--- |
-| $\text{score} < 0.40$ (or Contradiction) | **1 (Again)** | Lapse / Forgetting | Interval reset to $< 1$ day; card re-queued |
+| $\text{score} < 0.40$ (or Contradiction) | **1 (Again)** | Lapse / Forgetting | Interval reset to $< 1$ day; note re-queued |
 | $0.40 \le \text{score} < 0.70$ | **2 (Hard)** | Partial Recall | Conservative interval growth |
 | $0.70 \le \text{score} < 0.90$ | **3 (Good)** | Solid Recall | Standard FSRS interval expansion |
 | $\text{score} \ge 0.90$ | **4 (Easy)** | Complete Mastery | Accelerated interval expansion |

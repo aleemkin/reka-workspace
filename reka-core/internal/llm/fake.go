@@ -50,10 +50,10 @@ func (f *FakeProvider) task(ctx context.Context, model, purpose string, out any)
 }
 func (f *FakeProvider) ExtractConcepts(ctx context.Context, model, title string, sections []learning.SectionInput, existing []learning.ExistingConceptRef) (*learning.ExtractionResponse, error) {
 	var out learning.ExtractionResponse
-	err := f.task(ctx, model, "extract_card", &out)
+	err := f.task(ctx, model, "extract_note", &out)
 	return &out, err
 }
-func (f *FakeProvider) GeneratePrompt(ctx context.Context, model, kind string, primary learning.ConceptContext, related []learning.ConceptContext) (*learning.QuestionResponse, error) {
+func (f *FakeProvider) GenerateQuestion(ctx context.Context, model, kind string, primary learning.ConceptContext, related []learning.ConceptContext) (*learning.QuestionResponse, error) {
 	var out learning.QuestionResponse
 	err := f.task(ctx, model, "generate_questions", &out)
 	return &out, err

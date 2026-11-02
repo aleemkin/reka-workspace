@@ -73,7 +73,7 @@ Set `BILLING_MERCHANT_STATUS=non_gst_registered` and the actual `BILLING_MERCHAN
 1. Run metering and shadow pricing, publish actual rates, and verify reconciled financial statements under concurrent use.
 2. Run Razorpay test-mode capture, duplicate/reordered webhook, missed-event reconciliation, and idempotent refund exercises.
 3. Verify encrypted off-host backups and a complete restore within four hours. Restore leaves both durable billing gates paused; missing usage is never estimated into customer charges.
-4. Run reconciliation, verify recovery gates, and select `BILLING_MODE=enforced` in Commerce. Rate cards, gateway credentials and the checkpoint key belong to Commerce. Core and Inference consume its authoritative RPC configuration. The durable database gates must also be open.
+4. Run reconciliation, verify recovery gates, and select `BILLING_MODE=enforced` in Commerce. Rate notes, gateway credentials and the checkpoint key belong to Commerce. Core and Inference consume its authoritative RPC configuration. The durable database gates must also be open.
 5. Validate a small live payment and refund under the merchant's real Razorpay account, then expand the paid cohort before general availability.
 
 Repository tests use gateway fixtures and do not prove merchant eligibility, real capture/refund behavior, public DNS, or the operator's off-host recovery time. Keep charging in shadow mode until those deployment-specific checks are recorded. Subscriptions, international payments, and team accounts remain outside this release.

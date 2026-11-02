@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	commerce "github.com/aleemkin/reka-commerce"
 	"io"
 	"log/slog"
 	"math"
@@ -14,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	commerce "github.com/aleemkin/reka-commerce"
 	"github.com/aleemkin/reka-core/internal/domain/model"
 	"github.com/aleemkin/reka-core/internal/httpapi"
 	"github.com/aleemkin/reka-core/internal/jobs"
@@ -64,21 +64,21 @@ func TestHostedPracticeReservesBeforeBodyAndTransfersAfterASR(t *testing.T) {
 	if err = vaults.UpsertVaultWithUser(ctx, "vault", user.ID, "Practice", 1000); err != nil {
 		t.Fatal(err)
 	}
-	if err = knowledge.NewCardRepo(database).UpsertCard(ctx, &knowledge.Card{ID: "card", VaultID: "vault", Path: "Practice.md", Title: "Practice", Lifecycle: "active", KnowledgeState: "unseen", Importance: "core", LastSeenAt: 1000, UpdatedAt: 1000}); err != nil {
+	if err = knowledge.NewNoteRepo(database).UpsertNote(ctx, &knowledge.Note{ID: "note", VaultID: "vault", Path: "Practice.md", Title: "Practice", Lifecycle: "active", KnowledgeState: "unseen", Importance: "core", LastSeenAt: 1000, UpdatedAt: 1000}); err != nil {
 		t.Fatal(err)
 	}
-	if err = cognitive.NewConceptRepo(database).UpsertConcept(ctx, &cognitive.Concept{ID: "concept", CardID: "card", Key: "concept", Status: "active", CreatedAt: 1000, UpdatedAt: 1000}); err != nil {
+	if err = cognitive.NewConceptRepo(database).UpsertConcept(ctx, &cognitive.Concept{ID: "concept", NoteID: "note", Key: "concept", Status: "active", CreatedAt: 1000, UpdatedAt: 1000}); err != nil {
 		t.Fatal(err)
 	}
 	questions := curriculum.NewQuestionRepo(database)
 	if err = questions.InsertQuestion(ctx, &curriculum.Question{ID: "question", VaultID: "vault", PrimaryConceptID: "concept", QType: "explain", Status: "active", CreatedAt: 1000}); err != nil {
 		t.Fatal(err)
 	}
-	if err = questions.InsertQuestionVersion(ctx, &curriculum.QuestionVersion{ID: "question-version", QuestionID: "question", Version: 1, PromptText: "Explain.", ExpectedAnswer: "Answer.", Rubric: "[]", ConceptVersionIDs: "[]", CreatedAt: 1000}); err != nil {
+	if err = questions.InsertQuestionVersion(ctx, &curriculum.QuestionVersion{ID: "question-version", QuestionID: "question", Version: 1, QuestionText: "Explain.", ExpectedAnswer: "Answer.", Rubric: "[]", ConceptVersionIDs: "[]", CreatedAt: 1000}); err != nil {
 		t.Fatal(err)
 	}
 	attempts := practice.NewAttemptRepo(database)
-	if err = attempts.InsertAttempt(ctx, &practice.Attempt{ID: "attempt", VaultID: "vault", CardID: "card", ConceptID: "concept", QuestionVersionID: "question-version", InputMode: "voice", FeedbackMode: "immediate", PipelineState: "awaiting_input", Rev: 1, CreatedAt: 1000}); err != nil {
+	if err = attempts.InsertAttempt(ctx, &practice.Attempt{ID: "attempt", VaultID: "vault", NoteID: "note", ConceptID: "concept", QuestionVersionID: "question-version", InputMode: "voice", FeedbackMode: "immediate", PipelineState: "awaiting_input", Rev: 1, CreatedAt: 1000}); err != nil {
 		t.Fatal(err)
 	}
 	queue := jobs.NewJobQueue(system.NewJobRepo(database))

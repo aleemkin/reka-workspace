@@ -4,12 +4,12 @@ package reconcile
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"log/slog"
 	"time"
 
-	"database/sql"
 	"github.com/aleemkin/reka-core/internal/domain/model"
 	"github.com/aleemkin/reka-core/internal/domain/notes"
 	"github.com/aleemkin/reka-core/internal/jobs"
@@ -24,7 +24,7 @@ import (
 type Service struct {
 	db          db.Database
 	conceptRepo *cognitive.ConceptRepo
-	cardRepo    *knowledge.CardRepo
+	noteRepo    *knowledge.NoteRepo
 	jobQueue    *jobs.JobQueue
 	idGen       model.IDGen
 	clock       model.Clock
@@ -36,7 +36,7 @@ type Service struct {
 func NewService(
 	db db.Database,
 	conceptRepo *cognitive.ConceptRepo,
-	cardRepo *knowledge.CardRepo,
+	noteRepo *knowledge.NoteRepo,
 	jobQueue *jobs.JobQueue,
 	idGen model.IDGen,
 	clock model.Clock,
@@ -48,7 +48,7 @@ func NewService(
 	return &Service{
 		db:          db,
 		conceptRepo: conceptRepo,
-		cardRepo:    cardRepo,
+		noteRepo:    noteRepo,
 		jobQueue:    jobQueue,
 		idGen:       idGen,
 		clock:       clock,
@@ -56,31 +56,31 @@ func NewService(
 	}
 }
 
-// ApplyExtractionResults reconciles extracted concepts against card concepts and commits changes in a transaction.
+// ApplyExtractionResults reconciles extracted concepts against note concepts and commits changes in a transaction.
 func (s *Service) ApplyExtractionResults(
 	ctx context.Context,
-	cardID string,
+	noteID string,
 	extracted []notes.ExtractedConceptInfo,
 	changedSections []string,
 	expectedRevision ...string,
 ) (*notes.ReconcileResult, error) {
 	var result *notes.ReconcileResult
 	err := s.db.WriteTx(ctx, func(tx *sql.Tx) error {
-		card, err := s.cardRepo.WithTx(tx).GetCardByID(ctx, cardID)
+		note, err := s.noteRepo.WithTx(tx).GetNoteByID(ctx, noteID)
 		if err != nil {
 			return err
 		}
-		if card == nil {
-			return fmt.Errorf("card not found")
+		if note == nil {
+			return fmt.Errorf("note not found")
 		}
-		if err = db.LockVault(ctx, tx, card.VaultID); err != nil {
+		if err = db.LockVault(ctx, tx, note.VaultID); err != nil {
 			return err
 		}
 		repo := system.NewJobRepo(s.db).WithTx(tx)
 		if err = jobs.CheckLease(ctx, repo); err != nil {
 			return err
 		}
-		card, err = s.cardRepo.WithTx(tx).GetCardByID(ctx, cardID)
+		note, err = s.noteRepo.WithTx(tx).GetNoteByID(ctx, noteID)
 		if err != nil {
 			return err
 		}
@@ -93,25 +93,25 @@ func (s *Service) ApplyExtractionResults(
 				return nil
 			}
 		}
-		if len(expectedRevision) > 0 && (card.CurrentRevisionID == nil || *card.CurrentRevisionID != expectedRevision[0]) {
+		if len(expectedRevision) > 0 && (note.CurrentRevisionID == nil || *note.CurrentRevisionID != expectedRevision[0]) {
 			return nil
 		}
 		// Every extracted concept must still refer to the current note revision.
 		for _, item := range extracted {
-			if item.SourceRevisionID != "" && (card.CurrentRevisionID == nil || item.SourceRevisionID != *card.CurrentRevisionID) {
+			if item.SourceRevisionID != "" && (note.CurrentRevisionID == nil || item.SourceRevisionID != *note.CurrentRevisionID) {
 				return nil
 			}
 		}
 		transactional := *s
 		transactional.conceptRepo = s.conceptRepo.WithTx(tx)
-		transactional.cardRepo = s.cardRepo.WithTx(tx)
+		transactional.noteRepo = s.noteRepo.WithTx(tx)
 		transactional.jobRepo = repo
-		result, err = transactional.apply(ctx, cardID, extracted, changedSections)
+		result, err = transactional.apply(ctx, noteID, extracted, changedSections)
 		if err != nil {
 			return err
 		}
-		if card.CurrentRevisionID != nil {
-			if err := transactional.cardRepo.UpdateRevisionExtractionState(ctx, *card.CurrentRevisionID, "done"); err != nil {
+		if note.CurrentRevisionID != nil {
+			if err := transactional.noteRepo.UpdateRevisionExtractionState(ctx, *note.CurrentRevisionID, "done"); err != nil {
 				return err
 			}
 		}
@@ -126,15 +126,15 @@ func (s *Service) ApplyExtractionResults(
 	return result, err
 }
 
-func (s *Service) apply(ctx context.Context, cardID string, extracted []notes.ExtractedConceptInfo, changedSections []string) (*notes.ReconcileResult, error) {
-	card, err := s.cardRepo.GetCardByID(ctx, cardID)
-	if err != nil || card == nil {
-		return nil, fmt.Errorf("card %q not found: %w", cardID, err)
+func (s *Service) apply(ctx context.Context, noteID string, extracted []notes.ExtractedConceptInfo, changedSections []string) (*notes.ReconcileResult, error) {
+	note, err := s.noteRepo.GetNoteByID(ctx, noteID)
+	if err != nil || note == nil {
+		return nil, fmt.Errorf("note %q not found: %w", noteID, err)
 	}
 
-	existingWithVersions, err := s.conceptRepo.GetConceptsByCardID(ctx, cardID)
+	existingWithVersions, err := s.conceptRepo.GetConceptsByNoteID(ctx, noteID)
 	if err != nil {
-		return nil, fmt.Errorf("fetching concepts for card: %w", err)
+		return nil, fmt.Errorf("fetching concepts for note: %w", err)
 	}
 
 	var existing []notes.ExistingConceptInfo
@@ -171,7 +171,7 @@ func (s *Service) apply(ctx context.Context, cardID string, extracted []notes.Ex
 	for i, item := range recon.Items {
 		switch item.Action {
 		case notes.ActionCreateNew:
-			if err := s.commitNewConcept(ctx, cardID, i, item, now); err != nil {
+			if err := s.commitNewConcept(ctx, noteID, i, item, now); err != nil {
 				return nil, err
 			}
 		case notes.ActionUpdate:
@@ -190,8 +190,8 @@ func (s *Service) apply(ctx context.Context, cardID string, extracted []notes.Ex
 		return nil, err
 	}
 
-	// 3. Recompute knowledge state for card
-	if _, err := s.conceptRepo.RecomputeKnowledgeState(ctx, cardID, now); err != nil {
+	// 3. Recompute knowledge state for note
+	if _, err := s.conceptRepo.RecomputeKnowledgeState(ctx, noteID, now); err != nil {
 		return nil, err
 	}
 

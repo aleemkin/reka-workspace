@@ -28,6 +28,8 @@ flowchart LR
   Commerce --> PostgreSQL
 ```
 
+Start with [developer onboarding](docs/ONBOARDING.md), the [domain glossary](docs/GLOSSARY.md), and [contribution guidelines](CONTRIBUTING.md).
+
 Use Go 1.26, Python 3, PostgreSQL server/client tools and FFmpeg for the full suite:
 
 ```sh

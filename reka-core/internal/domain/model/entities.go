@@ -1,7 +1,6 @@
 package model
 
 // Note represents a markdown note synchronized into a vault.
-// In earlier versions of Reka, this was termed a "Card".
 type Note struct {
 	ID                string         `json:"id"`
 	VaultID           string         `json:"vault_id"`
@@ -18,9 +17,6 @@ type Note struct {
 	ArchivedAt        *int64         `json:"archived_at,omitempty"`
 }
 
-// Card is a backward-compatible type alias for Note.
-type Card = Note
-
 // NoteRevision represents an immutable snapshot of note content at a specific version.
 type NoteRevision struct {
 	ID              string          `json:"id"`
@@ -35,9 +31,6 @@ type NoteRevision struct {
 	ObservedAt      int64           `json:"observed_at"`
 	ExtractionState ExtractionState `json:"extraction_state"`
 }
-
-// CardRevision is a backward-compatible type alias for NoteRevision.
-type CardRevision = NoteRevision
 
 // Concept represents an atomic, testable knowledge element extracted from a note.
 type Concept struct {
@@ -82,11 +75,8 @@ type MemorySchedule struct {
 	UpdatedAt                int64   `json:"updated_at"`
 }
 
-// ConceptSchedule is a backward-compatible type alias for MemorySchedule.
-type ConceptSchedule = MemorySchedule
-
-// Prompt represents a conversational retrieval question crafted to test concepts.
-type Prompt struct {
+// Question represents a conversational retrieval question crafted to test concepts.
+type Question struct {
 	ID               string         `json:"id"`
 	VaultID          string         `json:"vault_id"`
 	PrimaryConceptID string         `json:"primary_concept_id"`
@@ -95,15 +85,12 @@ type Prompt struct {
 	CreatedAt        int64          `json:"created_at"`
 }
 
-// Question is a backward-compatible type alias for Prompt.
-type Question = Prompt
-
-// PromptVersion represents an immutable revision of a prompt's text, expected answer, and rubric.
-type PromptVersion struct {
+// QuestionVersion represents an immutable revision of a question's text, expected answer, and rubric.
+type QuestionVersion struct {
 	ID                string   `json:"id"`
-	PromptID          string   `json:"prompt_id"`
+	QuestionID        string   `json:"question_id"`
 	Version           int      `json:"version"`
-	PromptText        string   `json:"prompt_text"`
+	QuestionText      string   `json:"question_text"`
 	ExpectedAnswer    string   `json:"expected_answer"`
 	RubricJSON        string   `json:"rubric_json"`
 	ConceptVersionIDs []string `json:"concept_version_ids"`
@@ -113,9 +100,6 @@ type PromptVersion struct {
 	LastAskedAt       *int64   `json:"last_asked_at,omitempty"`
 	CreatedAt         int64    `json:"created_at"`
 }
-
-// QuestionVersion is a backward-compatible type alias for PromptVersion.
-type QuestionVersion = PromptVersion
 
 // OralAttempt models the live execution and state machine of a learner's retrieval attempt.
 type OralAttempt struct {
@@ -140,9 +124,6 @@ type OralAttempt struct {
 	TranscribedAt     *int64        `json:"transcribed_at,omitempty"`
 	EvaluatedAt       *int64        `json:"evaluated_at,omitempty"`
 }
-
-// Attempt is a backward-compatible type alias for OralAttempt.
-type Attempt = OralAttempt
 
 // AudioTake models an uploaded audio recording take for a review attempt.
 type AudioTake struct {

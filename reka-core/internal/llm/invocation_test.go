@@ -11,7 +11,7 @@ import (
 func TestTaskIdentityPreservesJobAccounting(t *testing.T) {
 	ctx := llm.WithInvocation(context.Background(), "tenant", "operation", "job")
 	ctx = llm.WithCommercialInvocation(ctx, "tariff", "claim", "hold", "interactive")
-	ctx = llm.WithTaskVersion(ctx, "learning-v1")
+	ctx = llm.WithTaskVersion(ctx, "learning-v2")
 	want := invocation.Identity{
 		Model: "snapshot-model", Purpose: "generate_questions", TenantID: "tenant",
 		OperationID: "operation", JobID: "job", TariffVersion: "tariff",
@@ -21,7 +21,7 @@ func TestTaskIdentityPreservesJobAccounting(t *testing.T) {
 		t.Fatalf("task identity = %+v, want %+v", got, want)
 	}
 	// Unattributed contexts must not inherit another task's accounting identity.
-	want = invocation.Identity{Model: "model", Purpose: "extract_card"}
+	want = invocation.Identity{Model: "model", Purpose: "extract_note"}
 	if got := llm.TaskIdentity(context.Background(), want.Model, want.Purpose); got != want {
 		t.Fatalf("unattributed task identity = %+v, want %+v", got, want)
 	}

@@ -34,7 +34,7 @@ const (
 	StateRelearning State = "relearning"
 )
 
-// Lifecycle represents the synchronization and practice eligibility of a parent card note.
+// Lifecycle represents the synchronization and practice eligibility of a parent note note.
 type Lifecycle string
 
 const (
@@ -48,11 +48,11 @@ const (
 	LifecycleExcluded Lifecycle = "excluded"
 )
 
-// KnowledgeState is a high-level roll-up metric reflecting card-wide mastery across all its child concepts.
+// KnowledgeState is a high-level roll-up metric reflecting note-wide mastery across all its child concepts.
 type KnowledgeState string
 
 const (
-	// KnowledgeUnseen: None of the concepts on this card have been reviewed yet.
+	// KnowledgeUnseen: None of the concepts on this note have been reviewed yet.
 	KnowledgeUnseen KnowledgeState = "unseen"
 
 	// KnowledgeLearning: Child concepts are actively in the learning or relearning phases.
@@ -79,7 +79,7 @@ const (
 	ImportanceDetail Importance = "detail"
 )
 
-// ConceptStatus defines the operational lifecycle status of a concept within a card.
+// ConceptStatus defines the operational lifecycle status of a concept within a note.
 type ConceptStatus string
 
 const (

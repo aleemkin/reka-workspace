@@ -29,31 +29,31 @@ func (r *PracticeRepo) LoadCandidates(ctx context.Context, filter CandidateFilte
 	cooldownThreshold := filter.NowMS - filter.CooldownMS
 	query := `
 		SELECT 
-			c.id, c.card_id, c.position,
+			c.id, c.note_id, c.position,
 			cs.stability, cs.difficulty, cs.due_at, COALESCE(cs.last_reviewed_at, 0),
 			cs.reps, cs.state, cs.active_misconception,
-			cv.importance, (card.marked_for_review_at IS NOT NULL) AS marked_for_review,
+			cv.importance, (note.marked_for_review_at IS NOT NULL) AS marked_for_review,
 			cv.id AS concept_version_id, cv.title, cv.statement, cv.key_terms, cv.anchors,
-			card.title AS card_title, card.path AS card_path,
+			note.title AS note_title, note.path AS note_path,
 			EXISTS (SELECT 1 FROM attempts a WHERE a.concept_id = c.id AND a.created_at > ?) AS in_cooldown
 		FROM concepts c
-		JOIN cards card ON card.id = c.card_id
+		JOIN notes note ON note.id = c.note_id
 		JOIN concept_versions cv ON cv.id = c.current_version_id
 		JOIN concept_schedule cs ON cs.concept_id = c.id
-		WHERE card.vault_id = ?
-		  AND card.lifecycle = 'active'
-		  AND card.enrolled = 1
+		WHERE note.vault_id = ?
+		  AND note.lifecycle = 'active'
+		  AND note.enrolled = 1
 		  AND c.status = 'active'
 	`
 	args := []any{cooldownThreshold, filter.VaultID}
 
-	if len(filter.CardIDs) > 0 {
-		placeholders := make([]string, len(filter.CardIDs))
-		for i, id := range filter.CardIDs {
+	if len(filter.NoteIDs) > 0 {
+		placeholders := make([]string, len(filter.NoteIDs))
+		for i, id := range filter.NoteIDs {
 			placeholders[i] = "?"
 			args = append(args, id)
 		}
-		query += fmt.Sprintf(" AND card.id IN (%s)", strings.Join(placeholders, ","))
+		query += fmt.Sprintf(" AND note.id IN (%s)", strings.Join(placeholders, ","))
 	}
 
 	rows, err := r.Reader().QueryContext(ctx, query, args...)
@@ -68,12 +68,12 @@ func (r *PracticeRepo) LoadCandidates(ctx context.Context, filter CandidateFilte
 		var miscon int
 		var marked, inCooldown bool
 		err := rows.Scan(
-			&row.ConceptID, &row.CardID, &row.Position,
+			&row.ConceptID, &row.NoteID, &row.Position,
 			&row.Stability, &row.Difficulty, &row.DueAtMS, &row.LastReviewedAtMS,
 			&row.Reps, &row.State, &miscon,
 			&row.Importance, &marked,
 			&row.ConceptVersionID, &row.Title, &row.Statement, &row.KeyTermsJSON, &row.AnchorsJSON,
-			&row.CardTitle, &row.CardPath,
+			&row.NoteTitle, &row.NotePath,
 			&inCooldown,
 		)
 		if err != nil {

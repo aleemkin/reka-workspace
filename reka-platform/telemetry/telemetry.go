@@ -187,7 +187,7 @@ func safeRoute(r *http.Request) string {
 		parts[4] = "{id}"
 		route := strings.Join(parts, "/")
 		switch route {
-		case "/api/v1/vaults/{id}", "/api/v1/vaults/{id}/settings", "/api/v1/vaults/{id}/sync/manifest", "/api/v1/vaults/{id}/sync/notes", "/api/v1/vaults/{id}/notes", "/api/v1/vaults/{id}/notes/rename", "/api/v1/vaults/{id}/cards", "/api/v1/vaults/{id}/practice/start", "/api/v1/vaults/{id}/practice/next", "/api/v1/vaults/{id}/practice/history", "/api/v1/vaults/{id}/practice/summary", "/api/v1/vaults/{id}/practice/finish", "/api/v1/vaults/{id}/analytics", "/api/v1/notes/{id}", "/api/v1/cards/{id}", "/api/v1/attempts/{id}/audio", "/api/v1/attempts/{id}/status", "/api/v1/attempts/{id}/evaluation", "/api/v1/evaluations/{id}/flag":
+		case "/api/v1/vaults/{id}", "/api/v1/vaults/{id}/settings", "/api/v1/vaults/{id}/sync/manifest", "/api/v1/vaults/{id}/sync/notes", "/api/v1/vaults/{id}/notes", "/api/v1/vaults/{id}/notes/rename", "/api/v1/vaults/{id}/practice/start", "/api/v1/vaults/{id}/practice/next", "/api/v1/vaults/{id}/practice/history", "/api/v1/vaults/{id}/practice/summary", "/api/v1/vaults/{id}/practice/finish", "/api/v1/vaults/{id}/analytics", "/api/v1/notes/{id}", "/api/v1/attempts/{id}/audio", "/api/v1/attempts/{id}/status", "/api/v1/attempts/{id}/evaluation", "/api/v1/evaluations/{id}/flag":
 			return route
 		}
 	}

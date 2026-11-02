@@ -24,20 +24,14 @@ type Store interface {
 	// Vaults returns the repository managing obsidian knowledge vaults and settings.
 	Vaults() *knowledge.VaultRepo
 
-	// Cards returns the repository managing markdown notes and revision snapshots.
-	Cards() *knowledge.CardRepo
-
-	// Notes is an alias for Cards returning the note repository.
+	// Notes returns the note repository.
 	Notes() *knowledge.NoteRepo
 
 	// Concepts returns the repository managing atomic concepts and FSRS memory schedules.
 	Concepts() *cognitive.ConceptRepo
 
-	// Questions returns the repository managing conversational prompts and rubrics.
+	// Questions returns the repository managing questions and rubrics.
 	Questions() *curriculum.QuestionRepo
-
-	// Prompts is an alias for Questions returning the question repository.
-	Prompts() *curriculum.PromptRepo
 
 	// Attempts returns the repository managing learner practice attempts and audio takes.
 	Attempts() *practice.AttemptRepo
@@ -83,20 +77,14 @@ type TxStore interface {
 	// Vaults returns the transactional vault repository.
 	Vaults() *knowledge.VaultRepo
 
-	// Cards returns the transactional card and revision repository.
-	Cards() *knowledge.CardRepo
-
-	// Notes is an alias for Cards returning the transactional note repository.
+	// Notes returns the transactional note repository.
 	Notes() *knowledge.NoteRepo
 
 	// Concepts returns the transactional concept and memory schedule repository.
 	Concepts() *cognitive.ConceptRepo
 
-	// Questions returns the transactional question and prompt repository.
+	// Questions returns the transactional question repository.
 	Questions() *curriculum.QuestionRepo
-
-	// Prompts is an alias for Questions returning the transactional prompt repository.
-	Prompts() *curriculum.PromptRepo
 
 	// Attempts returns the transactional attempt and audio take repository.
 	Attempts() *practice.AttemptRepo
@@ -126,7 +114,7 @@ type TxStore interface {
 type storeImpl struct {
 	db          db.Database
 	vaults      *knowledge.VaultRepo
-	cards       *knowledge.CardRepo
+	notes       *knowledge.NoteRepo
 	concepts    *cognitive.ConceptRepo
 	questions   *curriculum.QuestionRepo
 	attempts    *practice.AttemptRepo
@@ -143,7 +131,7 @@ func New(db db.Database) Store {
 	return &storeImpl{
 		db:          db,
 		vaults:      knowledge.NewVaultRepo(db),
-		cards:       knowledge.NewCardRepo(db),
+		notes:       knowledge.NewNoteRepo(db),
 		concepts:    cognitive.NewConceptRepo(db),
 		questions:   curriculum.NewQuestionRepo(db),
 		attempts:    practice.NewAttemptRepo(db),
@@ -174,20 +162,14 @@ func Open(path string, logger *slog.Logger) (Store, error) {
 // Vaults returns the underlying vault repository.
 func (s *storeImpl) Vaults() *knowledge.VaultRepo { return s.vaults }
 
-// Cards returns the underlying card and note repository.
-func (s *storeImpl) Cards() *knowledge.CardRepo { return s.cards }
-
 // Notes returns the underlying note repository.
-func (s *storeImpl) Notes() *knowledge.NoteRepo { return s.cards }
+func (s *storeImpl) Notes() *knowledge.NoteRepo { return s.notes }
 
 // Concepts returns the underlying concept repository.
 func (s *storeImpl) Concepts() *cognitive.ConceptRepo { return s.concepts }
 
 // Questions returns the underlying question repository.
 func (s *storeImpl) Questions() *curriculum.QuestionRepo { return s.questions }
-
-// Prompts returns the underlying prompt repository.
-func (s *storeImpl) Prompts() *curriculum.PromptRepo { return s.questions }
 
 // Attempts returns the underlying attempt repository.
 func (s *storeImpl) Attempts() *practice.AttemptRepo { return s.attempts }
@@ -243,7 +225,7 @@ func (s *storeImpl) ReadTx(ctx context.Context, fn func(tx TxStore) error) error
 type txStoreImpl struct {
 	tx          db.DBTX
 	vaults      *knowledge.VaultRepo
-	cards       *knowledge.CardRepo
+	notes       *knowledge.NoteRepo
 	concepts    *cognitive.ConceptRepo
 	questions   *curriculum.QuestionRepo
 	attempts    *practice.AttemptRepo
@@ -259,7 +241,7 @@ func newTxStore(s *storeImpl, tx db.DBTX) TxStore {
 	return &txStoreImpl{
 		tx:          db.Bind(tx),
 		vaults:      s.vaults.WithTx(tx),
-		cards:       s.cards.WithTx(tx),
+		notes:       s.notes.WithTx(tx),
 		concepts:    s.concepts.WithTx(tx),
 		questions:   s.questions.WithTx(tx),
 		attempts:    s.attempts.WithTx(tx),
@@ -275,20 +257,14 @@ func newTxStore(s *storeImpl, tx db.DBTX) TxStore {
 // Vaults returns the transactional vault repository.
 func (t *txStoreImpl) Vaults() *knowledge.VaultRepo { return t.vaults }
 
-// Cards returns the transactional card repository.
-func (t *txStoreImpl) Cards() *knowledge.CardRepo { return t.cards }
-
 // Notes returns the transactional note repository.
-func (t *txStoreImpl) Notes() *knowledge.NoteRepo { return t.cards }
+func (t *txStoreImpl) Notes() *knowledge.NoteRepo { return t.notes }
 
 // Concepts returns the transactional concept repository.
 func (t *txStoreImpl) Concepts() *cognitive.ConceptRepo { return t.concepts }
 
 // Questions returns the transactional question repository.
 func (t *txStoreImpl) Questions() *curriculum.QuestionRepo { return t.questions }
-
-// Prompts returns the transactional prompt repository.
-func (t *txStoreImpl) Prompts() *curriculum.PromptRepo { return t.questions }
 
 // Attempts returns the transactional attempt repository.
 func (t *txStoreImpl) Attempts() *practice.AttemptRepo { return t.attempts }

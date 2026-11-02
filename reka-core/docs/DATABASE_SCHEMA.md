@@ -8,9 +8,9 @@ Timestamps are BIGINT UTC milliseconds, scheduling values are DOUBLE PRECISION, 
 
 - `users`, `auth_tokens`, `oauth_states`, `native_auth_grants`: immutable identity, hashed bearer credentials, upstream flow state, and hashed native exchange grants.
 - `vaults`, `vault_settings`: owner and learning/model preferences. `model_mode` defaults to `balanced`.
-- `cards`, `card_revisions`: vault-relative notes and immutable content revisions.
+- `notes`, `note_revisions`: vault-relative notes and immutable content revisions.
 - `concepts`, `concept_versions`, `concept_schedule`: extracted knowledge and FSRS memory state.
-- `questions`, `question_versions`, `question_version_concepts`: generated prompts, rubrics, and version relationships.
+- `questions`, `question_versions`, `question_version_concepts`: generated questions, rubrics, and version relationships.
 - `attempts`, `attempt_takes`, `confidence_records`: accepted answer inputs and processing state.
 - `evaluations`, `concept_results`, `review_log`: deterministic verdicts and scheduling effects. Uniqueness prevents multiple current evaluations or duplicate active attempt review effects.
 - `jobs`: priority, payload, dedupe key, eligibility, retry count, lease owner/token, trace context, model/tariff/task-version snapshots, and domain-commit marker.
@@ -23,7 +23,7 @@ Relationships are checked before external processing and again in short commit t
 
 Run `reka-server db migrate`, `reka-commerce db migrate`, then `reka-commerce db activate`. Migration commands serialize their transactional changes using advisory locks. Activation checks Core, accounting, LLM quota and speech quota schema versions. Runtime constructors reject absent, older and newer versions without applying DDL. The Kubernetes initialization Job uses the same sequence.
 
-The current Core schema includes durable `task_version` alongside model/tariff snapshots, so task retries select the same prompt and repair contract. New tasks use `learning-v1`. Domain writes remain fenced independently of provider settlement.
+The current Core schema includes durable `task_version` alongside model/tariff snapshots, so task retries select the same prompt and repair contract. New tasks use `learning-v2`. Domain writes remain fenced independently of provider settlement.
 
 This release starts from a fresh PostgreSQL database. Legacy SQLite storage and offline import are retired. An operator may still assign a selected ownerless vault to an existing identity through `reka-server vault assign`; startup never invents ownership.
 

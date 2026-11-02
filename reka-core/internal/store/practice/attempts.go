@@ -29,14 +29,14 @@ func (r *AttemptRepo) WithTx(tx db.DBTX) *AttemptRepo {
 func (r *AttemptRepo) InsertAttempt(ctx context.Context, a *Attempt) error {
 	query := `
 		INSERT INTO attempts (
-			id, vault_id, concept_id, question_version_id, card_id,
+			id, vault_id, concept_id, question_version_id, note_id,
 			input_mode, feedback_mode, pipeline_state, rev,
 			takes, final_take, transcript, asr_meta, speech_meta,
 			error, idempotency_key, created_at, submitted_at, transcribed_at, evaluated_at
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 	_, err := r.Writer().ExecContext(ctx, query,
-		a.ID, a.VaultID, a.ConceptID, a.QuestionVersionID, a.CardID,
+		a.ID, a.VaultID, a.ConceptID, a.QuestionVersionID, a.NoteID,
 		a.InputMode, a.FeedbackMode, a.PipelineState, a.Rev,
 		a.Takes, a.FinalTake, a.Transcript, a.ASRMeta, a.SpeechMeta,
 		a.Error, a.IdempotencyKey, a.CreatedAt, a.SubmittedAt, a.TranscribedAt, a.EvaluatedAt,
@@ -50,7 +50,7 @@ func (r *AttemptRepo) InsertAttempt(ctx context.Context, a *Attempt) error {
 // GetAttemptByID retrieves an attempt by its ID.
 func (r *AttemptRepo) GetAttemptByID(ctx context.Context, id string) (*Attempt, error) {
 	query := `
-		SELECT id, vault_id, concept_id, question_version_id, card_id,
+		SELECT id, vault_id, concept_id, question_version_id, note_id,
 		       input_mode, feedback_mode, pipeline_state, rev,
 		       takes, final_take, transcript, asr_meta, speech_meta,
 		       error, idempotency_key, created_at, submitted_at, transcribed_at, evaluated_at
@@ -204,7 +204,7 @@ func scanAttempt(row *sql.Row) (*Attempt, error) {
 	var submittedAt, transcribedAt, evaluatedAt sql.NullInt64
 
 	err := row.Scan(
-		&a.ID, &a.VaultID, &a.ConceptID, &a.QuestionVersionID, &a.CardID,
+		&a.ID, &a.VaultID, &a.ConceptID, &a.QuestionVersionID, &a.NoteID,
 		&a.InputMode, &a.FeedbackMode, &a.PipelineState, &a.Rev,
 		&a.Takes, &finalTake, &transcript, &asrMeta, &speechMeta,
 		&errStr, &idemKey, &a.CreatedAt, &submittedAt, &transcribedAt, &evaluatedAt,

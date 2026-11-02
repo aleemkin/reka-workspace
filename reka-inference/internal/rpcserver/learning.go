@@ -2,6 +2,7 @@ package rpcserver
 
 import (
 	"context"
+
 	"github.com/aleemkin/reka-contracts/commerce"
 	"github.com/aleemkin/reka-contracts/learning"
 	pb "github.com/aleemkin/reka-contracts/rpc/v1"
@@ -35,34 +36,34 @@ func taskContext(ctx context.Context, id *pb.Identity, version, purpose string, 
 	ctx = llm.WithInvocation(ctx, id.TenantId, id.OperationId, id.JobId)
 	return llm.WithCommercialInvocation(ctx, id.TariffVersion, id.ClaimToken, id.HoldId, id.Pool), nil
 }
-func (s *Learning) ExtractConcepts(ctx context.Context, r *pb.ExtractConceptsRequest) (*pb.ExtractionResponse, error) {
-	ctx, err := taskContext(ctx, r.Identity, r.TaskVersion, "extract_card", r)
+func (server *Learning) ExtractConcepts(ctx context.Context, request *pb.ExtractConceptsRequest) (*pb.ExtractionResponse, error) {
+	ctx, err := taskContext(ctx, request.Identity, request.TaskVersion, "extract_note", request)
 	if err != nil {
 		return nil, err
 	}
-	out, err := tasks.ExtractConcepts(ctx, llm.Adapter{Provider: s.Provider}, r.Identity.Model, r.NoteTitle, learning.FromProtoSectionInputList(r.Sections), learning.FromProtoExistingConceptRefList(r.Existing))
+	out, err := tasks.ExtractConcepts(ctx, llm.Adapter{Provider: server.Provider}, request.Identity.Model, request.NoteTitle, learning.FromProtoSectionInputList(request.Sections), learning.FromProtoExistingConceptRefList(request.Existing))
 	if err != nil {
 		return nil, commerce.EncodeError(err)
 	}
 	return learning.ToProtoExtractionResponse(*out), nil
 }
-func (s *Learning) GeneratePrompt(ctx context.Context, r *pb.GeneratePromptRequest) (*pb.QuestionResponse, error) {
-	ctx, err := taskContext(ctx, r.Identity, r.TaskVersion, "generate_questions", r)
+func (server *Learning) GenerateQuestion(ctx context.Context, request *pb.GenerateQuestionRequest) (*pb.QuestionResponse, error) {
+	ctx, err := taskContext(ctx, request.Identity, request.TaskVersion, "generate_questions", request)
 	if err != nil {
 		return nil, err
 	}
-	out, err := tasks.GenerateQuestion(ctx, llm.Adapter{Provider: s.Provider}, r.Identity.Model, r.Qtype, learning.FromProtoConceptContext(r.Primary), learning.FromProtoConceptContextList(r.Related))
+	out, err := tasks.GenerateQuestion(ctx, llm.Adapter{Provider: server.Provider}, request.Identity.Model, request.Qtype, learning.FromProtoConceptContext(request.Primary), learning.FromProtoConceptContextList(request.Related))
 	if err != nil {
 		return nil, commerce.EncodeError(err)
 	}
 	return learning.ToProtoQuestionResponse(*out), nil
 }
-func (s *Learning) JudgeAttempt(ctx context.Context, r *pb.JudgeAttemptRequest) (*pb.JudgeResponse, error) {
-	ctx, err := taskContext(ctx, r.Identity, r.TaskVersion, "evaluate_attempt", r)
+func (server *Learning) JudgeAttempt(ctx context.Context, request *pb.JudgeAttemptRequest) (*pb.JudgeResponse, error) {
+	ctx, err := taskContext(ctx, request.Identity, request.TaskVersion, "evaluate_attempt", request)
 	if err != nil {
 		return nil, err
 	}
-	out, err := tasks.JudgeAnswer(ctx, llm.Adapter{Provider: s.Provider}, r.Identity.Model, learning.FromProtoJudgeInput(r.Input))
+	out, err := tasks.JudgeAnswer(ctx, llm.Adapter{Provider: server.Provider}, request.Identity.Model, learning.FromProtoJudgeInput(request.Input))
 	if err != nil {
 		return nil, commerce.EncodeError(err)
 	}

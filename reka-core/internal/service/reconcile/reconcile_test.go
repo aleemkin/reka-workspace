@@ -3,7 +3,6 @@ package reconcile_test
 
 import (
 	"context"
-
 	"testing"
 	"time"
 
@@ -24,7 +23,7 @@ import (
 type testReconcileEnv struct {
 	db        storedb.Database
 	vaultRepo *knowledge.VaultRepo
-	cardRepo  *knowledge.CardRepo
+	noteRepo  *knowledge.NoteRepo
 	jobRepo   *system.JobRepo
 	jobQueue  *jobs.JobQueue
 	clock     *model.FakeClock
@@ -41,7 +40,7 @@ func setupReconcileTestEnv(t *testing.T) *testReconcileEnv {
 		t.Fatal(err)
 	}
 	vaultRepo := knowledge.NewVaultRepo(db)
-	cardRepo := knowledge.NewCardRepo(db)
+	noteRepo := knowledge.NewNoteRepo(db)
 	jobRepo := system.NewJobRepo(db)
 	jobQueue := jobs.NewJobQueue(jobRepo)
 	clock := model.NewFakeClock(time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC))
@@ -52,7 +51,7 @@ func setupReconcileTestEnv(t *testing.T) *testReconcileEnv {
 	return &testReconcileEnv{
 		db:        db,
 		vaultRepo: vaultRepo,
-		cardRepo:  cardRepo,
+		noteRepo:  noteRepo,
 		jobRepo:   jobRepo,
 		jobQueue:  jobQueue,
 		clock:     clock,
@@ -71,17 +70,17 @@ func TestReconciliationService(t *testing.T) {
 	reconSvc := reconcile.NewService(
 		env.db,
 		conceptRepo,
-		env.cardRepo,
+		env.noteRepo,
 		env.jobQueue,
 		env.idGen,
 		env.clock,
 		nil,
 	)
 
-	// 1. Create a card
-	cardID := env.idGen.NewID()
-	card := &knowledge.Card{
-		ID:             cardID,
+	// 1. Create a note
+	noteID := env.idGen.NewID()
+	note := &knowledge.Note{
+		ID:             noteID,
 		VaultID:        vaultID,
 		Path:           "Biology/Cells.md",
 		Title:          "Cell Biology",
@@ -92,8 +91,8 @@ func TestReconciliationService(t *testing.T) {
 		LastSeenAt:     env.clock.Now().UnixMilli(),
 		UpdatedAt:      env.clock.Now().UnixMilli(),
 	}
-	if err := env.cardRepo.UpsertCard(ctx, card); err != nil {
-		t.Fatalf("UpsertCard: %v", err)
+	if err := env.noteRepo.UpsertNote(ctx, note); err != nil {
+		t.Fatalf("UpsertNote: %v", err)
 	}
 
 	// 2. Initial extraction with 2 concepts
@@ -118,7 +117,7 @@ func TestReconciliationService(t *testing.T) {
 		},
 	}
 
-	res1, err := reconSvc.ApplyExtractionResults(ctx, cardID, initialExtracted, []string{"Organelles"})
+	res1, err := reconSvc.ApplyExtractionResults(ctx, noteID, initialExtracted, []string{"Organelles"})
 	if err != nil {
 		t.Fatalf("ApplyExtractionResults initial: %v", err)
 	}
@@ -130,7 +129,7 @@ func TestReconciliationService(t *testing.T) {
 	}
 
 	// Verify schedules exist
-	concepts, err := conceptRepo.GetConceptsByCardID(ctx, cardID)
+	concepts, err := conceptRepo.GetConceptsByNoteID(ctx, noteID)
 	if err != nil || len(concepts) != 2 {
 		t.Fatalf("expected 2 concepts in repo, got %d (err: %v)", len(concepts), err)
 	}
@@ -157,7 +156,7 @@ func TestReconciliationService(t *testing.T) {
 		},
 	}
 
-	res2, err := reconSvc.ApplyExtractionResults(ctx, cardID, secondExtracted, []string{"Organelles"})
+	res2, err := reconSvc.ApplyExtractionResults(ctx, noteID, secondExtracted, []string{"Organelles"})
 	if err != nil {
 		t.Fatalf("ApplyExtractionResults 2: %v", err)
 	}

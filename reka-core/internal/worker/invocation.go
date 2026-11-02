@@ -3,23 +3,24 @@ package worker
 import (
 	"context"
 	"fmt"
+	"time"
+
 	"github.com/aleemkin/reka-core/internal/jobs"
 	"github.com/aleemkin/reka-core/internal/llm"
 	"github.com/aleemkin/reka-core/internal/store/knowledge"
 	"github.com/aleemkin/reka-core/internal/store/system"
-	"time"
 )
 
-func (s *Service) modelFor(ctx context.Context) string {
+func (service *Service) modelFor(ctx context.Context) string {
 	if job := jobs.CurrentJob(ctx); job != nil && job.Model != "" {
 		return job.Model
 	}
-	return s.modelFast
+	return service.modelFast
 }
-func (s *Service) invocation(ctx context.Context, vaultID, operationID string) (context.Context, error) {
-	repository := s.vaultRepo
+func (service *Service) invocation(ctx context.Context, vaultID, operationID string) (context.Context, error) {
+	repository := service.vaultRepo
 	if repository == nil {
-		repository = knowledge.NewVaultRepo(s.evalRepo.DB())
+		repository = knowledge.NewVaultRepo(service.evalRepo.DB())
 	}
 	vault, err := repository.GetVault(ctx, vaultID)
 	if err != nil {
@@ -44,9 +45,9 @@ func (s *Service) invocation(ctx context.Context, vaultID, operationID string) (
 	return ctx, nil
 }
 
-func (s *Service) domainCommitted(ctx context.Context) (bool, error) {
+func (service *Service) domainCommitted(ctx context.Context) (bool, error) {
 	if job := jobs.CurrentJob(ctx); job != nil {
-		return system.NewJobRepo(s.cardRepo.DB()).DomainCommitted(ctx, job.ID)
+		return system.NewJobRepo(service.noteRepo.DB()).DomainCommitted(ctx, job.ID)
 	}
 	return false, nil
 }
