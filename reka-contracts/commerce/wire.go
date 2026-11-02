@@ -273,10 +273,5 @@ func unixMillis(t time.Time) int64 {
 	}
 	return t.UnixMilli()
 }
-func fromMillis(n int64) time.Time {
-	if n == 0 {
-		return time.Time{}
-	}
-	return time.UnixMilli(n)
-}
+
 func stringList(value []string) []string { return value }

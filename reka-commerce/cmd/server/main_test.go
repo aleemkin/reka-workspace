@@ -69,7 +69,7 @@ func TestQuotaAndMoneyStayAtomicAcrossRPC(t *testing.T) {
 	defer client.Close()
 	req := invocation.GenerateRequest{Identity: invocation.Identity{Model: "model", TenantID: "owner", LogicalCallID: "logical", TariffVersion: "v1"}, InputFingerprint: "fingerprint", MaxTokens: 20, ExactInputKnown: true, ExactInputTokens: 10}
 	var wait time.Duration
-	wait, err = client.QuotaReserve(ctx, "id", "project", req, 0)
+	_, err = client.QuotaReserve(ctx, "id", "project", req, 0)
 	if !errors.Is(err, commerce.ErrBillingRequired) {
 		t.Fatalf("unfunded admitted: %v", err)
 	}
@@ -80,7 +80,7 @@ func TestQuotaAndMoneyStayAtomicAcrossRPC(t *testing.T) {
 	if err = l.Commerce().Adjust(ctx, "owner", "fund", 1000000, "test"); err != nil {
 		t.Fatal(err)
 	}
-	if wait, err = client.QuotaReserve(ctx, "id", "project", req, 0); err != nil || wait != 0 {
+	if _, err = client.QuotaReserve(ctx, "id", "project", req, 0); err != nil || wait != 0 {
 		t.Fatalf("funded call blocked: %s %v", wait, err)
 	}
 	resp := &invocation.GenerateResponse{UsageKnown: true, PromptTokens: 10, CandidateTokens: 3, TotalTokens: 13, ModelName: "model-version", Content: `{"valid":true}`}

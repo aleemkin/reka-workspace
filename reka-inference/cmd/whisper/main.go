@@ -3,6 +3,13 @@ package main
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+	"time"
+
 	v1 "github.com/aleemkin/reka-contracts/rpc/v1"
 	"github.com/aleemkin/reka-inference/internal/speech"
 	"github.com/aleemkin/reka-platform/telemetry"
@@ -11,12 +18,6 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/durationpb"
-	"log/slog"
-	"os"
-	"os/signal"
-	"strings"
-	"syscall"
-	"time"
 )
 
 type service struct {
@@ -112,7 +113,7 @@ func run() error {
 	}()
 	token, err := os.ReadFile(os.Getenv("CLOUDFLARE_AI_TOKEN_FILE"))
 	if err != nil {
-		return errors.New("Workers AI token file required")
+		return errors.New("workers AI token file required")
 	}
 	client, err := speech.New(os.Getenv("CLOUDFLARE_ACCOUNT_ID"), strings.TrimSpace(string(token)))
 	if err != nil {

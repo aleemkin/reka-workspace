@@ -23,18 +23,9 @@ type State string
 const (
 	// StateNew: Concept has been extracted and introduced, but never practiced yet.
 	StateNew State = "new"
-
-	// StateLearning: Concept failed its first review and is undergoing initial acquisition.
-	StateLearning State = "learning"
-
-	// StateReview: Concept has achieved initial consolidation and is in standard spaced repetition.
-	StateReview State = "review"
-
-	// StateRelearning: Concept was previously consolidated, but user failed a review (lapse).
-	StateRelearning State = "relearning"
 )
 
-// Lifecycle represents the synchronization and practice eligibility of a parent note note.
+// Lifecycle represents the synchronization and practice eligibility of a parent note.
 type Lifecycle string
 
 const (
@@ -69,14 +60,8 @@ const (
 type Importance string
 
 const (
-	// ImportanceCore: Foundational core ideas and central mechanisms (weight 1.0).
-	ImportanceCore Importance = "core"
-
 	// ImportanceSupporting: Supporting principles, context, and secondary proofs (weight 0.6).
 	ImportanceSupporting Importance = "supporting"
-
-	// ImportanceDetail: Formulas, dates, edge cases, and fine minutiae (weight 0.3).
-	ImportanceDetail Importance = "detail"
 )
 
 // ConceptStatus defines the operational lifecycle status of a concept within a note.
@@ -86,28 +71,8 @@ const (
 	// ConceptActive: Concept is actively scheduled in the practice rotation.
 	ConceptActive ConceptStatus = "active"
 
-	// ConceptSuspended: Learner temporarily paused practice on this specific concept.
+	// ConceptRetired: Concept was removed or superseded by note reconciliation.
 	ConceptRetired ConceptStatus = "retired"
-
-	// ConceptSuspended: Learner temporarily paused practice on this specific concept.
-	ConceptSuspended ConceptStatus = "suspended"
-)
-
-// ConceptKind classifies the epistemological nature of a concept for question generation.
-type ConceptKind string
-
-const (
-	// KindDefinition: Nomenclature or terminology definition ("What is X?").
-	KindDefinition ConceptKind = "definition"
-
-	// KindMechanism: Causal, procedural, or physiological chain of events ("How does X cause Y?").
-	KindMechanism ConceptKind = "mechanism"
-
-	// KindRule: Governing constraint, mathematical law, or theorem.
-	KindRule ConceptKind = "rule"
-
-	// KindFact: Discrete empirical, geographical, or historical data point.
-	KindFact ConceptKind = "fact"
 )
 
 // ChangeKind describes the magnitude of modification between two concept revisions.
@@ -116,10 +81,4 @@ type ChangeKind string
 const (
 	// ChangeInitial: Initial extraction of the concept from a newly synchronized note.
 	ChangeInitial ChangeKind = "initial"
-
-	// ChangeMinor: Minor text polish (Jaccard similarity >= 0.70); FSRS schedule is preserved.
-	ChangeMinor ChangeKind = "minor"
-
-	// ChangeMajor: Substantive semantic rewrite (Jaccard similarity < 0.70); schedule is reset to new.
-	ChangeMajor ChangeKind = "major"
 )

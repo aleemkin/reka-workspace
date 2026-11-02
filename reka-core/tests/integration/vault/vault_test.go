@@ -4,25 +4,25 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aleemkin/reka-core/internal/domain/model"
 	"github.com/aleemkin/reka-core/internal/service/vault"
 	"github.com/aleemkin/reka-core/internal/store/knowledge"
 	"github.com/aleemkin/reka-core/internal/store/testdb"
 	"github.com/aleemkin/reka-core/internal/testkit"
+	"github.com/aleemkin/reka-core/internal/testkit/fakes"
 )
 
 func TestVaultService(t *testing.T) {
 
 	db := testdb.Open(t)
 
-	clock := model.NewFakeClock(time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC))
+	clock := fakes.NewFakeClock(time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC))
 	vaultRepo := knowledge.NewVaultRepo(db)
 	svc := vault.NewService(vaultRepo, clock)
 	owner := testkit.NewLearning(t, db).BuildUser()
 	ctx := owner.Context
 
 	vaultID := "v1"
-	if err := svc.UpsertVault(ctx, vaultID, "Main Vault"); err != nil {
+	if err := svc.UpsertVaultWithUser(ctx, vaultID, owner.User.ID, "Main Vault"); err != nil {
 		t.Fatalf("UpsertVault: %v", err)
 	}
 

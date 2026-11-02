@@ -19,7 +19,7 @@ type Config struct {
 	AllowedModels  []string
 	Project        string
 	CircuitBreaker *resilience.CircuitBreaker
-	RPMPerKey      int // Legacy name; applies once to the entire project/model.
+	ProjectRPM     int // Admission rate for the entire project/model, shared by all API keys.
 	Ledger         *Ledger
 }
 
@@ -39,11 +39,11 @@ type Provider struct {
 }
 
 func NewProvider(ctx context.Context, cfg Config) (*Provider, error) {
-	if cfg.RPMPerKey <= 0 || cfg.RPMPerKey > 60000 {
+	if cfg.ProjectRPM <= 0 || cfg.ProjectRPM > 60000 {
 		return nil, errors.New("project RPM must be between 1 and 60000")
 	}
 	if strings.TrimSpace(cfg.Model) == "" {
-		return nil, errors.New("Gemini model is required")
+		return nil, errors.New("gemini model is required")
 	}
 	if cfg.Ledger == nil {
 		return nil, errors.New("persistent quota and usage ledger is required")

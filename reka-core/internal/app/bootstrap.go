@@ -262,7 +262,6 @@ func New(cfg Config, logger *slog.Logger) (*App, error) {
 		logger:    logger,
 		db:        database,
 		telemetry: telemetryProvider, rpcClosers: rpcClosers,
-		store:       persistence,
 		serverID:    serverID,
 		tlsInfo:     tlsInfo,
 		listener:    tlsListener,

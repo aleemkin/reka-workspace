@@ -1,7 +1,5 @@
 package practice
 
-import storepractice "github.com/aleemkin/reka-core/internal/store/practice"
-
 // QueueLimits represents the exact physical and scheduling boundaries of a vault's practice queue.
 type QueueLimits struct {
 	// DueCount: Number of overdue concepts whose scheduled review time elapsed (DueAtMS <= nowMS).
@@ -52,9 +50,3 @@ type NextPracticeItemResponse struct {
 	FeedbackMode      string      `json:"feedback_mode,omitempty"`
 	Limits            QueueLimits `json:"limits"`
 }
-
-// CandidateItem is an alias for storepractice.CandidateRow.
-type CandidateItem = storepractice.CandidateRow
-
-// CandidateFilter is an alias for storepractice.CandidateFilter.
-type CandidateFilter = storepractice.CandidateFilter

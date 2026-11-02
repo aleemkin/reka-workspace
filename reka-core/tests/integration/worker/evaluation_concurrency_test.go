@@ -7,12 +7,12 @@ import (
 
 	"github.com/aleemkin/reka-core/internal/domain/model"
 	"github.com/aleemkin/reka-core/internal/jobs"
-	"github.com/aleemkin/reka-core/internal/llm"
 	"github.com/aleemkin/reka-core/internal/service/attempt"
 	"github.com/aleemkin/reka-core/internal/service/vault"
 	"github.com/aleemkin/reka-core/internal/store"
 	"github.com/aleemkin/reka-core/internal/store/testdb"
 	"github.com/aleemkin/reka-core/internal/testkit"
+	"github.com/aleemkin/reka-core/internal/testkit/fakes"
 	"github.com/aleemkin/reka-core/internal/worker"
 )
 
@@ -32,7 +32,7 @@ func TestIndependentEvaluationWorkers(t *testing.T) {
 			conceptRepo, attemptRepo := repositories.Concepts(), repositories.Attempts()
 			evalRepo := repositories.Evaluations()
 
-			fakeLLM := llm.NewFakeProvider()
+			fakeLLM := fakes.NewFakeProvider()
 			judgeJSON := `{
 		"points": [
 			{"id": "r1", "verdict": "hit", "evidence": "ATP", "note": "mentioned"},

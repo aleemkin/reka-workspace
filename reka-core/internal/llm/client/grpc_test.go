@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/aleemkin/reka-contracts/commerce"
+	"github.com/aleemkin/reka-contracts/learning"
 	v1 "github.com/aleemkin/reka-contracts/rpc/v1"
 	"github.com/aleemkin/reka-core/internal/identity"
 	"github.com/aleemkin/reka-core/internal/llm"
@@ -42,10 +43,24 @@ func (s *fakeLanguage) ExtractConcepts(ctx context.Context, r *v1.ExtractConcept
 	if r.NoteTitle == "unfunded" {
 		return nil, commerce.EncodeError(commerce.ErrBillingRequired)
 	}
-	if r.Identity.TenantId != "owner" || r.Identity.JobId != "job" || r.Identity.ClaimToken != "claim" || r.Identity.TariffVersion != "rate-v1" || r.Identity.Model != "model" || r.TaskVersion != "learning-v2" {
+	if r.Identity.TenantId != "owner" || r.Identity.JobId != "job" || r.Identity.ClaimToken != "claim" || r.Identity.TariffVersion != "rate-v1" || r.Identity.Model != "model" || r.TaskVersion != "learning-v3" {
 		s.t.Error("routing/fencing snapshot lost")
 	}
 	return &v1.ExtractionResponse{Model: "actual-version", Concepts: []*v1.ExtractedConcept{{Key: "concept", Title: "Concept"}}}, nil
+}
+
+func (s *fakeLanguage) GenerateQuestion(ctx context.Context, r *v1.GenerateQuestionRequest) (*v1.QuestionResponse, error) {
+	if r.TaskVersion != learning.TaskVersion || r.Primary.Key != "concept" || r.Qtype != "explain" {
+		s.t.Error("question task input lost", r)
+	}
+	return &v1.QuestionResponse{QuestionText: "Explain ATP production", ExpectedAnswer: "Cellular respiration", Rubric: []*v1.RubricPoint{{Id: "r1", Text: "ATP production", Weight: 2, Required: true, ConceptKey: "concept"}}}, nil
+}
+
+func (s *fakeLanguage) JudgeAttempt(ctx context.Context, r *v1.JudgeAttemptRequest) (*v1.JudgeResponse, error) {
+	if r.TaskVersion != learning.TaskVersion || r.Input.QuestionText != "Explain ATP production" || r.Input.Transcript != "Cells produce ATP" || len(r.Input.Rubric) != 1 || r.Input.Rubric[0].Text != "ATP production" {
+		s.t.Error("judge task input lost", r)
+	}
+	return &v1.JudgeResponse{Points: []*v1.PointVerdict{{Id: "r1", Verdict: "hit", Evidence: "produce ATP"}}, FeedbackSpoken: "You explained ATP production.", JudgeConfidence: 0.9}, nil
 }
 
 type fakeWhisper struct{ v1.UnimplementedWhisperServer }
@@ -105,6 +120,14 @@ func TestGRPCClientsPreserveRoutingUsageAndCancellation(t *testing.T) {
 	out, err := c.ExtractConcepts(ctx, "model", "prompt", nil, nil)
 	if err != nil || out.Model != "actual-version" || len(out.Concepts) != 1 || out.Concepts[0].Key != "concept" {
 		t.Fatalf("typed result changed: %+v %v", out, err)
+	}
+	question, err := c.GenerateQuestion(ctx, "model", "explain", learning.ConceptContext{Key: "concept"}, nil)
+	if err != nil || question.QuestionText != "Explain ATP production" || question.ExpectedAnswer != "Cellular respiration" || len(question.Rubric) != 1 || question.Rubric[0] != (learning.RubricPoint{ID: "r1", Text: "ATP production", Weight: 2, Required: true, ConceptKey: "concept"}) {
+		t.Fatalf("question contract changed: %+v %v", question, err)
+	}
+	judgement, err := c.JudgeAttempt(ctx, "model", learning.JudgeInput{QuestionText: question.QuestionText, ExpectedAnswer: question.ExpectedAnswer, Rubric: question.Rubric, Transcript: "Cells produce ATP"})
+	if err != nil || len(judgement.Points) != 1 || judgement.Points[0].ID != "r1" || judgement.Points[0].Verdict != "hit" || judgement.Points[0].Evidence != "produce ATP" || judgement.FeedbackSpoken != "You explained ATP production." || judgement.JudgeConfidence != 0.9 {
+		t.Fatalf("judge contract changed: %+v %v", judgement, err)
 	}
 	_, err = c.ExtractConcepts(ctx, "model", "unfunded", nil, nil)
 	var funds interface{ BillingBlocked() string }

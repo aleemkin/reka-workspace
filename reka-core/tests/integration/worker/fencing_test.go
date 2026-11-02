@@ -19,6 +19,7 @@ import (
 	"github.com/aleemkin/reka-core/internal/store/system"
 	"github.com/aleemkin/reka-core/internal/store/testdb"
 	"github.com/aleemkin/reka-core/internal/testkit"
+	"github.com/aleemkin/reka-core/internal/testkit/fakes"
 	"github.com/aleemkin/reka-core/internal/worker"
 )
 
@@ -56,7 +57,7 @@ func (p *gatedProvider) JudgeAttempt(ctx context.Context, model string, input le
 	}
 	return p.provider.JudgeAttempt(ctx, model, input)
 }
-func newWorkerFixture(t *testing.T) (store.Store, *llm.FakeProvider) {
+func newWorkerFixture(t *testing.T) (store.Store, *fakes.FakeProvider) {
 	t.Helper()
 	fixture := testkit.NewLearning(t, testdb.Open(t))
 	fixture.User.ID, fixture.User.GoogleID = "owner", "sub-owner"
@@ -64,7 +65,7 @@ func newWorkerFixture(t *testing.T) (store.Store, *llm.FakeProvider) {
 	fixture.Concept.ID, fixture.ConceptVersion.ID = "concept", "version"
 	fixture.BuildConcept()
 	st := fixture.Store
-	fake := llm.NewFakeProvider()
+	fake := fakes.NewFakeProvider()
 	fake.SetResponse("generate_questions", []byte(`{"qtype":"explain","question_text":"Explain how mitochondria power cellular functions.","expected_answer":"Mitochondria generate ATP chemical energy through cellular respiration.","rubric":[{"id":"r1","text":"Mentions ATP generation","weight":2,"required":true,"concept_key":"mitochondria"},{"id":"r2","text":"Mentions cellular respiration","weight":1,"required":false,"concept_key":"mitochondria"}],"est_answer_seconds":30}`))
 	return st, fake
 }
@@ -83,9 +84,10 @@ func TestLostLeaseCannotCommitGeneratedQuestion(t *testing.T) {
 		handled <- err
 		return err
 	})
-	if err := queue.Enqueue(ctx, "generate_questions", 1, map[string]string{"concept_id": "concept"}, "generation", 0); err != nil {
+	if err := queue.EnqueueTx(ctx, queue.Repo, "generate_questions", 1, map[string]string{"concept_id": "concept"}, "generation", 0); err != nil {
 		t.Fatal(err)
 	}
+	queue.Notify()
 	runner.Start(ctx)
 	defer runner.Stop(context.Background())
 	select {

@@ -2,9 +2,7 @@ package quota
 
 import (
 	"context"
-	"crypto/rand"
 	"database/sql"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"strings"
@@ -118,14 +116,6 @@ func (ledger *Ledger) limitsFor(model string) Limits {
 }
 
 func (ledger *Ledger) DB() *sql.DB { return ledger.db }
-
-func invocationID() (string, error) {
-	b := make([]byte, 16)
-	if _, err := rand.Read(b); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(b), nil
-}
 
 func boolInt(b bool) int {
 	if b {

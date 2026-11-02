@@ -42,26 +42,6 @@ func NewJobQueue(r *system.JobRepo) *JobQueue {
 	}
 }
 
-// Enqueue persists a new job to the database and signals the runner for immediate execution.
-//
-// Parameters:
-//   - ctx: Context for the database operation.
-//   - kind: Unique job kind string (e.g. "extract_note", "transcribe_attempt", "evaluate_attempt", "generate_questions").
-//   - priority: Scheduling priority pool:
-//     0 = Interactive (user waiting: speech transcription, answer evaluation)
-//     1 = Background (note concept extraction, question pool generation)
-//     2 = Maintenance (database backups, audio purges, lease sweeps)
-//   - payload: Arbitrary JSON-serializable struct or raw byte slice.
-//   - dedupeKey: Optional key ensuring only one job of this kind runs concurrently (e.g. "extract:note_123").
-//   - delay: Optional duration to wait before this job becomes eligible to run (run_after = now + delay).
-func (q *JobQueue) Enqueue(ctx context.Context, kind string, priority int, payload any, dedupeKey string, delay time.Duration) error {
-	if err := q.EnqueueTx(ctx, q.Repo, kind, priority, payload, dedupeKey, delay); err != nil {
-		return err
-	}
-	q.Notify()
-	return nil
-}
-
 // EnqueueTx persists through the provided transactional repository; notify only after commit.
 func (q *JobQueue) EnqueueTx(ctx context.Context, repo *system.JobRepo, kind string, priority int, payload any, dedupeKey string, delay time.Duration) error {
 	var payloadBytes []byte

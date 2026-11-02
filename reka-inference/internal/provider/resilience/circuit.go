@@ -159,10 +159,3 @@ func (c *CircuitBreaker) open() {
 	c.probeInFlight = false
 	c.generation++
 }
-
-// State returns the current circuit state.
-func (c *CircuitBreaker) State() CircuitState {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.state
-}

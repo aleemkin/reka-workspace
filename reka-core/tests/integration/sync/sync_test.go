@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aleemkin/reka-core/internal/domain/model"
 	"github.com/aleemkin/reka-core/internal/identity"
 	"github.com/aleemkin/reka-core/internal/jobs"
 	"github.com/aleemkin/reka-core/internal/service/sync"
@@ -16,12 +15,13 @@ import (
 	"github.com/aleemkin/reka-core/internal/store/system"
 	"github.com/aleemkin/reka-core/internal/store/testdb"
 	"github.com/aleemkin/reka-core/internal/testkit"
+	"github.com/aleemkin/reka-core/internal/testkit/fakes"
 )
 
 func TestSyncServicesRequireOwnerPrincipal(t *testing.T) {
 	env := setupSyncTestEnv(t)
 	owner := identity.WithPrincipal(context.Background(), identity.Principal{UserID: "sync-owner"})
-	if err := env.vaultSvc.UpsertVault(owner, "owned", "Original"); err != nil {
+	if err := env.vaultSvc.UpsertVaultWithUser(owner, "owned", "sync-owner", "Original"); err != nil {
 		t.Fatal(err)
 	}
 	results, err := env.syncSvc.UploadNotes(owner, "owned", []sync.NoteUploadItem{{Path: "private.md", Content: "Private knowledge"}})
@@ -33,13 +33,13 @@ func TestSyncServicesRequireOwnerPrincipal(t *testing.T) {
 		t.Fatalf("seed note: %+v %v", notes, err)
 	}
 	foreign := identity.WithPrincipal(context.Background(), identity.Principal{UserID: "other"})
-	if _, err := env.syncSvc.GetNote(foreign, notes[0].ID); !errors.Is(err, identity.ErrNotFound) {
+	if _, err := env.syncSvc.AuthorizeNote(foreign, notes[0].ID); !errors.Is(err, identity.ErrNotFound) {
 		t.Fatalf("foreign note read: %v", err)
 	}
 	if _, err := env.syncSvc.PatchNote(foreign, notes[0].ID, sync.NotePatch{}); !errors.Is(err, identity.ErrNotFound) {
 		t.Fatalf("foreign note patch: %v", err)
 	}
-	if _, err := env.syncSvc.GetNote(foreign, "missing"); !errors.Is(err, identity.ErrNotFound) {
+	if _, err := env.syncSvc.AuthorizeNote(foreign, "missing"); !errors.Is(err, identity.ErrNotFound) {
 		t.Fatalf("missing note: %v", err)
 	}
 	if _, err := env.syncSvc.SyncManifest(context.Background(), "owned", sync.ManifestRequest{}); !errors.Is(err, identity.ErrUnauthenticated) {
@@ -53,7 +53,7 @@ func TestSyncServicesRequireOwnerPrincipal(t *testing.T) {
 func TestUploadPersistsRequiredJobAtomicallyAndSnapshotsMode(t *testing.T) {
 	env := setupSyncTestEnv(t)
 	ctx := identity.WithPrincipal(context.Background(), identity.Principal{UserID: "sync-owner"})
-	if err := env.vaultSvc.UpsertVault(ctx, "owned", "Notes"); err != nil {
+	if err := env.vaultSvc.UpsertVaultWithUser(ctx, "owned", "sync-owner", "Notes"); err != nil {
 		t.Fatal(err)
 	}
 	env.jobQueue.SetModelProfiles(map[string]string{"balanced": "model-balanced", "flagship": "model-flagship"})
@@ -124,8 +124,8 @@ func setupSyncTestEnv(t *testing.T) *testSyncEnv {
 	noteRepo := knowledge.NewNoteRepo(db)
 	jobRepo := system.NewJobRepo(db)
 	jobQueue := jobs.NewJobQueue(jobRepo)
-	clock := model.NewFakeClock(time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC))
-	idGen := model.NewFakeIDGen("test-sync-")
+	clock := fakes.NewFakeClock(time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC))
+	idGen := fakes.NewFakeIDGen("test-sync-")
 
 	vaultSvc := vault.NewService(vaultRepo, clock)
 	syncSvc := sync.NewService(db, vaultRepo, noteRepo, jobQueue, idGen, clock, nil)

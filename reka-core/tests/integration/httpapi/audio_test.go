@@ -13,8 +13,8 @@ import (
 	"github.com/aleemkin/reka-core/internal/httpapi"
 	"github.com/aleemkin/reka-core/internal/httpapi/handlers"
 	"github.com/aleemkin/reka-core/internal/speech"
-	"github.com/aleemkin/reka-core/internal/speech/asr"
 	"github.com/aleemkin/reka-core/internal/speech/audio"
+	"github.com/aleemkin/reka-core/internal/testkit/fakes"
 )
 
 func TestAudioHealthEndpoint(t *testing.T) {
@@ -28,7 +28,7 @@ func TestAudioHealthEndpoint(t *testing.T) {
 		{"provider failure", errors.New("private transport diagnostic"), http.StatusServiceUnavailable, "unhealthy", "ASR unavailable"},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
-			router := httpapi.NewRouter(httpapi.RouterConfig{SpeechService: speech.NewService(&asr.FakeASREngine{PingError: scenario.failure}), ASRURL: "http://localhost:8178"})
+			router := httpapi.NewRouter(httpapi.RouterConfig{SpeechService: speech.NewService(&fakes.FakeASREngine{PingError: scenario.failure}), ASRURL: "http://localhost:8178"})
 			rec := requestWithToken(router, "GET", "/api/v1/audio/health", nil, "")
 			var response handlers.AudioHealthResponse
 			if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {

@@ -19,7 +19,6 @@ import (
 	"github.com/aleemkin/reka-core/internal/httpapi"
 	"github.com/aleemkin/reka-core/internal/identity"
 	"github.com/aleemkin/reka-core/internal/jobs"
-	"github.com/aleemkin/reka-core/internal/llm"
 	"github.com/aleemkin/reka-core/internal/service/attempt"
 	"github.com/aleemkin/reka-core/internal/service/auth"
 	"github.com/aleemkin/reka-core/internal/service/billing"
@@ -27,11 +26,11 @@ import (
 	"github.com/aleemkin/reka-core/internal/service/sync"
 	"github.com/aleemkin/reka-core/internal/service/vault"
 	"github.com/aleemkin/reka-core/internal/speech"
-	"github.com/aleemkin/reka-core/internal/speech/asr"
 	"github.com/aleemkin/reka-core/internal/store"
 	storepractice "github.com/aleemkin/reka-core/internal/store/practice"
 	"github.com/aleemkin/reka-core/internal/store/testdb"
 	"github.com/aleemkin/reka-core/internal/testkit"
+	"github.com/aleemkin/reka-core/internal/testkit/fakes"
 	"github.com/aleemkin/reka-core/internal/worker"
 	"github.com/aleemkin/reka-platform/transport"
 	transporttestkit "github.com/aleemkin/reka-platform/transport/testkit"
@@ -52,7 +51,7 @@ type httpFixture struct {
 	authService   *auth.Service
 	syncService   *sync.Service
 	vaultService  *vault.Service
-	asr           *asr.FakeASREngine
+	asr           *fakes.FakeASREngine
 	engine        *commerce.Engine
 }
 
@@ -72,7 +71,7 @@ func newHTTPFixture(t *testing.T, options ...httpOptions) *httpFixture {
 	fixture := &httpFixture{
 		ctx:   identity.WithPrincipal(context.Background(), identity.Principal{UserID: user.ID}),
 		clock: clock, token: token, userID: user.ID, repositories: repositories, authService: authService,
-		asr: &asr.FakeASREngine{FixedTranscript: asr.MockTranscript("Photosynthesis converts light into chemical energy.")},
+		asr: &fakes.FakeASREngine{FixedTranscript: fakes.MockTranscript("Photosynthesis converts light into chemical energy.")},
 	}
 	queue := jobs.NewJobQueue(repositories.Jobs())
 	fixture.vaultService = vault.NewService(repositories.Vaults(), clock)
@@ -145,7 +144,7 @@ func (fixture *httpFixture) json(t *testing.T, method, path string, body, respon
 func (fixture *httpFixture) evaluate(t *testing.T, attemptID string) *storepractice.Evaluation {
 	t.Helper()
 	repositories := fixture.repositories
-	fake := llm.NewFakeProvider()
+	fake := fakes.NewFakeProvider()
 	fake.SetResponse("evaluate_attempt", []byte(`{"points":[{"id":"p1","verdict":"hit","evidence":"light","note":"correct"}],"contradictions":[],"judge_confidence":0.98,"feedback_spoken":"Correct.","no_answer":false}`))
 	service := worker.NewService(worker.Config{Store: repositories, LLMProvider: fake, ModelFast: "fake-model", Clock: fixture.clock, JobQueue: jobs.NewJobQueue(repositories.Jobs())})
 	payload, err := json.Marshal(map[string]string{"attempt_id": attemptID})

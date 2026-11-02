@@ -55,7 +55,7 @@ func testVectors(t *testing.T, filename string, params fsrs.Params) {
 		t.Fatalf("parsing %s: %v", path, err)
 	}
 
-	sched := fsrs.NewScheduler(params, 0.9, 365, false, 10*time.Minute)
+	sched := newSched(params)
 	var card fsrs.Card
 	currentTime := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
 

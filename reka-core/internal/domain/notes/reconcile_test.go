@@ -52,25 +52,6 @@ func TestSlugify(t *testing.T) {
 	}
 }
 
-func TestLocateAnchor(t *testing.T) {
-	content := "Line one\nLine two has some special text\nLine three\nLine four\n"
-	quote := "has some special text"
-
-	start, end, found := notes.LocateAnchor(content, quote)
-	if !found {
-		t.Fatalf("expected to find exact quote")
-	}
-	if start != 2 || end != 2 {
-		t.Errorf("expected line 2..2, got %d..%d", start, end)
-	}
-
-	// Missing quote
-	_, _, found = notes.LocateAnchor(content, "nonexistent text in content")
-	if found {
-		t.Errorf("expected not found for nonexistent text")
-	}
-}
-
 func TestReconcileConcepts(t *testing.T) {
 	existing := []notes.ExistingConceptInfo{
 		{

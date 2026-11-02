@@ -236,7 +236,7 @@ func (providerClient *Provider) GenerateContent(
 		if !retryable || attempt == firstAttempt+maxRetries {
 			permit.Failure()
 			finished = true
-			return nil, fmt.Errorf("Gemini API error: %w", callErr)
+			return nil, fmt.Errorf("gemini API error: %w", callErr)
 		}
 
 		// Exponential backoff with jitter.
@@ -264,5 +264,5 @@ func (providerClient *Provider) GenerateContent(
 	// The loop normally returns from success or failure.
 	permit.Failure()
 	finished = true
-	return nil, fmt.Errorf("Gemini request exhausted retries")
+	return nil, fmt.Errorf("gemini request exhausted retries")
 }

@@ -7,11 +7,11 @@ import (
 
 	"github.com/aleemkin/reka-core/internal/domain/model"
 	"github.com/aleemkin/reka-core/internal/jobs"
-	"github.com/aleemkin/reka-core/internal/llm"
 	"github.com/aleemkin/reka-core/internal/service/attempt"
 	"github.com/aleemkin/reka-core/internal/service/vault"
 	"github.com/aleemkin/reka-core/internal/store/testdb"
 	"github.com/aleemkin/reka-core/internal/testkit"
+	"github.com/aleemkin/reka-core/internal/testkit/fakes"
 	"github.com/aleemkin/reka-core/internal/worker"
 )
 
@@ -26,7 +26,7 @@ func TestWorkerService_HandleEvaluateAttempt(t *testing.T) {
 	evalRepo := repositories.Evaluations()
 	reviewLogRepo := repositories.ReviewLogs()
 
-	fakeLLM := llm.NewFakeProvider()
+	fakeLLM := fakes.NewFakeProvider()
 	judgeJSON := `{
 		"points": [
 			{"id": "r1", "verdict": "hit", "evidence": "ATP", "note": "mentioned"},
@@ -60,9 +60,10 @@ func TestWorkerService_HandleEvaluateAttempt(t *testing.T) {
 
 	// Enqueue evaluate_attempt job
 	payload := map[string]string{"attempt_id": attemptRec.ID}
-	if err := queue.Enqueue(ctx, "evaluate_attempt", 0, payload, "eval:"+attemptRec.ID, 0); err != nil {
+	if err := queue.EnqueueTx(ctx, queue.Repo, "evaluate_attempt", 0, payload, "eval:"+attemptRec.ID, 0); err != nil {
 		t.Fatalf("Enqueue: %v", err)
 	}
+	queue.Notify()
 
 	// Start runner
 	runCtx, runCancel := context.WithCancel(ctx)

@@ -103,7 +103,7 @@ func runBillingCommand(args []string) error {
 			return errors.New("--reason, --payment-id, --idempotency-key and positive --amount-paise are required")
 		}
 		if gateway == nil {
-			return errors.New("Razorpay is not configured")
+			return errors.New("razorpay is not configured")
 		}
 		if err := engine.AuditOperator(ctx, *user, "refund_request", *key+":"+*reason); err != nil {
 			return err

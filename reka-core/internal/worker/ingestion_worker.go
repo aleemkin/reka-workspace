@@ -22,11 +22,6 @@ func NewIngestionWorker(svc *Service) *IngestionWorker {
 	return &IngestionWorker{svc: svc}
 }
 
-// Handle processes an extract_note job payload.
-func (worker *IngestionWorker) Handle(ctx context.Context, payload []byte) error {
-	return worker.HandleExtractNote(ctx, payload)
-}
-
 // HandleExtractNote processes note markdown, invokes LLM concept extraction,
 // reconciles with existing concept versions, and triggers downstream question generation.
 func (worker *IngestionWorker) HandleExtractNote(ctx context.Context, payload []byte) error {

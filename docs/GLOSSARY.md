@@ -15,7 +15,7 @@
 | FSRS Card | The scheduler's memory-state struct for a concept. It is distinct from a synchronized Note. | [FSRS types](../reka-core/internal/domain/fsrs/types.go) |
 | Stability / difficulty / retrievability | Memory persistence, learning difficulty, and estimated probability of recall now. The due time follows the desired retention and interval settings. | [FSRS guide](../reka-core/docs/FSRS_AND_EVALUATION.md) |
 | Claim token / fencing | A job ownership token checked at commit so a worker whose lease expired cannot overwrite a newer worker's result. | [job repository](../reka-core/internal/store/system/jobs.go) |
-| Task version | The persisted prompt/validation/repair contract, currently `learning-v2`. Unsupported versions fail before calling a provider. | [learning contract](../reka-contracts/learning/wire.go) |
+| Task version | The persisted prompt/validation/repair contract, currently `learning-v3`. Unsupported versions fail before calling a provider. | [learning contract](../reka-contracts/learning/wire.go) |
 | Logical call / checkpoint | Stable identity and encrypted response for one provider attempt. Successful responses can be replayed without dispatching another paid call. | [checkpoints](../reka-commerce/accounting/checkpoints.go) |
 | Unknown outcome | A dispatched request might have executed, but there is no definite outcome. It blocks automatic redispatch; it must not be treated as a failed free retry. | [Gemini replay](../reka-inference/internal/provider/gemini/generation_replay.go) |
 | Rate card / tariff snapshot | Immutable model prices and their version. A job retains its selected tariff so a later price publication cannot change admission/settlement rules for that job. | [rates](../reka-commerce/accounting/rates.go) |

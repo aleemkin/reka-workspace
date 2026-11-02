@@ -26,10 +26,11 @@ func TestJobQueueAndRunner(t *testing.T) {
 	runner.Start(ctx)
 	defer runner.Stop(context.Background())
 
-	err := queue.Enqueue(ctx, "test_task", 0, map[string]string{"foo": "bar"}, "dedupe-1", 0)
+	err := queue.EnqueueTx(ctx, queue.Repo, "test_task", 0, map[string]string{"foo": "bar"}, "dedupe-1", 0)
 	if err != nil {
 		t.Fatalf("Enqueue: %v", err)
 	}
+	queue.Notify()
 
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
@@ -50,15 +51,17 @@ func TestJobDeduplication(t *testing.T) {
 
 	ctx := context.Background()
 
-	err := queue.Enqueue(ctx, "dedupe_task", 1, "payload1", "unique-key", 0)
+	err := queue.EnqueueTx(ctx, queue.Repo, "dedupe_task", 1, "payload1", "unique-key", 0)
 	if err != nil {
 		t.Fatalf("Enqueue 1: %v", err)
 	}
+	queue.Notify()
 
-	err = queue.Enqueue(ctx, "dedupe_task", 1, "payload2", "unique-key", 0)
+	err = queue.EnqueueTx(ctx, queue.Repo, "dedupe_task", 1, "payload2", "unique-key", 0)
 	if err != nil {
 		t.Fatalf("Enqueue 2: %v", err)
 	}
+	queue.Notify()
 
 	var count int
 	err = db.Reader().QueryRow("SELECT COUNT(*) FROM jobs WHERE dedupe_key = 'unique-key'").Scan(&count)
@@ -76,10 +79,11 @@ func TestJobSurvivesRestart(t *testing.T) {
 
 	ctx := context.Background()
 
-	err := queue.Enqueue(ctx, "restart_task", 0, "payload", "", 0)
+	err := queue.EnqueueTx(ctx, queue.Repo, "restart_task", 0, "payload", "", 0)
 	if err != nil {
 		t.Fatalf("Enqueue: %v", err)
 	}
+	queue.Notify()
 
 	runner1 := NewRunner(queue)
 	entered := make(chan struct{})
@@ -127,12 +131,14 @@ func TestPanicIsolatedAndLeaseFenced(t *testing.T) {
 	ran := make(chan struct{}, 1)
 	runner.RegisterHandler("panic", func(context.Context, []byte) error { panic("payload must not be logged") })
 	runner.RegisterHandler("healthy", func(context.Context, []byte) error { ran <- struct{}{}; return nil })
-	if err := queue.Enqueue(context.Background(), "panic", 0, nil, "", 0); err != nil {
+	if err := queue.EnqueueTx(context.Background(), queue.Repo, "panic", 0, nil, "", 0); err != nil {
 		t.Fatal(err)
 	}
-	if err := queue.Enqueue(context.Background(), "healthy", 0, nil, "", 0); err != nil {
+	queue.Notify()
+	if err := queue.EnqueueTx(context.Background(), queue.Repo, "healthy", 0, nil, "", 0); err != nil {
 		t.Fatal(err)
 	}
+	queue.Notify()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	runner.Start(ctx)
@@ -231,9 +237,10 @@ func TestWrappedQuotaDeferralDoesNotSpendRetry(t *testing.T) {
 	runner.RegisterHandler("quota", func(context.Context, []byte) error {
 		return fmt.Errorf("provider request: %w", quotaWait{retryAt})
 	})
-	if err := queue.Enqueue(context.Background(), "quota", 0, nil, "", 0); err != nil {
+	if err := queue.EnqueueTx(context.Background(), queue.Repo, "quota", 0, nil, "", 0); err != nil {
 		t.Fatal(err)
 	}
+	queue.Notify()
 	runner.Start(context.Background())
 	defer runner.Stop(context.Background())
 	deadline := time.Now().Add(3 * time.Second)
@@ -276,9 +283,10 @@ func TestDrainFinishesActiveWorkBeforeStopping(t *testing.T) {
 	runCtx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	runner.Start(runCtx)
-	if err := queue.Enqueue(context.Background(), "drain_fixture", 0, nil, "", 0); err != nil {
+	if err := queue.EnqueueTx(context.Background(), queue.Repo, "drain_fixture", 0, nil, "", 0); err != nil {
 		t.Fatal(err)
 	}
+	queue.Notify()
 	select {
 	case <-entered:
 	case <-time.After(5 * time.Second):
@@ -299,7 +307,7 @@ func TestDrainFinishesActiveWorkBeforeStopping(t *testing.T) {
 		t.Fatal("active task cancelled", err)
 	}
 	var state, version string
-	if err := database.Reader().QueryRow("SELECT status,task_version FROM jobs WHERE kind='drain_fixture'").Scan(&state, &version); err != nil || state != "done" || version != "learning-v2" {
+	if err := database.Reader().QueryRow("SELECT status,task_version FROM jobs WHERE kind='drain_fixture'").Scan(&state, &version); err != nil || state != "done" || version != "learning-v3" {
 		t.Fatal("drained task did not commit its versioned result", state, version, err)
 	}
 }

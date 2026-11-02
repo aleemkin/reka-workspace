@@ -15,6 +15,7 @@ import (
 	"github.com/aleemkin/reka-platform/telemetry"
 	"github.com/aleemkin/reka-platform/transport"
 	"github.com/aleemkin/reka-platform/transport/testkit"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	collectortrace "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/proto"
@@ -63,7 +64,7 @@ func TestRequestJobHTTPAndGRPCTrace(t *testing.T) {
 	sidecar := httptest.NewServer(telemetry.HTTP(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) })))
 	defer sidecar.Close()
 	client := sidecar.Client()
-	client.Transport = telemetry.Transport(client.Transport)
+	client.Transport = otelhttp.NewTransport(client.Transport)
 	pki := testkit.New(t)
 	pki.Role("llm")
 	rpcServer, _, err := transport.NewServer("core")
@@ -102,9 +103,10 @@ func TestRequestJobHTTPAndGRPCTrace(t *testing.T) {
 	defer cancel()
 	runner.Start(ctx)
 	front := httptest.NewServer(telemetry.HTTP(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if err := queue.Enqueue(r.Context(), "trace_fixture", 0, nil, "", 0); err != nil {
+		if err := queue.EnqueueTx(r.Context(), queue.Repo, "trace_fixture", 0, nil, "", 0); err != nil {
 			t.Error(err)
 		}
+		queue.Notify()
 		w.WriteHeader(202)
 	})))
 	defer front.Close()

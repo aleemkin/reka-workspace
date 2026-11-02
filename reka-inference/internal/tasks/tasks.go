@@ -30,9 +30,6 @@ type KeyTerm = taskmodels.KeyTerm
 // AnchorQuote represents a verbatim text excerpt tying a concept to a source markdown section.
 type AnchorQuote = taskmodels.AnchorQuote
 
-// QuestionAngle categorizes the cognitive angle used to test a concept.
-type QuestionAngle = taskmodels.QuestionAngle
-
 // ConceptContext provides definition statements and rubric context for question synthesis.
 type ConceptContext = taskmodels.ConceptContext
 
@@ -44,9 +41,6 @@ type QuestionResponse = taskmodels.QuestionResponse
 
 // JudgeInput encapsulates the student answer transcript, question prompt, and rubric points for the LLM judge.
 type JudgeInput = taskmodels.JudgeInput
-
-// RubricInput provides rubric point specifications to the LLM judge.
-type RubricInput = taskmodels.RubricInput
 
 // PointVerdict captures the LLM judge's hit/partial/miss verdict and cited verbatim evidence.
 type PointVerdict = taskmodels.PointVerdict

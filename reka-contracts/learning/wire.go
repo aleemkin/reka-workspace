@@ -2,7 +2,7 @@ package learning
 
 import pb "github.com/aleemkin/reka-contracts/rpc/v1"
 
-const TaskVersion = "learning-v2"
+const TaskVersion = "learning-v3"
 
 func ToProtoKeyTerm(value KeyTerm) *pb.KeyTerm {
 	return &pb.KeyTerm{Term: value.Term, Aliases: value.Aliases}
@@ -153,13 +153,13 @@ func FromProtoConceptContextList(value []*pb.ConceptContext) []ConceptContext {
 	return out
 }
 func ToProtoRubricPoint(value RubricPoint) *pb.RubricPoint {
-	return &pb.RubricPoint{Id: value.ID, Text: value.Text, Criterion: value.Criterion, Description: value.Description, Weight: int64(value.Weight), Required: value.Required, ConceptKey: value.ConceptKey}
+	return &pb.RubricPoint{Id: value.ID, Text: value.Text, Weight: int64(value.Weight), Required: value.Required, ConceptKey: value.ConceptKey}
 }
 func FromProtoRubricPoint(value *pb.RubricPoint) RubricPoint {
 	if value == nil {
 		return RubricPoint{}
 	}
-	return RubricPoint{ID: value.Id, Text: value.Text, Criterion: value.Criterion, Description: value.Description, Weight: int(value.Weight), Required: value.Required, ConceptKey: value.ConceptKey}
+	return RubricPoint{ID: value.Id, Text: value.Text, Weight: int(value.Weight), Required: value.Required, ConceptKey: value.ConceptKey}
 }
 func ToProtoRubricPointList(value []RubricPoint) []*pb.RubricPoint {
 	out := make([]*pb.RubricPoint, len(value))
@@ -242,11 +242,11 @@ func FromProtoContradictionList(value []*pb.Contradiction) []Contradiction {
 	return out
 }
 func ToProtoJudgeResponse(value JudgeResponse) *pb.JudgeResponse {
-	return &pb.JudgeResponse{Model: value.Model, Points: ToProtoPointVerdictList(value.Points), Evaluations: ToProtoPointVerdictList(value.Evaluations), Contradictions: ToProtoContradictionList(value.Contradictions), BeyondSource: value.BeyondSource, MisconceptionTags: value.MisconceptionTags, JudgeConfidence: value.JudgeConfidence, FeedbackSpoken: value.FeedbackSpoken, SpokenFeedback: value.SpokenFeedback, NoAnswer: value.NoAnswer}
+	return &pb.JudgeResponse{Model: value.Model, Points: ToProtoPointVerdictList(value.Points), Contradictions: ToProtoContradictionList(value.Contradictions), BeyondSource: value.BeyondSource, MisconceptionTags: value.MisconceptionTags, JudgeConfidence: value.JudgeConfidence, FeedbackSpoken: value.FeedbackSpoken, NoAnswer: value.NoAnswer}
 }
 func FromProtoJudgeResponse(value *pb.JudgeResponse) JudgeResponse {
 	if value == nil {
 		return JudgeResponse{}
 	}
-	return JudgeResponse{Model: value.Model, Points: FromProtoPointVerdictList(value.Points), Evaluations: FromProtoPointVerdictList(value.Evaluations), Contradictions: FromProtoContradictionList(value.Contradictions), BeyondSource: value.BeyondSource, MisconceptionTags: value.MisconceptionTags, JudgeConfidence: value.JudgeConfidence, FeedbackSpoken: value.FeedbackSpoken, SpokenFeedback: value.SpokenFeedback, NoAnswer: value.NoAnswer}
+	return JudgeResponse{Model: value.Model, Points: FromProtoPointVerdictList(value.Points), Contradictions: FromProtoContradictionList(value.Contradictions), BeyondSource: value.BeyondSource, MisconceptionTags: value.MisconceptionTags, JudgeConfidence: value.JudgeConfidence, FeedbackSpoken: value.FeedbackSpoken, NoAnswer: value.NoAnswer}
 }

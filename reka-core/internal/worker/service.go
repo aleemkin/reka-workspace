@@ -110,19 +110,9 @@ func (service *Service) Register(runner *jobs.Runner) {
 	runner.RegisterHandler("generate_questions", service.HandleGenerateQuestions)
 }
 
-// IngestionWorker returns the dedicated IngestionWorker.
-func (service *Service) IngestionWorker() *IngestionWorker {
-	return service.ingestionWorker
-}
-
 // QuestionWorker returns the dedicated QuestionWorker.
 func (service *Service) QuestionWorker() *QuestionWorker {
 	return service.questionWorker
-}
-
-// EvaluationWorker returns the dedicated EvaluationWorker.
-func (service *Service) EvaluationWorker() *EvaluationWorker {
-	return service.evaluationWorker
 }
 
 // HandleExtractNote delegates to IngestionWorker.

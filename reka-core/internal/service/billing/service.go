@@ -3,6 +3,7 @@ package billing
 
 import (
 	"context"
+
 	"github.com/aleemkin/reka-contracts/commerce"
 	"github.com/aleemkin/reka-core/internal/identity"
 	"github.com/aleemkin/reka-core/internal/store/db"
@@ -23,9 +24,7 @@ func (s *Service) User(ctx context.Context) (string, error) {
 	p, err := identity.Require(ctx)
 	return p.UserID, err
 }
-func (s *Service) PaymentsEnabled() bool {
-	return s != nil && s.Engine != nil && s.Engine.Config().PaymentsEnabled
-}
+
 func (s *Service) Checkout(ctx context.Context, key string, amount int64) (commerce.Checkout, error) {
 	user, err := s.User(ctx)
 	if err != nil {

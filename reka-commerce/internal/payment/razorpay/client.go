@@ -51,10 +51,10 @@ type Refund struct {
 
 func New(cfg Config) (*Client, error) {
 	if cfg.Environment != "test" && cfg.Environment != "live" {
-		return nil, errors.New("Razorpay environment must be test or live")
+		return nil, errors.New("razorpay environment must be test or live")
 	}
 	if cfg.KeyID == "" || cfg.KeySecret == "" || !strings.HasPrefix(cfg.KeyID, "rzp_"+cfg.Environment+"_") {
-		return nil, errors.New("Razorpay key does not match environment")
+		return nil, errors.New("razorpay key does not match environment")
 	}
 	if cfg.BaseURL == "" {
 		cfg.BaseURL = "https://api.razorpay.com/v1"
@@ -98,7 +98,7 @@ func (c *Client) request(ctx context.Context, method, path string, body any, ide
 	}
 	resp, e := c.http.Do(req)
 	if e != nil {
-		return errors.New("Razorpay request outcome unknown")
+		return errors.New("razorpay request outcome unknown")
 	}
 	defer resp.Body.Close()
 	b, e := io.ReadAll(io.LimitReader(resp.Body, (1<<20)+1))
@@ -106,7 +106,7 @@ func (c *Client) request(ctx context.Context, method, path string, body any, ide
 		return errors.New("invalid Razorpay response")
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("Razorpay status %d", resp.StatusCode)
+		return fmt.Errorf("razorpay status %d", resp.StatusCode)
 	}
 	if e = json.Unmarshal(b, out); e != nil {
 		return errors.New("invalid Razorpay response")
@@ -122,7 +122,7 @@ func (c *Client) GetOrder(ctx context.Context, id string) (Order, error) {
 	var o Order
 	e := c.request(ctx, "GET", "/orders/"+url.PathEscape(id), nil, "", &o)
 	if e == nil && (id == "" || o.ID != id) {
-		e = errors.New("Razorpay order identity mismatch")
+		e = errors.New("razorpay order identity mismatch")
 	}
 	return o, e
 }
@@ -137,7 +137,7 @@ func (c *Client) GetPayment(ctx context.Context, id string) (Payment, error) {
 	var p Payment
 	e := c.request(ctx, "GET", "/payments/"+url.PathEscape(id), nil, "", &p)
 	if e == nil && (id == "" || p.ID != id) {
-		e = errors.New("Razorpay payment identity mismatch")
+		e = errors.New("razorpay payment identity mismatch")
 	}
 	return p, e
 }
@@ -149,7 +149,7 @@ func (c *Client) ListOrderPayments(ctx context.Context, id string) ([]Payment, e
 	if e == nil {
 		for _, p := range v.Items {
 			if id == "" || p.OrderID != id || p.ID == "" {
-				return nil, errors.New("Razorpay payment order mismatch")
+				return nil, errors.New("razorpay payment order mismatch")
 			}
 		}
 	}
@@ -167,7 +167,7 @@ func (c *Client) GetRefund(ctx context.Context, id string) (Refund, error) {
 	var r Refund
 	e := c.request(ctx, "GET", "/refunds/"+url.PathEscape(id), nil, "", &r)
 	if e == nil && (id == "" || r.ID != id) {
-		e = errors.New("Razorpay refund identity mismatch")
+		e = errors.New("razorpay refund identity mismatch")
 	}
 	return r, e
 }

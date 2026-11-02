@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"github.com/aleemkin/reka-core/internal/speech"
-	"github.com/aleemkin/reka-core/internal/speech/asr"
 	"github.com/aleemkin/reka-core/internal/speech/audio"
+	"github.com/aleemkin/reka-core/internal/testkit/fakes"
 )
 
 func TestService_ProcessAndTranscribe_Speech(t *testing.T) {
@@ -25,8 +25,8 @@ func TestService_ProcessAndTranscribe_Speech(t *testing.T) {
 		t.Fatalf("EncodeWAV: %v", err)
 	}
 
-	fakeEngine := &asr.FakeASREngine{
-		FixedTranscript: asr.MockTranscript("polymorphism is dynamic dispatch"),
+	fakeEngine := &fakes.FakeASREngine{
+		FixedTranscript: fakes.MockTranscript("polymorphism is dynamic dispatch"),
 	}
 	svc := speech.NewService(fakeEngine)
 
@@ -60,8 +60,8 @@ func TestService_ProcessAndTranscribe_ShortCircuitSilence(t *testing.T) {
 		t.Fatalf("EncodeWAV: %v", err)
 	}
 
-	fakeEngine := &asr.FakeASREngine{
-		FixedTranscript: asr.MockTranscript("should not be called"),
+	fakeEngine := &fakes.FakeASREngine{
+		FixedTranscript: fakes.MockTranscript("should not be called"),
 	}
 	svc := speech.NewService(fakeEngine)
 

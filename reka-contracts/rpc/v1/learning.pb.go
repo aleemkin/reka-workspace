@@ -7,12 +7,11 @@
 package v1
 
 import (
+	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
+	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
-
-	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
-	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 )
 
 const (
@@ -698,8 +697,6 @@ type RubricPoint struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Text          string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
-	Criterion     string                 `protobuf:"bytes,3,opt,name=criterion,proto3" json:"criterion,omitempty"`
-	Description   string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
 	Weight        int64                  `protobuf:"varint,5,opt,name=weight,proto3" json:"weight,omitempty"`
 	Required      bool                   `protobuf:"varint,6,opt,name=required,proto3" json:"required,omitempty"`
 	ConceptKey    string                 `protobuf:"bytes,7,opt,name=concept_key,json=conceptKey,proto3" json:"concept_key,omitempty"`
@@ -747,20 +744,6 @@ func (x *RubricPoint) GetId() string {
 func (x *RubricPoint) GetText() string {
 	if x != nil {
 		return x.Text
-	}
-	return ""
-}
-
-func (x *RubricPoint) GetCriterion() string {
-	if x != nil {
-		return x.Criterion
-	}
-	return ""
-}
-
-func (x *RubricPoint) GetDescription() string {
-	if x != nil {
-		return x.Description
 	}
 	return ""
 }
@@ -954,82 +937,6 @@ func (x *JudgeInput) GetKeyTermHints() []string {
 	return nil
 }
 
-type RubricInput struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Text          string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
-	Required      bool                   `protobuf:"varint,3,opt,name=required,proto3" json:"required,omitempty"`
-	Weight        int64                  `protobuf:"varint,4,opt,name=weight,proto3" json:"weight,omitempty"`
-	ConceptKey    string                 `protobuf:"bytes,5,opt,name=concept_key,json=conceptKey,proto3" json:"concept_key,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RubricInput) Reset() {
-	*x = RubricInput{}
-	mi := &file_rpc_v1_learning_proto_msgTypes[13]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RubricInput) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RubricInput) ProtoMessage() {}
-
-func (x *RubricInput) ProtoReflect() protoreflect.Message {
-	mi := &file_rpc_v1_learning_proto_msgTypes[13]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RubricInput.ProtoReflect.Descriptor instead.
-func (*RubricInput) Descriptor() ([]byte, []int) {
-	return file_rpc_v1_learning_proto_rawDescGZIP(), []int{13}
-}
-
-func (x *RubricInput) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *RubricInput) GetText() string {
-	if x != nil {
-		return x.Text
-	}
-	return ""
-}
-
-func (x *RubricInput) GetRequired() bool {
-	if x != nil {
-		return x.Required
-	}
-	return false
-}
-
-func (x *RubricInput) GetWeight() int64 {
-	if x != nil {
-		return x.Weight
-	}
-	return 0
-}
-
-func (x *RubricInput) GetConceptKey() string {
-	if x != nil {
-		return x.ConceptKey
-	}
-	return ""
-}
-
 type PointVerdict struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1042,7 +949,7 @@ type PointVerdict struct {
 
 func (x *PointVerdict) Reset() {
 	*x = PointVerdict{}
-	mi := &file_rpc_v1_learning_proto_msgTypes[14]
+	mi := &file_rpc_v1_learning_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1054,7 +961,7 @@ func (x *PointVerdict) String() string {
 func (*PointVerdict) ProtoMessage() {}
 
 func (x *PointVerdict) ProtoReflect() protoreflect.Message {
-	mi := &file_rpc_v1_learning_proto_msgTypes[14]
+	mi := &file_rpc_v1_learning_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1067,7 +974,7 @@ func (x *PointVerdict) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PointVerdict.ProtoReflect.Descriptor instead.
 func (*PointVerdict) Descriptor() ([]byte, []int) {
-	return file_rpc_v1_learning_proto_rawDescGZIP(), []int{14}
+	return file_rpc_v1_learning_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *PointVerdict) GetId() string {
@@ -1110,7 +1017,7 @@ type Contradiction struct {
 
 func (x *Contradiction) Reset() {
 	*x = Contradiction{}
-	mi := &file_rpc_v1_learning_proto_msgTypes[15]
+	mi := &file_rpc_v1_learning_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1122,7 +1029,7 @@ func (x *Contradiction) String() string {
 func (*Contradiction) ProtoMessage() {}
 
 func (x *Contradiction) ProtoReflect() protoreflect.Message {
-	mi := &file_rpc_v1_learning_proto_msgTypes[15]
+	mi := &file_rpc_v1_learning_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1135,7 +1042,7 @@ func (x *Contradiction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Contradiction.ProtoReflect.Descriptor instead.
 func (*Contradiction) Descriptor() ([]byte, []int) {
-	return file_rpc_v1_learning_proto_rawDescGZIP(), []int{15}
+	return file_rpc_v1_learning_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *Contradiction) GetKind() string {
@@ -1170,13 +1077,11 @@ type JudgeResponse struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
 	Model             string                 `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
 	Points            []*PointVerdict        `protobuf:"bytes,2,rep,name=points,proto3" json:"points,omitempty"`
-	Evaluations       []*PointVerdict        `protobuf:"bytes,3,rep,name=evaluations,proto3" json:"evaluations,omitempty"`
 	Contradictions    []*Contradiction       `protobuf:"bytes,4,rep,name=contradictions,proto3" json:"contradictions,omitempty"`
 	BeyondSource      []string               `protobuf:"bytes,5,rep,name=beyond_source,json=beyondSource,proto3" json:"beyond_source,omitempty"`
 	MisconceptionTags []string               `protobuf:"bytes,6,rep,name=misconception_tags,json=misconceptionTags,proto3" json:"misconception_tags,omitempty"`
 	JudgeConfidence   float64                `protobuf:"fixed64,7,opt,name=judge_confidence,json=judgeConfidence,proto3" json:"judge_confidence,omitempty"`
 	FeedbackSpoken    string                 `protobuf:"bytes,8,opt,name=feedback_spoken,json=feedbackSpoken,proto3" json:"feedback_spoken,omitempty"`
-	SpokenFeedback    string                 `protobuf:"bytes,9,opt,name=spoken_feedback,json=spokenFeedback,proto3" json:"spoken_feedback,omitempty"`
 	NoAnswer          bool                   `protobuf:"varint,10,opt,name=no_answer,json=noAnswer,proto3" json:"no_answer,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
@@ -1184,7 +1089,7 @@ type JudgeResponse struct {
 
 func (x *JudgeResponse) Reset() {
 	*x = JudgeResponse{}
-	mi := &file_rpc_v1_learning_proto_msgTypes[16]
+	mi := &file_rpc_v1_learning_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1196,7 +1101,7 @@ func (x *JudgeResponse) String() string {
 func (*JudgeResponse) ProtoMessage() {}
 
 func (x *JudgeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rpc_v1_learning_proto_msgTypes[16]
+	mi := &file_rpc_v1_learning_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1209,7 +1114,7 @@ func (x *JudgeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JudgeResponse.ProtoReflect.Descriptor instead.
 func (*JudgeResponse) Descriptor() ([]byte, []int) {
-	return file_rpc_v1_learning_proto_rawDescGZIP(), []int{16}
+	return file_rpc_v1_learning_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *JudgeResponse) GetModel() string {
@@ -1222,13 +1127,6 @@ func (x *JudgeResponse) GetModel() string {
 func (x *JudgeResponse) GetPoints() []*PointVerdict {
 	if x != nil {
 		return x.Points
-	}
-	return nil
-}
-
-func (x *JudgeResponse) GetEvaluations() []*PointVerdict {
-	if x != nil {
-		return x.Evaluations
 	}
 	return nil
 }
@@ -1264,13 +1162,6 @@ func (x *JudgeResponse) GetJudgeConfidence() float64 {
 func (x *JudgeResponse) GetFeedbackSpoken() string {
 	if x != nil {
 		return x.FeedbackSpoken
-	}
-	return ""
-}
-
-func (x *JudgeResponse) GetSpokenFeedback() string {
-	if x != nil {
-		return x.SpokenFeedback
 	}
 	return ""
 }
@@ -1343,16 +1234,14 @@ const file_rpc_v1_learning_proto_rawDesc = "" +
 	"\tkey_terms\x18\x04 \x03(\v2\x19.reka.internal.v1.KeyTermR\bkeyTerms\x12\x1e\n" +
 	"\n" +
 	"importance\x18\x05 \x01(\tR\n" +
-	"importance\"\xc6\x01\n" +
+	"importance\"\xaa\x01\n" +
 	"\vRubricPoint\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
-	"\x04text\x18\x02 \x01(\tR\x04text\x12\x1c\n" +
-	"\tcriterion\x18\x03 \x01(\tR\tcriterion\x12 \n" +
-	"\vdescription\x18\x04 \x01(\tR\vdescription\x12\x16\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\x12\x16\n" +
 	"\x06weight\x18\x05 \x01(\x03R\x06weight\x12\x1a\n" +
 	"\brequired\x18\x06 \x01(\bR\brequired\x12\x1f\n" +
 	"\vconcept_key\x18\a \x01(\tR\n" +
-	"conceptKey\"\xf2\x01\n" +
+	"conceptKeyJ\x04\b\x03\x10\x04J\x04\b\x04\x10\x05R\tcriterionR\vdescription\"\xf2\x01\n" +
 	"\x10QuestionResponse\x12\x14\n" +
 	"\x05model\x18\x01 \x01(\tR\x05model\x12\x15\n" +
 	"\x06q_type\x18\x02 \x01(\tR\x05qType\x12#\n" +
@@ -1372,14 +1261,7 @@ const file_rpc_v1_learning_proto_rawDesc = "" +
 	"\x0ekey_term_hints\x18\x06 \x03(\tR\fkeyTermHints\x1aA\n" +
 	"\x13SourceExcerptsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x86\x01\n" +
-	"\vRubricInput\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
-	"\x04text\x18\x02 \x01(\tR\x04text\x12\x1a\n" +
-	"\brequired\x18\x03 \x01(\bR\brequired\x12\x16\n" +
-	"\x06weight\x18\x04 \x01(\x03R\x06weight\x12\x1f\n" +
-	"\vconcept_key\x18\x05 \x01(\tR\n" +
-	"conceptKey\"h\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"h\n" +
 	"\fPointVerdict\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\averdict\x18\x02 \x01(\tR\averdict\x12\x1a\n" +
@@ -1389,19 +1271,18 @@ const file_rpc_v1_learning_proto_rawDesc = "" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x1b\n" +
 	"\trubric_id\x18\x02 \x01(\tR\brubricId\x12\x14\n" +
 	"\x05quote\x18\x03 \x01(\tR\x05quote\x12 \n" +
-	"\vexplanation\x18\x04 \x01(\tR\vexplanation\"\xd6\x03\n" +
+	"\vexplanation\x18\x04 \x01(\tR\vexplanation\"\x95\x03\n" +
 	"\rJudgeResponse\x12\x14\n" +
 	"\x05model\x18\x01 \x01(\tR\x05model\x126\n" +
-	"\x06points\x18\x02 \x03(\v2\x1e.reka.internal.v1.PointVerdictR\x06points\x12@\n" +
-	"\vevaluations\x18\x03 \x03(\v2\x1e.reka.internal.v1.PointVerdictR\vevaluations\x12G\n" +
+	"\x06points\x18\x02 \x03(\v2\x1e.reka.internal.v1.PointVerdictR\x06points\x12G\n" +
 	"\x0econtradictions\x18\x04 \x03(\v2\x1f.reka.internal.v1.ContradictionR\x0econtradictions\x12#\n" +
 	"\rbeyond_source\x18\x05 \x03(\tR\fbeyondSource\x12-\n" +
 	"\x12misconception_tags\x18\x06 \x03(\tR\x11misconceptionTags\x12)\n" +
 	"\x10judge_confidence\x18\a \x01(\x01R\x0fjudgeConfidence\x12'\n" +
-	"\x0ffeedback_spoken\x18\b \x01(\tR\x0efeedbackSpoken\x12'\n" +
-	"\x0fspoken_feedback\x18\t \x01(\tR\x0espokenFeedback\x12\x1b\n" +
+	"\x0ffeedback_spoken\x18\b \x01(\tR\x0efeedbackSpoken\x12\x1b\n" +
 	"\tno_answer\x18\n" +
-	" \x01(\bR\bnoAnswer2\xad\x02\n" +
+	" \x01(\bR\bnoAnswerJ\x04\b\x03\x10\x04J\x04\b\t\x10\n" +
+	"R\vevaluationsR\x0fspoken_feedback2\xad\x02\n" +
 	"\rLanguageModel\x12a\n" +
 	"\x0fExtractConcepts\x12(.reka.internal.v1.ExtractConceptsRequest\x1a$.reka.internal.v1.ExtractionResponse\x12a\n" +
 	"\x10GenerateQuestion\x12).reka.internal.v1.GenerateQuestionRequest\x1a\".reka.internal.v1.QuestionResponse\x12V\n" +
@@ -1419,7 +1300,7 @@ func file_rpc_v1_learning_proto_rawDescGZIP() []byte {
 	return file_rpc_v1_learning_proto_rawDescData
 }
 
-var file_rpc_v1_learning_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_rpc_v1_learning_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_rpc_v1_learning_proto_goTypes = []any{
 	(*ExtractConceptsRequest)(nil),  // 0: reka.internal.v1.ExtractConceptsRequest
 	(*GenerateQuestionRequest)(nil), // 1: reka.internal.v1.GenerateQuestionRequest
@@ -1434,21 +1315,20 @@ var file_rpc_v1_learning_proto_goTypes = []any{
 	(*RubricPoint)(nil),             // 10: reka.internal.v1.RubricPoint
 	(*QuestionResponse)(nil),        // 11: reka.internal.v1.QuestionResponse
 	(*JudgeInput)(nil),              // 12: reka.internal.v1.JudgeInput
-	(*RubricInput)(nil),             // 13: reka.internal.v1.RubricInput
-	(*PointVerdict)(nil),            // 14: reka.internal.v1.PointVerdict
-	(*Contradiction)(nil),           // 15: reka.internal.v1.Contradiction
-	(*JudgeResponse)(nil),           // 16: reka.internal.v1.JudgeResponse
-	nil,                             // 17: reka.internal.v1.JudgeInput.SourceExcerptsEntry
-	(*Identity)(nil),                // 18: reka.internal.v1.Identity
+	(*PointVerdict)(nil),            // 13: reka.internal.v1.PointVerdict
+	(*Contradiction)(nil),           // 14: reka.internal.v1.Contradiction
+	(*JudgeResponse)(nil),           // 15: reka.internal.v1.JudgeResponse
+	nil,                             // 16: reka.internal.v1.JudgeInput.SourceExcerptsEntry
+	(*Identity)(nil),                // 17: reka.internal.v1.Identity
 }
 var file_rpc_v1_learning_proto_depIdxs = []int32{
-	18, // 0: reka.internal.v1.ExtractConceptsRequest.identity:type_name -> reka.internal.v1.Identity
+	17, // 0: reka.internal.v1.ExtractConceptsRequest.identity:type_name -> reka.internal.v1.Identity
 	6,  // 1: reka.internal.v1.ExtractConceptsRequest.sections:type_name -> reka.internal.v1.SectionInput
 	7,  // 2: reka.internal.v1.ExtractConceptsRequest.existing:type_name -> reka.internal.v1.ExistingConceptRef
-	18, // 3: reka.internal.v1.GenerateQuestionRequest.identity:type_name -> reka.internal.v1.Identity
+	17, // 3: reka.internal.v1.GenerateQuestionRequest.identity:type_name -> reka.internal.v1.Identity
 	9,  // 4: reka.internal.v1.GenerateQuestionRequest.primary:type_name -> reka.internal.v1.ConceptContext
 	9,  // 5: reka.internal.v1.GenerateQuestionRequest.related:type_name -> reka.internal.v1.ConceptContext
-	18, // 6: reka.internal.v1.JudgeAttemptRequest.identity:type_name -> reka.internal.v1.Identity
+	17, // 6: reka.internal.v1.JudgeAttemptRequest.identity:type_name -> reka.internal.v1.Identity
 	12, // 7: reka.internal.v1.JudgeAttemptRequest.input:type_name -> reka.internal.v1.JudgeInput
 	3,  // 8: reka.internal.v1.ExtractedConcept.key_terms:type_name -> reka.internal.v1.KeyTerm
 	4,  // 9: reka.internal.v1.ExtractedConcept.anchors:type_name -> reka.internal.v1.AnchorQuote
@@ -1456,21 +1336,20 @@ var file_rpc_v1_learning_proto_depIdxs = []int32{
 	3,  // 11: reka.internal.v1.ConceptContext.key_terms:type_name -> reka.internal.v1.KeyTerm
 	10, // 12: reka.internal.v1.QuestionResponse.rubric:type_name -> reka.internal.v1.RubricPoint
 	10, // 13: reka.internal.v1.JudgeInput.rubric:type_name -> reka.internal.v1.RubricPoint
-	17, // 14: reka.internal.v1.JudgeInput.source_excerpts:type_name -> reka.internal.v1.JudgeInput.SourceExcerptsEntry
-	14, // 15: reka.internal.v1.JudgeResponse.points:type_name -> reka.internal.v1.PointVerdict
-	14, // 16: reka.internal.v1.JudgeResponse.evaluations:type_name -> reka.internal.v1.PointVerdict
-	15, // 17: reka.internal.v1.JudgeResponse.contradictions:type_name -> reka.internal.v1.Contradiction
-	0,  // 18: reka.internal.v1.LanguageModel.ExtractConcepts:input_type -> reka.internal.v1.ExtractConceptsRequest
-	1,  // 19: reka.internal.v1.LanguageModel.GenerateQuestion:input_type -> reka.internal.v1.GenerateQuestionRequest
-	2,  // 20: reka.internal.v1.LanguageModel.JudgeAttempt:input_type -> reka.internal.v1.JudgeAttemptRequest
-	8,  // 21: reka.internal.v1.LanguageModel.ExtractConcepts:output_type -> reka.internal.v1.ExtractionResponse
-	11, // 22: reka.internal.v1.LanguageModel.GenerateQuestion:output_type -> reka.internal.v1.QuestionResponse
-	16, // 23: reka.internal.v1.LanguageModel.JudgeAttempt:output_type -> reka.internal.v1.JudgeResponse
-	21, // [21:24] is the sub-list for method output_type
-	18, // [18:21] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	16, // 14: reka.internal.v1.JudgeInput.source_excerpts:type_name -> reka.internal.v1.JudgeInput.SourceExcerptsEntry
+	13, // 15: reka.internal.v1.JudgeResponse.points:type_name -> reka.internal.v1.PointVerdict
+	14, // 16: reka.internal.v1.JudgeResponse.contradictions:type_name -> reka.internal.v1.Contradiction
+	0,  // 17: reka.internal.v1.LanguageModel.ExtractConcepts:input_type -> reka.internal.v1.ExtractConceptsRequest
+	1,  // 18: reka.internal.v1.LanguageModel.GenerateQuestion:input_type -> reka.internal.v1.GenerateQuestionRequest
+	2,  // 19: reka.internal.v1.LanguageModel.JudgeAttempt:input_type -> reka.internal.v1.JudgeAttemptRequest
+	8,  // 20: reka.internal.v1.LanguageModel.ExtractConcepts:output_type -> reka.internal.v1.ExtractionResponse
+	11, // 21: reka.internal.v1.LanguageModel.GenerateQuestion:output_type -> reka.internal.v1.QuestionResponse
+	15, // 22: reka.internal.v1.LanguageModel.JudgeAttempt:output_type -> reka.internal.v1.JudgeResponse
+	20, // [20:23] is the sub-list for method output_type
+	17, // [17:20] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_rpc_v1_learning_proto_init() }
@@ -1487,7 +1366,7 @@ func file_rpc_v1_learning_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rpc_v1_learning_proto_rawDesc), len(file_rpc_v1_learning_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   18,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

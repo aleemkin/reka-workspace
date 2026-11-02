@@ -87,7 +87,7 @@ func TestTypedLearningRepairsKeepStableIdentityAndRejectUnknownVersions(t *testi
 		}
 	}
 	upstream.mu.Unlock()
-	for _, unsupported := range []string{"learning-v1", "unknown-future-version"} {
+	for _, unsupported := range []string{"learning-v1", "learning-v2", "unknown-future-version"} {
 		request.TaskVersion = unsupported
 		if _, err = client.ExtractConcepts(context.Background(), request); status.Code(err) != codes.FailedPrecondition {
 			t.Fatalf("unsupported task version %s accepted: %v", unsupported, err)

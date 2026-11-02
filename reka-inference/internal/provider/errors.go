@@ -3,9 +3,11 @@ package provider
 import (
 	"context"
 	"errors"
-	"github.com/aleemkin/reka-contracts/invocation"
 	"net"
 	"strings"
+	"syscall"
+
+	"github.com/aleemkin/reka-contracts/invocation"
 )
 
 // IsTransientError inspects an error returned by an external LLM SDK or network call
@@ -32,7 +34,14 @@ func IsTransientError(err error) bool {
 	}
 
 	var netErr net.Error
-	if errors.As(err, &netErr) && (netErr.Timeout() || netErr.Temporary()) {
+	if errors.As(err, &netErr) && netErr.Timeout() {
+		return true
+	}
+	var dnsErr *net.DNSError
+	if errors.As(err, &dnsErr) && dnsErr.IsTemporary {
+		return true
+	}
+	if errors.Is(err, syscall.EAGAIN) || errors.Is(err, syscall.ECONNRESET) || errors.Is(err, syscall.EPIPE) {
 		return true
 	}
 

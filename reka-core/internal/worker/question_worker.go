@@ -26,11 +26,6 @@ func NewQuestionWorker(svc *Service) *QuestionWorker {
 	return &QuestionWorker{svc: svc}
 }
 
-// Handle processes a generate_questions job payload.
-func (worker *QuestionWorker) Handle(ctx context.Context, payload []byte) error {
-	return worker.HandleGenerateQuestions(ctx, payload)
-}
-
 // HandleGenerateQuestions processes the generate_questions background job.
 func (worker *QuestionWorker) HandleGenerateQuestions(ctx context.Context, payload []byte) error {
 	var req struct {

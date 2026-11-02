@@ -8,11 +8,11 @@ import (
 
 	taskmodels "github.com/aleemkin/reka-contracts/learning"
 	"github.com/aleemkin/reka-inference/internal/tasks/judge"
-	llm "github.com/aleemkin/reka-inference/internal/tasks/runtime"
+	"github.com/aleemkin/reka-inference/internal/testkit"
 )
 
 func TestJudgeSourceOrderingIsStableForCheckpointReplay(t *testing.T) {
-	fake := llm.NewFakeProvider()
+	fake := testkit.NewFakeProvider()
 	fake.SetResponse("evaluate_attempt", []byte(`{"points":[{"id":"r1","verdict":"hit"}],"contradictions":[],"no_answer":false}`))
 	input := taskmodels.JudgeInput{QuestionText: "Question", ExpectedAnswer: "Answer", Rubric: []taskmodels.RubricPoint{{ID: "r1", Text: "Criterion", Required: true, Weight: 1}}, Transcript: "A sufficient answer.", SourceExcerpts: map[string]string{"zeta": "Z", "alpha": "A", "middle": "M"}}
 	for range 32 {

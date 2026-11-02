@@ -23,7 +23,7 @@ Relationships are checked before external processing and again in short commit t
 
 Run `reka-server db migrate`, `reka-commerce db migrate`, then `reka-commerce db activate`. Migration commands serialize their transactional changes using advisory locks. Activation checks Core, accounting, LLM quota and speech quota schema versions. Runtime constructors reject absent, older and newer versions without applying DDL. The Kubernetes initialization Job uses the same sequence.
 
-The current Core schema includes durable `task_version` alongside model/tariff snapshots, so task retries select the same prompt and repair contract. New tasks use `learning-v2`. Domain writes remain fenced independently of provider settlement.
+The current Core schema includes durable `task_version` alongside model/tariff snapshots, so task retries select the same prompt and repair contract. New tasks use `learning-v3`. Domain writes remain fenced independently of provider settlement.
 
 This release starts from a fresh PostgreSQL database. Legacy SQLite storage and offline import are retired. An operator may still assign a selected ownerless vault to an existing identity through `reka-server vault assign`; startup never invents ownership.
 

@@ -15,6 +15,15 @@ make build
 
 `test-fast` runs deterministic domain, practice selection, HTTP utility, pricing and inference-task tests without a database. It is a focused feedback loop. `postgres-test` still runs every Go package, architecture checks, vet and deployment tests. Tests requiring a database fail when it is unavailable; there are no silent skips. Use `-count=1` on a focused `go test` command to measure an uncached run. Database startup, compilation, package concurrency and machine load all affect total duration.
 
+For unused-code reviews, run Staticcheck and the Go `deadcode` tool across all modules, including tests:
+
+```sh
+staticcheck ./reka-core/... ./reka-inference/... ./reka-commerce/... ./reka-contracts/... ./reka-platform/...
+deadcode -test ./reka-core/... ./reka-inference/... ./reka-commerce/... ./reka-contracts/... ./reka-platform/...
+```
+
+The cleanup was checked with Staticcheck 2026.2.2 and `golang.org/x/tools/cmd/deadcode` v0.52.0. A scan rooted only at server commands misses tests in other packages. Review callers and dependency boundaries before deleting exported symbols. Keep provider doubles in test-support packages; test active workflows through their production entry points. Removing a learning JSON or validation fallback requires a new task version, regenerated protobuf bindings and preservation of existing job snapshots.
+
 ## Where tests belong
 
 | Behavior | Home | Keep because |
@@ -28,7 +37,7 @@ make build
 
 Keep the same validation at multiple layers only when each test exercises a different failure mode. Routine insert/get walkthroughs, repository accessor checks and tests that merely count mock calls usually add little after a real workflow already proves the behavior. A test asserting that private content never reaches a provider is a security test and should remain.
 
-The HTTP lifecycle uploads a note and audio, invokes the real evaluation service using a fake judge, advances FSRS, flags the persisted evaluation and reads the resulting review through HTTP. The worker suite separately exercises queue dispatch, broadcasts, duplicate delivery and independent database pools. Fakes belong at external provider/payment boundaries; application services and repositories remain real.
+The HTTP lifecycle uploads a note and audio, invokes the real evaluation service using a fake judge, advances FSRS, flags the persisted evaluation and reads the resulting review through HTTP. The worker suite separately exercises queue dispatch, broadcasts, duplicate delivery and independent database pools. Fakes belong at external provider/payment boundaries; application services and repositories remain real. Reusable Core clock, ID, typed LLM and ASR doubles live in [testkit/fakes](../reka-core/internal/testkit/fakes/llm.go), and Inference's JSON provider double lives in [internal/testkit](../reka-inference/internal/testkit/provider.go). The architecture check keeps these packages out of every production binary.
 
 ## Building scenarios
 
@@ -56,7 +65,7 @@ Use named table rows when the inputs vary but the action and assertions stay the
 
 [Task workflows](../reka-inference/internal/tasks/workflows_test.go) share provider setup and success, JSON-repair and retry-exhaustion checks, with typed response assertions in each task row. Extraction and generation additionally test semantic repair. Judge validation normalizes semantic anomalies instead of retrying them, so it does not participate in those cases. [Checkpoint prompt ordering](../reka-inference/internal/tasks/judge/replay_test.go) remains a separate focused regression.
 
-[Job fixtures](../reka-core/internal/jobs/fixtures_test.go) construct an isolated schema, repository, queue and runner. Tests register handlers and start/stop runners explicitly so cancellation, restart and drain behavior remains visible. Runner lifecycle and drain tests live together in [runner_test.go](../reka-core/internal/jobs/runner_test.go); tracing, scaling and commerce tests use the same fixture while keeping their own assertions. Commerce engine fixtures reuse the platform schema helper and return its DSN for tests requiring independent pools. Quota tests use a shared ledger opener; the concurrent replica test keeps concurrent construction explicit. Gemini has one [fixture file](../reka-inference/internal/provider/gemini/fixtures_test.go) for real mTLS Commerce and HTTP upstream servers, including the retry-header transport on every API-key slot. HTTP lifecycle and hosted billing/audio tests share one [service/router fixture](../reka-core/tests/integration/httpapi/fixtures_test.go); scenario-specific OAuth and accounting configuration stays at the call site.
+[Job fixtures](../reka-core/internal/jobs/fixtures_test.go) construct an isolated schema, repository, queue and runner. Tests register handlers and start/stop runners explicitly so cancellation, restart and drain behavior remains visible. Enqueue through `EnqueueTx`, then signal `Notify` after successful persistence, following the production transaction boundary. Runner lifecycle and drain tests live together in [runner_test.go](../reka-core/internal/jobs/runner_test.go); tracing, scaling and commerce tests use the same fixture while keeping their own assertions. Commerce engine fixtures reuse the platform schema helper and return its DSN for tests requiring independent pools. Quota tests use a shared ledger opener; the concurrent replica test keeps concurrent construction explicit. Gemini has one [fixture file](../reka-inference/internal/provider/gemini/fixtures_test.go) for real mTLS Commerce and HTTP upstream servers, including the retry-header transport on every API-key slot. HTTP lifecycle and hosted billing/audio tests share one [service/router fixture](../reka-core/tests/integration/httpapi/fixtures_test.go); scenario-specific OAuth and accounting configuration stays at the call site.
 
 ## Timing and concurrency
 

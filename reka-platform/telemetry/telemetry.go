@@ -172,12 +172,7 @@ func HTTP(next http.Handler) http.Handler {
 		outcomes.Add(r.Context(), 1, opts)
 	}), "http.server", otelhttp.WithFilter(func(r *http.Request) bool { return r.URL.Path != "/api/v1/auth/google/callback" }), otelhttp.WithSpanNameFormatter(func(string, *http.Request) string { return "http.server" }))
 }
-func Transport(base http.RoundTripper) http.RoundTripper {
-	if base == nil {
-		base = http.DefaultTransport
-	}
-	return otelhttp.NewTransport(base)
-}
+
 func safeRoute(r *http.Request) string {
 	if r.Pattern != "" {
 		return r.Pattern

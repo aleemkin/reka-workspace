@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/aleemkin/reka-contracts/learning"
 	"github.com/aleemkin/reka-platform/testdb"
 )
 
@@ -38,6 +39,8 @@ func TestDomainNamesMigrationPreservesLearningData(t *testing.T) {
  VALUES ('attempt','vault','concept','question-version','note','text','deferred','received',1);
  INSERT INTO jobs(id,kind,priority,payload,status,run_after,created_at,updated_at)
  VALUES ('job','extract_card',1,'{"card_id":"note","revision_id":"revision","vault_id":"vault"}','queued',1,1,1);
+ INSERT INTO jobs(id,kind,priority,payload,status,run_after,created_at,updated_at,task_version)
+ VALUES ('v2-job','extract_card',1,'{}','queued',1,1,1,'learning-v2');
  `)
 	if err != nil {
 		t.Fatal(err)
@@ -86,6 +89,16 @@ func TestDomainNamesMigrationPreservesLearningData(t *testing.T) {
 	// Persisted task snapshots are never silently upgraded to a different prompt contract.
 	if version != "learning-v1" {
 		t.Fatalf("task snapshot changed: %s", version)
+	}
+	if err = pool.QueryRow("SELECT task_version FROM jobs WHERE id='v2-job'").Scan(&version); err != nil || version != "learning-v2" {
+		t.Fatalf("v2 snapshot changed: %s %v", version, err)
+	}
+	if _, err = pool.Exec(`INSERT INTO jobs(id,kind,priority,payload,status,run_after,created_at,updated_at)
+ VALUES ('new-job','extract_note',1,'{}','queued',1,1,1)`); err != nil {
+		t.Fatal(err)
+	}
+	if err = pool.QueryRow("SELECT task_version FROM jobs WHERE id='new-job'").Scan(&version); err != nil || version != learning.TaskVersion {
+		t.Fatalf("new task default: %s %v", version, err)
 	}
 	if _, err = pool.Exec("DELETE FROM notes WHERE id='note'"); err != nil {
 		t.Fatal(err)

@@ -123,9 +123,9 @@ Use [the contribution guide](../CONTRIBUTING.md) for naming and file boundaries.
 
 This refactor uses `Note`, `NoteRepo`, `Notes()`, `note_id`, `extract_note`, `QuestionText`/`question_text`, and `GenerateQuestion` throughout. Old Card/Prompt aliases, `/cards` routes and the `QuestionResponse.prompt` fallback are removed. FSRS retains `fsrs.Card` for its algorithmic memory state, and Commerce retains `RateCard` for prices.
 
-Core migration `0004_domain_names.sql` renames existing tables/columns and extraction payload keys without deleting learning data. Historical migrations remain unchanged. New learning jobs use `learning-v2`; persisted task-version snapshots remain unchanged and Inference rejects unsupported versions before provider execution.
+Core migration `0004_domain_names.sql` renames existing tables/columns and extraction payload keys without deleting learning data. Migration `0005_learning_contract.sql` changes the default for new jobs to `learning-v3`. This contract uses rubric `text`, judge `points` and `feedback_spoken`; legacy aliases are removed. Historical migrations and persisted task-version snapshots remain unchanged, and Inference rejects unsupported versions before provider execution.
 
-Deploy Core, Inference, Commerce and clients together after draining previous learning jobs and resolving unknown provider outcomes. Stop old processes before applying the migration, then migrate and activate before starting the new release. Existing `learning-v1` jobs/checkpoints are not automatically reinterpreted or replayed under the new prompt contract. There are no compatibility routes or RPC shims.
+Deploy Core, Inference, Commerce and clients together after draining previous learning jobs and resolving unknown provider outcomes. Stop old processes before applying the migration, then migrate and activate before starting the new release. Existing `learning-v1` and `learning-v2` jobs/checkpoints are not automatically reinterpreted or replayed under the new prompt contract. There are no compatibility routes or RPC shims.
 
 ## Finding code and tests
 
@@ -139,7 +139,8 @@ reka-core/
     worker/                  # background job orchestration and fenced commits
     store/                   # repositories and schema migrations
     httpapi/                 # router, handlers and middleware
-    testkit/                 # shared persisted learning graph builder
+    testkit/                 # persisted learning graph builder
+      fakes/                 # clocks, IDs, typed LLM and ASR test doubles
   tests/integration/
     httpapi/                 # HTTP contracts, billing and tenant boundaries
     worker/                  # extraction/reconciliation, generation, evaluation, fencing

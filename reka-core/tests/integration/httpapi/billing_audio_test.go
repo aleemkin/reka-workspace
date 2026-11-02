@@ -22,7 +22,7 @@ func (r *countedReader) Read(p []byte) (int, error) { r.reads++; return r.Reader
 func TestHostedPracticeReservesBeforeBodyAndTransfersAfterASR(t *testing.T) {
 	fixture := newHTTPFixture(t, httpOptions{commerce: &commerce.Config{Mode: commerce.ModeEnforced, RequireRecoveryGate: true, CheckpointKey: bytes.Repeat([]byte{1}, 32), Models: []string{"gemini-test"}, Rates: []commerce.RateCard{{Model: "gemini-test", Version: "test-v1", InputPaisePerMillion: 1, OutputPaisePerMillion: 2}}}})
 	ctx, database, engine, fakeASR := fixture.ctx, fixture.repositories.DB(), fixture.engine, fixture.asr
-	if err := fixture.vaultService.UpsertVault(ctx, "practice", "Practice"); err != nil {
+	if err := fixture.vaultService.UpsertVaultWithUser(ctx, "practice", fixture.userID, "Practice"); err != nil {
 		t.Fatal(err)
 	}
 	learning := testkit.NewLearning(t, database).InVault("practice")

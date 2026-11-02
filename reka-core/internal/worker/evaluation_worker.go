@@ -22,11 +22,6 @@ func NewEvaluationWorker(svc *Service) *EvaluationWorker {
 	return &EvaluationWorker{svc: svc}
 }
 
-// Handle processes an evaluate_attempt job payload.
-func (worker *EvaluationWorker) Handle(ctx context.Context, payload []byte) error {
-	return worker.HandleEvaluateAttempt(ctx, payload)
-}
-
 // HandleEvaluateAttempt evaluates answer transcripts using LLM Judge, applies grading policy,
 // updates FSRS concept memory stability, and broadcasts updates to long-polling clients.
 func (worker *EvaluationWorker) HandleEvaluateAttempt(ctx context.Context, payload []byte) error {

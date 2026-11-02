@@ -7,10 +7,10 @@ import (
 	learning "github.com/aleemkin/reka-contracts/learning"
 	"github.com/aleemkin/reka-core/internal/domain/model"
 	"github.com/aleemkin/reka-core/internal/jobs"
-	"github.com/aleemkin/reka-core/internal/llm"
 	"github.com/aleemkin/reka-core/internal/service/sync"
 	"github.com/aleemkin/reka-core/internal/store/testdb"
 	"github.com/aleemkin/reka-core/internal/testkit"
+	"github.com/aleemkin/reka-core/internal/testkit/fakes"
 	"github.com/aleemkin/reka-core/internal/worker"
 )
 
@@ -24,7 +24,7 @@ func TestIngestionCreatesAndReconcilesConcepts(t *testing.T) {
 	fixture.BuildNote()
 	ctx, repositories := fixture.Context, fixture.Store
 	queue := jobs.NewJobQueue(repositories.Jobs())
-	fake := llm.NewFakeProvider()
+	fake := fakes.NewFakeProvider()
 	service := worker.NewService(worker.Config{Store: repositories, LLMProvider: fake, ModelFast: "model-fast", Clock: model.RealClock{}, IDGen: model.NewULIDGen(), JobQueue: queue})
 	extracted := []learning.ExtractedConcept{
 		{Key: "mitochondria-energy", Title: "Mitochondria Function", Statement: "Mitochondria generate ATP chemical energy for the cell.", Kind: "mechanism", Importance: "core", KeyTerms: []learning.KeyTerm{{Term: "ATP"}}, Anchors: []learning.AnchorQuote{{HeadingPath: []string{"Organelles"}, Quote: "Mitochondria generate ATP"}}},

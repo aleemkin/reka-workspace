@@ -2,11 +2,11 @@ package handlers
 
 import (
 	"errors"
-	"github.com/aleemkin/reka-core/internal/identity"
 	"net/http"
 	"time"
 
 	"github.com/aleemkin/reka-core/internal/httpapi/httputil"
+	"github.com/aleemkin/reka-core/internal/identity"
 	"github.com/aleemkin/reka-core/internal/service/attempt"
 )
 
@@ -44,9 +44,6 @@ func UploadAudioHandler(svc *attempt.Service) http.HandlerFunc {
 	}
 }
 
-// UploadAudioServiceHandler is an alias for UploadAudioHandler.
-var UploadAudioServiceHandler = UploadAudioHandler
-
 // GetAttemptStatusHandler handles GET /api/v1/attempts/{id}/status via AttemptService.
 func GetAttemptStatusHandler(svc *attempt.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -59,9 +56,6 @@ func GetAttemptStatusHandler(svc *attempt.Service) http.HandlerFunc {
 		httputil.WriteJSON(w, http.StatusOK, res)
 	}
 }
-
-// GetAttemptStatusServiceHandler is an alias for GetAttemptStatusHandler.
-var GetAttemptStatusServiceHandler = GetAttemptStatusHandler
 
 // GetEvaluationHandler handles GET /api/v1/attempts/{id}/evaluation via AttemptService.
 func GetEvaluationHandler(svc *attempt.Service) http.HandlerFunc {
@@ -79,9 +73,6 @@ func GetEvaluationHandler(svc *attempt.Service) http.HandlerFunc {
 		httputil.WriteJSON(w, http.StatusOK, ev)
 	}
 }
-
-// GetEvaluationServiceHandler is an alias for GetEvaluationHandler.
-var GetEvaluationServiceHandler = GetEvaluationHandler
 
 // FlagEvaluationHandler handles POST /api/v1/evaluations/{id}/flag via AttemptService.
 func FlagEvaluationHandler(svc *attempt.Service) http.HandlerFunc {
@@ -112,6 +103,3 @@ func FlagEvaluationHandler(svc *attempt.Service) http.HandlerFunc {
 		})
 	}
 }
-
-// FlagEvaluationServiceHandler is an alias for FlagEvaluationHandler.
-var FlagEvaluationServiceHandler = FlagEvaluationHandler

@@ -1,7 +1,5 @@
 package fsrs
 
-import "fmt"
-
 // Params holds the FSRS model weights and version configuration.
 type Params struct {
 	W       []float64
@@ -78,36 +76,4 @@ func (p Params) Power() float64 {
 func (p Params) Factor() float64 {
 	power := p.Power()
 	return pow(0.9, -1.0/power) - 1.0
-}
-
-// Validate checks parameter consistency.
-func (p Params) Validate() error {
-	switch p.Version {
-	case FSRS6:
-		if len(p.W) != 21 {
-			return fmt.Errorf("FSRS-6 requires 21 weights, got %d", len(p.W))
-		}
-		if p.W[20] < 0.1 || p.W[20] > 0.8 {
-			return fmt.Errorf("w[20] decay power out of bounds: %v", p.W[20])
-		}
-	case FSRS5:
-		if len(p.W) != 19 {
-			return fmt.Errorf("FSRS-5 requires 19 weights, got %d", len(p.W))
-		}
-	default:
-		return fmt.Errorf("unknown FSRS version: %q", p.Version)
-	}
-	return nil
-}
-
-// ParamsForVersion returns the default Params for a version string.
-func ParamsForVersion(v string) (Params, error) {
-	switch Version(v) {
-	case FSRS6, "":
-		return DefaultFSRS6(), nil
-	case FSRS5:
-		return DefaultFSRS5(), nil
-	default:
-		return Params{}, fmt.Errorf("unknown FSRS version: %q", v)
-	}
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/aleemkin/reka-inference/internal/tasks/generate"
 	"github.com/aleemkin/reka-inference/internal/tasks/judge"
 	llm "github.com/aleemkin/reka-inference/internal/tasks/runtime"
+	"github.com/aleemkin/reka-inference/internal/testkit"
 )
 
 // Exercise the common provider/parse/repair contract through each public task.
@@ -191,6 +192,12 @@ func TestTaskResponseWorkflows(t *testing.T) {
 				{name: "syntax repair", first: "{", feedback: "JSON syntax error", calls: 2},
 				{name: "syntax repair exhausted", first: "{", feedback: "JSON syntax error", calls: 3, fails: true},
 			}
+			if task.name == "generate" {
+				missingText := strings.Replace(task.valid, `"States that ATP is the produced energy currency"`, `""`, 1)
+				scenarios = append(scenarios,
+					scenario{"missing rubric text repair", missingText, "rubric point 1 text is empty", 2, false},
+					scenario{"missing rubric text exhausted", missingText, "rubric point 1 text is empty", 3, true})
+			}
 			// Judge normalizes semantic anomalies instead of retrying them. Only
 			// extraction and generation have a semantic repair contract.
 			if task.invalid != "" {
@@ -200,7 +207,7 @@ func TestTaskResponseWorkflows(t *testing.T) {
 			}
 			for _, scenario := range scenarios {
 				t.Run(scenario.name, func(t *testing.T) {
-					provider := llm.NewFakeProvider()
+					provider := testkit.NewFakeProvider()
 					calls := 0
 					provider.SetDefaultFn(func(request llm.JSONRequest) ([]byte, error) {
 						calls++

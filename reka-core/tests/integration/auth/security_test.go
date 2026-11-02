@@ -13,12 +13,13 @@ import (
 	serviceAuth "github.com/aleemkin/reka-core/internal/service/auth"
 	storeAuth "github.com/aleemkin/reka-core/internal/store/auth"
 	storedb "github.com/aleemkin/reka-core/internal/store/db"
+	"github.com/aleemkin/reka-core/internal/testkit/fakes"
 )
 
-func nativeGrant(t *testing.T) (*serviceAuth.Service, storedb.Database, *model.FakeClock, string, string) {
+func nativeGrant(t *testing.T) (*serviceAuth.Service, storedb.Database, *fakes.FakeClock, string, string) {
 	t.Helper()
 	_, vaults, database := setupTestAuthService(t, &mockGoogleClient{})
-	clock := model.NewFakeClock(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+	clock := fakes.NewFakeClock(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 	svc := serviceAuth.NewService(storeAuth.NewAuthRepo(database), vaults, &mockGoogleClient{}, model.NewULIDGen(), clock)
 	if err := svc.SetNativeClients([]serviceAuth.NativeClient{{ClientID: "desktop", RedirectURIs: []string{"reka://auth/callback"}}}); err != nil {
 		t.Fatal(err)

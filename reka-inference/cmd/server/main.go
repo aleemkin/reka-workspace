@@ -4,11 +4,12 @@ package main
 import (
 	"context"
 	"errors"
-	"github.com/aleemkin/reka-inference/internal/provider"
-	"github.com/aleemkin/reka-inference/internal/provider/gemini"
 	"log/slog"
 	"os"
 	"strings"
+
+	"github.com/aleemkin/reka-inference/internal/provider"
+	"github.com/aleemkin/reka-inference/internal/provider/gemini"
 )
 
 type Config struct {
@@ -55,7 +56,7 @@ func initializeProvider(ctx context.Context, c Config) (provider.Provider, error
 	if err != nil {
 		return nil, err
 	}
-	p, err := gemini.NewProvider(ctx, gemini.Config{APIKeys: c.APIKeys, AllowedModels: append([]string{c.StarterModel, c.BalancedModel, c.FlagshipModel}, c.AllowedModels...), Project: c.Project, Ledger: ledger, Model: c.Model, RPMPerKey: 15})
+	p, err := gemini.NewProvider(ctx, gemini.Config{APIKeys: c.APIKeys, AllowedModels: append([]string{c.StarterModel, c.BalancedModel, c.FlagshipModel}, c.AllowedModels...), Project: c.Project, Ledger: ledger, Model: c.Model, ProjectRPM: 15})
 	if err != nil {
 		ledger.Close()
 		return nil, err

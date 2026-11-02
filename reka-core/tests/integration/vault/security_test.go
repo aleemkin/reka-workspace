@@ -24,7 +24,7 @@ func TestVaultPrincipalOwnershipAndUpsertIsolation(t *testing.T) {
 	svc := vault.NewService(repo, model.RealClock{})
 	owner := identity.WithPrincipal(context.Background(), identity.Principal{UserID: "owner"})
 	other := identity.WithPrincipal(context.Background(), identity.Principal{UserID: "other"})
-	if err := svc.UpsertVault(owner, "owned", "Original"); err != nil {
+	if err := svc.UpsertVaultWithUser(owner, "owned", "owner", "Original"); err != nil {
 		t.Fatal(err)
 	}
 	if err := repo.UpsertVault(context.Background(), "legacy", "Legacy", 1); err != nil {

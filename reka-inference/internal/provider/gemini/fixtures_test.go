@@ -40,8 +40,8 @@ func testProvider(t *testing.T, ledger *testLedger, config Config, handler http.
 	if config.APIKeys == nil {
 		config.APIKeys = []string{"test"}
 	}
-	if config.RPMPerKey == 0 {
-		config.RPMPerKey = 60000
+	if config.ProjectRPM == 0 {
+		config.ProjectRPM = 60000
 	}
 	var server *httptest.Server
 	if handler != nil {

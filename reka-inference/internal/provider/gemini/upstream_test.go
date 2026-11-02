@@ -65,7 +65,7 @@ func TestConfiguredRoutingActualModelAndAttribution(t *testing.T) {
 func TestCloseReleasesQuotaWait(t *testing.T) {
 	ctx := context.Background()
 	ledger := openTestLedger(t, testDSN(t), Limits{RPM: 1}, commerce.Config{Mode: commerce.ModeOff})
-	p := testProvider(t, ledger, Config{APIKeys: []string{"test", "test-two"}, RPMPerKey: 1}, nil)
+	p := testProvider(t, ledger, Config{APIKeys: []string{"test", "test-two"}, ProjectRPM: 1}, nil)
 	req := provider.GenerateRequest{Identity: provider.Identity{Model: "model", TenantID: "tenant"}}
 	if _, err := ledger.Reserve(ctx, "first", "project", req, 0, time.Now()); err != nil {
 		t.Fatal(err)
@@ -179,11 +179,11 @@ func TestInterruptedUpstreamRetainsUnknownOutcome(t *testing.T) {
 func TestProviderValidationImmediateCancellationAndClose(t *testing.T) {
 	ctx := context.Background()
 	l := openTestLedger(t, testDSN(t), Limits{RPM: 1}, commerce.Config{Mode: commerce.ModeOff})
-	cfg := Config{APIKeys: []string{"test"}, Project: "project", Model: "model", RPMPerKey: 0, Ledger: l.Ledger}
+	cfg := Config{APIKeys: []string{"test"}, Project: "project", Model: "model", ProjectRPM: 0, Ledger: l.Ledger}
 	if _, err := NewProvider(ctx, cfg); err == nil {
 		t.Fatal("invalid rate accepted")
 	}
-	cfg.RPMPerKey = 1
+	cfg.ProjectRPM = 1
 	p, err := NewProvider(ctx, cfg)
 	if err != nil {
 		t.Fatal(err)

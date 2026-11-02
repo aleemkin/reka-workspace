@@ -3,12 +3,13 @@ package middleware_test
 import (
 	"bytes"
 	"context"
-	"github.com/aleemkin/reka-core/internal/httpapi/httputil"
-	"github.com/aleemkin/reka-core/internal/httpapi/middleware"
-	storeAuth "github.com/aleemkin/reka-core/internal/store/auth"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/aleemkin/reka-core/internal/httpapi/httputil"
+	"github.com/aleemkin/reka-core/internal/httpapi/middleware"
+	storeAuth "github.com/aleemkin/reka-core/internal/store/auth"
 )
 
 func audioRequest(user string, body []byte) *http.Request {
@@ -16,7 +17,7 @@ func audioRequest(user string, body []byte) *http.Request {
 	return r.WithContext(middleware.ContextWithUser(context.Background(), &storeAuth.User{ID: user}))
 }
 func TestAudioWholeBodyCap(t *testing.T) {
-	h := middleware.AudioLimits(100, 2, 1)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	h := middleware.AudioLimitsWithDatabase(100, 2, 1, nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if _, err := httputil.ReadAudio(w, r); err != nil {
 			httputil.AudioReadError(w, err)
 			return
@@ -36,7 +37,7 @@ func TestAudioWholeBodyCap(t *testing.T) {
 func TestAudioAdmissionReleased(t *testing.T) {
 	entered := make(chan struct{}, 2)
 	release := make(chan struct{})
-	h := middleware.AudioLimits(100, 2, 1)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { entered <- struct{}{}; <-release; w.WriteHeader(204) }))
+	h := middleware.AudioLimitsWithDatabase(100, 2, 1, nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { entered <- struct{}{}; <-release; w.WriteHeader(204) }))
 	done := make(chan struct{})
 	go func() { defer close(done); h.ServeHTTP(httptest.NewRecorder(), audioRequest("one", nil)) }()
 	<-entered

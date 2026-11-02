@@ -15,11 +15,10 @@ import (
 var (
 	now     = time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
 	params6 = fsrs.DefaultFSRS6()
-	params5 = fsrs.DefaultFSRS5()
 )
 
 func newSched(p fsrs.Params) *fsrs.Scheduler {
-	return fsrs.NewScheduler(p, 0.9, 365, false, 10*time.Minute)
+	return &fsrs.Scheduler{P: p, DesiredRetention: 0.9, MaxIntervalDays: 365, RelearnDelay: 10 * time.Minute}
 }
 
 func TestInitialStability(t *testing.T) {
@@ -91,36 +90,32 @@ func TestDifficultyBounds(t *testing.T) {
 	}
 }
 
-func TestReplayDeterminism(t *testing.T) {
-	s := newSched(params6)
-	const seed uint64 = 12345
-
-	grading := []fsrs.Rating{fsrs.Good, fsrs.Good, fsrs.Hard, fsrs.Again, fsrs.Good, fsrs.Easy, fsrs.Hard, fsrs.Good, fsrs.Good, fsrs.Again}
-	var c fsrs.Card
-	reviewDate := now
-	var logs []fsrs.LogEntry
-
-	for i, g := range grading {
-		lseed := seed ^ uint64(i)
-		newCard, info := s.Next(c, g, reviewDate, lseed)
-		logs = append(logs, fsrs.LogEntry{Rating: g, At: reviewDate})
-		c = newCard
-		reviewDate = info.Due
-	}
-
-	replayCard, _ := fsrs.Replay(s, seed, logs)
-
-	if math.Abs(replayCard.Stability-c.Stability) > 1e-9 {
-		t.Errorf("replay Stability = %v, want %v", replayCard.Stability, c.Stability)
-	}
-	if math.Abs(replayCard.Difficulty-c.Difficulty) > 1e-9 {
-		t.Errorf("replay Difficulty = %v, want %v", replayCard.Difficulty, c.Difficulty)
-	}
-	if replayCard.State != c.State {
-		t.Errorf("replay State = %v, want %v", replayCard.State, c.State)
-	}
-	if replayCard.Reps != c.Reps {
-		t.Errorf("replay Reps = %v, want %v", replayCard.Reps, c.Reps)
+func TestReviewSequenceDeterminism(t *testing.T) {
+	for _, scenario := range []struct {
+		name   string
+		params fsrs.Params
+		fuzz   bool
+	}{
+		{"FSRS5", fsrs.DefaultFSRS5(), false},
+		{"FSRS5 with fuzz", fsrs.DefaultFSRS5(), true},
+		{"FSRS6", fsrs.DefaultFSRS6(), false},
+		{"FSRS6 with fuzz", fsrs.DefaultFSRS6(), true},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			scheduler := newSched(scenario.params)
+			scheduler.Fuzz = scenario.fuzz
+			var card fsrs.Card
+			reviewDate := now
+			for index, rating := range []fsrs.Rating{fsrs.Good, fsrs.Good, fsrs.Hard, fsrs.Again, fsrs.Good, fsrs.Easy, fsrs.Hard, fsrs.Good, fsrs.Good, fsrs.Again} {
+				seed := uint64(12345) ^ uint64(index)
+				next, info := scheduler.Next(card, rating, reviewDate, seed)
+				repeated, repeatedInfo := scheduler.Next(card, rating, reviewDate, seed)
+				if next != repeated || info != repeatedInfo {
+					t.Fatalf("review %d changed for the same state, date and seed: %+v / %+v versus %+v / %+v", index, next, info, repeated, repeatedInfo)
+				}
+				card, reviewDate = next, info.Due
+			}
+		})
 	}
 }
 

@@ -84,37 +84,6 @@ type ExtractionResponse struct {
 	SkippedReason *string            `json:"skipped_reason"`
 }
 
-// QuestionAngle defines the cognitive angle used for active retrieval testing.
-type QuestionAngle string
-
-const (
-	// Understand: Foundation & internal workings
-	AngleRecall    QuestionAngle = "recall"    // Recall definition, invariant, or syntax
-	AngleMechanism QuestionAngle = "mechanism" // How/why it executes internally
-	AngleExplain   QuestionAngle = "explain"   // Teach back to junior dev
-	AngleTrace     QuestionAngle = "trace"     // Step-by-step trace of request/data
-
-	// Apply: Practical implementation
-	AngleApply   QuestionAngle = "apply"   // Apply in a novel scenario
-	AngleDesign  QuestionAngle = "design"  // Architecture / system design requirement
-	AnglePredict QuestionAngle = "predict" // Predict runtime/query behavior
-
-	// Challenge: Critical evaluation
-	AngleTroubleshoot  QuestionAngle = "troubleshoot"  // Diagnose cause of symptom/error
-	AngleEdgeCase      QuestionAngle = "edge_case"     // Boundary, empty, concurrent inputs
-	AngleDefend        QuestionAngle = "defend"        // Justify architecture choice against pushback
-	AngleCritique      QuestionAngle = "critique"      // Identify flaw or weak point in design
-	AngleMisconception QuestionAngle = "misconception" // Spot and correct subtle misconception
-
-	// Connect: Systems thinking & trade-offs
-	AngleCompare          QuestionAngle = "compare"           // Contrast with related concept
-	AngleTradeoff         QuestionAngle = "tradeoff"          // Pros/cons of option A vs B
-	AngleWhenNotToUse     QuestionAngle = "when_not_to_use"   // Scenarios where this is the wrong tool
-	AngleLink             QuestionAngle = "link"              // Relate to another system concept
-	AngleChangeConstraint QuestionAngle = "change_constraint" // Behavior when scale/cost/load changes
-	AngleInterview        QuestionAngle = "interview"         // Technical interview question
-)
-
 // ConceptContext provides data on a concept for question generation.
 type ConceptContext struct {
 	Key        string    `json:"key"`        // Concept slug key
@@ -126,18 +95,12 @@ type ConceptContext struct {
 
 // RubricPoint defines a single granular grading criterion for evaluating spoken answers.
 type RubricPoint struct {
-	ID          string `json:"id"`                    // Unique rubric identifier within the question (e.g., "r1", "r2")
-	Text        string `json:"text"`                  // Concise description of the expected criterion
-	Criterion   string `json:"criterion,omitempty"`   // Legacy alias for Text
-	Description string `json:"description,omitempty"` // Legacy alias for Text
-	Weight      int    `json:"weight"`                // Point weight in [1, 3]
-	Required    bool   `json:"required"`              // True if this point is mandatory for a passing grade
-	ConceptKey  string `json:"concept_key"`           // Concept key to which this criterion maps
+	ID         string `json:"id"`          // Unique rubric identifier within the question (e.g., "r1", "r2")
+	Text       string `json:"text"`        // Concise description of the expected criterion
+	Weight     int    `json:"weight"`      // Point weight in [1, 3]
+	Required   bool   `json:"required"`    // True if this point is mandatory for a passing grade
+	ConceptKey string `json:"concept_key"` // Concept key to which this criterion maps
 }
-
-// ToDomain converts the LLM task RubricPoint into a canonical domain evaluation.RubricPoint.
-
-// ToDomainRubrics converts a slice of LLM task RubricPoints into canonical domain evaluation.RubricPoints.
 
 // QuestionResponse is the structured output from the question generation task.
 type QuestionResponse struct {
@@ -157,15 +120,6 @@ type JudgeInput struct {
 	SourceExcerpts map[string]string `json:"source_excerpts"`
 	Transcript     string            `json:"transcript"`
 	KeyTermHints   []string          `json:"key_term_hints"`
-}
-
-// RubricInput describes a rubric criterion for the judge prompt.
-type RubricInput struct {
-	ID         string `json:"id"`
-	Text       string `json:"text"`
-	Required   bool   `json:"required"`
-	Weight     int    `json:"weight"`
-	ConceptKey string `json:"concept_key"`
 }
 
 // PointVerdict is the judge's assessment of a single rubric point.
@@ -188,14 +142,10 @@ type Contradiction struct {
 type JudgeResponse struct {
 	Model             string          `json:"-"`                            // Actual provider model, supplied as response metadata.
 	Points            []PointVerdict  `json:"points"`                       // Rubric point verdicts
-	Evaluations       []PointVerdict  `json:"evaluations,omitempty"`        // Legacy alias for Points
 	Contradictions    []Contradiction `json:"contradictions"`               // Detected factual contradictions
 	BeyondSource      []string        `json:"beyond_source,omitempty"`      // Accurate assertions not covered by source note
 	MisconceptionTags []string        `json:"misconception_tags,omitempty"` // Diagnostic misconception category tags
 	JudgeConfidence   float64         `json:"judge_confidence"`             // Evaluator confidence in [0.0, 1.0]
 	FeedbackSpoken    string          `json:"feedback_spoken"`              // Spoken feedback delivered via TTS (<= 60 words)
-	SpokenFeedback    string          `json:"spoken_feedback,omitempty"`    // Legacy alias for FeedbackSpoken
 	NoAnswer          bool            `json:"no_answer"`                    // True if learner gave up, said nothing, or said "I don't know"
 }
-
-// ToDomain converts the LLM task JudgeResponse into a canonical domain evaluation.JudgeOutput.

@@ -96,15 +96,6 @@ func (s *Service) upsertVaultWithUser(ctx context.Context, id, userID, name stri
 	return nil
 }
 
-// UpsertVault creates or updates a knowledge vault for the authenticated principal.
-func (s *Service) UpsertVault(ctx context.Context, id, name string) error {
-	p, err := identity.Require(ctx)
-	if err != nil {
-		return err
-	}
-	return s.UpsertVaultWithUser(ctx, id, p.UserID, name)
-}
-
 // ListVaults retrieves all vaults owned by a user.
 func (s *Service) ListVaults(ctx context.Context, userID string) ([]*knowledge.Vault, error) {
 	p, err := identity.Require(ctx)

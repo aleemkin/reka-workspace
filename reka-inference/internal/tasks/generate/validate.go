@@ -54,13 +54,10 @@ func Validate(response *taskmodels.QuestionResponse, allowedKeys map[string]bool
 		if response.Rubric[i].ID == "" {
 			response.Rubric[i].ID = fmt.Sprintf("r%d", i+1)
 		}
-		if response.Rubric[i].Text == "" {
-			if p.Criterion != "" {
-				response.Rubric[i].Text = p.Criterion
-			} else if p.Description != "" {
-				response.Rubric[i].Text = p.Description
-			}
+		if strings.TrimSpace(p.Text) == "" {
+			errs = append(errs, fmt.Sprintf("rubric point %d text is empty", i+1))
 		}
+
 		if p.Required {
 			hasRequired = true
 		}

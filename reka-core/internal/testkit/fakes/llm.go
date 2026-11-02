@@ -1,4 +1,4 @@
-package llm
+package fakes
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 
 	"github.com/aleemkin/reka-contracts/invocation"
 	"github.com/aleemkin/reka-contracts/learning"
+	"github.com/aleemkin/reka-core/internal/llm"
 )
 
 // FakeProvider supplies typed learning responses and captures task identities for tests.
@@ -33,14 +34,14 @@ func (f *FakeProvider) Requests() []invocation.Identity {
 	return append([]invocation.Identity(nil), f.requests...)
 }
 
-var _ LLMProvider = (*FakeProvider)(nil)
+var _ llm.LLMProvider = (*FakeProvider)(nil)
 
 func (f *FakeProvider) task(ctx context.Context, model, purpose string, out any) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	f.mu.Lock()
-	f.requests = append(f.requests, TaskIdentity(ctx, model, purpose))
+	f.requests = append(f.requests, llm.TaskIdentity(ctx, model, purpose))
 	raw, ok := f.responses[purpose]
 	f.mu.Unlock()
 	if !ok {

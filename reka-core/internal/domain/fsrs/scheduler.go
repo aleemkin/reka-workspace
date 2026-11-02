@@ -16,23 +16,6 @@ type Scheduler struct {
 	RelearnDelay     time.Duration // Time delay before re-presenting an item that lapsed (rated Again)
 }
 
-// NewScheduler creates an FSRS Scheduler configured with model parameters and retention targets.
-func NewScheduler(p Params, desiredRetention, maxIntervalDays float64, fuzz bool, relearnDelay time.Duration) *Scheduler {
-	if maxIntervalDays <= 0 {
-		maxIntervalDays = 365
-	}
-	if desiredRetention <= 0 {
-		desiredRetention = 0.9
-	}
-	return &Scheduler{
-		P:                p,
-		DesiredRetention: desiredRetention,
-		MaxIntervalDays:  maxIntervalDays,
-		Fuzz:             fuzz,
-		RelearnDelay:     relearnDelay,
-	}
-}
-
 // Retrievability computes recall probability R(t, S) at time now.
 func (s *Scheduler) Retrievability(c Card, now time.Time) float64 {
 	if c.State == New || c.State == "" || c.Reps == 0 || c.Stability <= 0 {
@@ -139,16 +122,6 @@ func (s *Scheduler) Next(c Card, g Rating, now time.Time, seed uint64) (Card, In
 	}
 
 	return nextCard, info
-}
-
-// Preview computes projected Info for all four ratings without mutating card state.
-func (s *Scheduler) Preview(c Card, now time.Time, seed uint64) map[Rating]Info {
-	result := make(map[Rating]Info, 4)
-	for _, g := range []Rating{Again, Hard, Good, Easy} {
-		_, info := s.Next(c, g, now, seed)
-		result[g] = info
-	}
-	return result
 }
 
 func (s *Scheduler) initialStability(g Rating, w []float64) float64 {

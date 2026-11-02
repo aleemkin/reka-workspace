@@ -115,13 +115,6 @@ Key Term Hints Detected in Speech: %s
 			return nil, fmt.Errorf("decoding judge response: %w", err)
 		}
 
-		if len(resp.Points) == 0 && len(resp.Evaluations) > 0 {
-			resp.Points = resp.Evaluations
-		}
-		if resp.FeedbackSpoken == "" && resp.SpokenFeedback != "" {
-			resp.FeedbackSpoken = resp.SpokenFeedback
-		}
-
 		valErrors := Validate(&resp, expectedPointIDs)
 		if len(valErrors) == 0 {
 			resp.Model = usage.Model

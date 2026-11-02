@@ -19,10 +19,6 @@ const DefaultMaxAudioBytes int64 = 32 << 20
 
 var errAudioCapacity = errors.New("audio admission full")
 
-// AudioLimits admits before buffering and bounds both multipart envelopes and raw bodies.
-func AudioLimits(maxBytes int64, global, perTenant int) func(http.Handler) http.Handler {
-	return AudioLimitsWithDatabase(maxBytes, global, perTenant, nil)
-}
 func AudioLimitsWithDatabase(maxBytes int64, global, perTenant int, database db.Database) func(http.Handler) http.Handler {
 	return audioLimitsWithLeaseInterval(maxBytes, global, perTenant, database, 10*time.Second)
 }

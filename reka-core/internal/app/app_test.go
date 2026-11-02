@@ -16,8 +16,8 @@ import (
 	"github.com/aleemkin/reka-commerce/speechquota"
 	pb "github.com/aleemkin/reka-contracts/rpc/v1"
 	"github.com/aleemkin/reka-core/internal/app"
-	"github.com/aleemkin/reka-core/internal/llm"
 	"github.com/aleemkin/reka-core/internal/store/postgres"
+	"github.com/aleemkin/reka-core/internal/testkit/fakes"
 	"github.com/aleemkin/reka-platform/testdb"
 	"github.com/aleemkin/reka-platform/transport"
 	"github.com/aleemkin/reka-platform/transport/testkit"
@@ -87,7 +87,7 @@ func TestAppLifecycle(t *testing.T) {
 	cfg.TLSKeyFile = os.Getenv("RPC_KEY_FILE")
 	cfg.CommerceRPCTarget = listener.Addr().String()
 	cfg.WhisperRPCTarget = listener.Addr().String()
-	cfg.LLMProvider = llm.NewFakeProvider()
+	cfg.LLMProvider = fakes.NewFakeProvider()
 	application, err := app.New(cfg, nil)
 	if err != nil {
 		t.Fatal(err)

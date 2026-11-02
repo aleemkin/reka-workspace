@@ -7,12 +7,12 @@ import (
 
 	"github.com/aleemkin/reka-core/internal/domain/model"
 	"github.com/aleemkin/reka-core/internal/jobs"
-	"github.com/aleemkin/reka-core/internal/llm"
 	"github.com/aleemkin/reka-core/internal/service/attempt"
 	"github.com/aleemkin/reka-core/internal/service/vault"
 	dbpkg "github.com/aleemkin/reka-core/internal/store/db"
 	"github.com/aleemkin/reka-core/internal/store/testdb"
 	"github.com/aleemkin/reka-core/internal/testkit"
+	"github.com/aleemkin/reka-core/internal/testkit/fakes"
 	"github.com/aleemkin/reka-core/internal/worker"
 )
 
@@ -22,7 +22,7 @@ func TestWorkerService_HandleGenerateQuestions(t *testing.T) {
 
 	fixture := testkit.NewLearning(t, db).BuildConcept()
 	repositories := fixture.Store
-	fakeLLM := llm.NewFakeProvider()
+	fakeLLM := fakes.NewFakeProvider()
 	questionGenJSON := `{
 		"qtype": "explain",
 		"question_text": "Explain how mitochondria power cellular functions.",
@@ -48,9 +48,10 @@ func TestWorkerService_HandleGenerateQuestions(t *testing.T) {
 	workerSvc.Register(runner)
 
 	payload := map[string]string{"concept_id": conceptID}
-	if err := queue.Enqueue(ctx, "generate_questions", 1, payload, "gen:"+conceptID, 0); err != nil {
+	if err := queue.EnqueueTx(ctx, queue.Repo, "generate_questions", 1, payload, "gen:"+conceptID, 0); err != nil {
 		t.Fatalf("Enqueue: %v", err)
 	}
+	queue.Notify()
 
 	runCtx, runCancel := context.WithCancel(ctx)
 	defer runCancel()

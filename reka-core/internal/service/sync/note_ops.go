@@ -119,11 +119,6 @@ func (s *Service) patchNote(ctx context.Context, noteID string, patch NotePatch)
 	return note, nil
 }
 
-// GetNote retrieves a note by ID.
-func (s *Service) GetNote(ctx context.Context, noteID string) (*knowledge.Note, error) {
-	return s.AuthorizeNote(ctx, noteID)
-}
-
 // ListNotes returns notes in a vault with pagination and filtering.
 func (s *Service) ListNotes(ctx context.Context, vaultID string, lifecycle string, enrolled *bool, limit int, cursor string) ([]knowledge.Note, string, error) {
 	if err := identity.AuthorizeVault(ctx, s.vaultRepo, vaultID); err != nil {

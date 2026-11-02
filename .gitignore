@@ -7,3 +7,4 @@ dist/
 __pycache__/
 *.pyc
 .env
+.vscode/settings.json

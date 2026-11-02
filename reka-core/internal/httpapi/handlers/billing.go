@@ -198,25 +198,25 @@ func BillingPortal(s *billing.Service, authSvc *auth.Service, origin string) htt
 		BillingHeaders(w)
 		cookie, e := r.Cookie("__Host-reka_billing")
 		if e != nil {
-			http.Redirect(w, r, "/api/v1/auth/google/login?intent=billing", 303)
+			http.Redirect(w, r, "/api/v1/auth/google/login?intent=billing", http.StatusSeeOther)
 			return
 		}
 		u, e := authSvc.AuthenticateBrowserSession(r.Context(), cookie.Value)
 		if e != nil {
-			http.Redirect(w, r, "/api/v1/auth/google/login?intent=billing", 303)
+			http.Redirect(w, r, "/api/v1/auth/google/login?intent=billing", http.StatusSeeOther)
 			return
 		}
 		ctx := middleware.ContextWithUser(r.Context(), u)
 		r = r.WithContext(ctx)
 		csrfCookie, e := r.Cookie("__Host-reka_billing_csrf")
 		if e != nil {
-			http.Error(w, "invalid browser session", 403)
+			http.Error(w, "invalid browser session", http.StatusForbidden)
 			return
 		}
 		if r.Method == "POST" {
 			r.Body = http.MaxBytesReader(w, r.Body, 8192)
 			if r.ParseForm() != nil || origin == "" || r.Header.Get("Origin") != origin || !authSvc.CheckBrowserCSRF(ctx, cookie.Value, r.PostForm.Get("csrf")) {
-				http.Error(w, "invalid browser request", 403)
+				http.Error(w, "invalid browser request", http.StatusForbidden)
 				return
 			}
 			switch r.URL.Path {
@@ -225,7 +225,7 @@ func BillingPortal(s *billing.Service, authSvc *auth.Service, origin string) htt
 				for _, name := range []string{"__Host-reka_billing", "__Host-reka_billing_csrf"} {
 					http.SetCookie(w, &http.Cookie{Name: name, Path: "/", MaxAge: -1, Secure: true, HttpOnly: true})
 				}
-				http.Redirect(w, r, "/billing", 303)
+				http.Redirect(w, r, "/billing", http.StatusSeeOther)
 				return
 			case "/billing/checkout":
 				amount, e := amountPaise(r.PostForm.Get("amount_rupees"))
@@ -245,7 +245,7 @@ func BillingPortal(s *billing.Service, authSvc *auth.Service, origin string) htt
 					billingError(w, r, e)
 					return
 				}
-				http.Redirect(w, r, "/billing", 303)
+				http.Redirect(w, r, "/billing", http.StatusSeeOther)
 				return
 			}
 		}
@@ -286,7 +286,7 @@ var checkoutTemplate = template.Must(template.New("checkout").Parse(`<!doctype h
 func renderCheckout(w http.ResponseWriter, c commerce.Checkout, key, csrf string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if c.OrderID == "" {
-		http.Error(w, "Payment creation is being reconciled; return to billing shortly.", 202)
+		http.Error(w, "Payment creation is being reconciled; return to billing shortly.", http.StatusAccepted)
 		return
 	}
 	_ = checkoutTemplate.Execute(w, map[string]any{"Checkout": c, "Key": key, "CSRF": csrf})
