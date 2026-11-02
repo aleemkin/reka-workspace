@@ -8,12 +8,12 @@ import (
 	commerce "github.com/aleemkin/reka-commerce/accounting"
 	"github.com/aleemkin/reka-commerce/migrations"
 	"github.com/aleemkin/reka-core/internal/store/system"
-	"github.com/aleemkin/reka-core/internal/store/testdb"
 	"github.com/aleemkin/reka-core/internal/testkit"
 )
 
 func TestQueuedCommercialEraAndDescendantTariffRemainImmutable(t *testing.T) {
-	database := testdb.Open(t)
+	jobFixture := newJobFixture(t)
+	database := jobFixture.database
 	ctx := context.Background()
 	fixture := testkit.NewLearning(t, database)
 	fixture.Vault.ID, fixture.Note.ID = "vault", "note"
@@ -25,7 +25,7 @@ func TestQueuedCommercialEraAndDescendantTariffRemainImmutable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	queue := NewJobQueue(system.NewJobRepo(database))
+	queue := jobFixture.queue
 	queue.Commerce = engine
 	queue.SetModelProfiles(map[string]string{"balanced": "original-model"})
 	if err = queue.Enqueue(ctx, "extract_note", 1, map[string]string{"note_id": "note"}, "historical", 0); err != nil {

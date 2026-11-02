@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -9,13 +10,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aleemkin/reka-core/internal/service/sync"
 	"github.com/aleemkin/reka-core/internal/store/knowledge"
 )
 
 func (fixture *httpFixture) assertTenantIsolation(t *testing.T, vaultID, noteID, attemptID, evaluationID string) {
 	t.Helper()
 	ctx, router, token := fixture.ctx, fixture.router, fixture.token
-	authSvc, vaultRepo, noteRepo, attemptRepo := fixture.authService, fixture.vaultRepository, fixture.noteRepository, fixture.attemptRepository
+	authSvc, vaultRepo, noteRepo, attemptRepo := fixture.authService, fixture.repositories.Vaults(), fixture.repositories.Notes(), fixture.repositories.Attempts()
 	vaultSvc, doReq := fixture.vaultService, fixture.doRequest
 	nowMS := fixture.clock.Now().UnixMilli()
 	// Every ID-bearing route hides foreign, missing, and ownerless resources.
@@ -23,6 +25,24 @@ func (fixture *httpFixture) assertTenantIsolation(t *testing.T, vaultID, noteID,
 	if err != nil {
 		t.Fatal(err)
 	}
+	otherVault := "foreign-vault"
+	rec := requestWithToken(router, "POST", "/api/v1/vaults", []byte(`{"vault_id":"`+otherVault+`","name":"Foreign"}`), otherToken)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("foreign-owned vault: %d %s", rec.Code, rec.Body.String())
+	}
+	for _, owner := range []struct{ token, vaultID string }{{token, vaultID}, {otherToken, otherVault}} {
+		rec := requestWithToken(router, "GET", "/api/v1/vaults", nil, owner.token)
+		var listed struct {
+			Vaults []knowledge.Vault `json:"vaults"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &listed); err != nil {
+			t.Fatal(err)
+		}
+		if rec.Code != http.StatusOK || len(listed.Vaults) != 1 || listed.Vaults[0].ID != owner.vaultID {
+			t.Fatalf("vault listing isolation: %d %+v", rec.Code, listed)
+		}
+	}
+	fixture.json(t, "GET", "/api/v1/vaults/"+vaultID, nil, nil)
 	if err := vaultRepo.UpsertVault(context.Background(), "legacy", "Unassigned", nowMS); err != nil {
 		t.Fatal(err)
 	}
@@ -131,14 +151,16 @@ func (fixture *httpFixture) assertTenantIsolation(t *testing.T, vaultID, noteID,
 	if deniedResponse.Code != http.StatusNotFound {
 		t.Fatalf("capacity leaked inaccessible attempt: code=%d", deniedResponse.Code)
 	}
-	// Owner mutations continue to work after all denial checks.
-	renamed := doReq("POST", "/api/v1/vaults/"+vaultID+"/notes/rename", []byte(`{"old_path":"Bio/Plant.md","new_path":"Bio/Renamed.md"}`), true)
-	if renamed.Code != http.StatusOK {
-		t.Fatalf("owner rename: %d %s", renamed.Code, renamed.Body.String())
+	// Owner mutations continue to work after denial checks, preserving note identity.
+	var renamed sync.RenameResponse
+	fixture.json(t, "POST", "/api/v1/vaults/"+vaultID+"/notes/rename", map[string]string{"old_path": "Bio/Plant.md", "new_path": "Bio/Renamed.md"}, &renamed)
+	if renamed.Path != "Bio/Renamed.md" || renamed.NoteID != noteID {
+		t.Fatalf("renamed note: %+v", renamed)
 	}
-	archived := doReq("DELETE", "/api/v1/vaults/"+vaultID+"/notes?path=Bio/Renamed.md", nil, true)
-	if archived.Code != http.StatusOK {
-		t.Fatalf("owner archive: %d %s", archived.Code, archived.Body.String())
+	fixture.json(t, "DELETE", "/api/v1/vaults/"+vaultID+"/notes?path=Bio/Renamed.md", nil, nil)
+	archived, err := noteRepo.GetNoteByID(ctx, noteID)
+	if err != nil || archived == nil || archived.Lifecycle != "archived" {
+		t.Fatalf("archived note: %+v %v", archived, err)
 	}
 
 }

@@ -142,11 +142,10 @@ reka-core/
     testkit/                 # shared persisted learning graph builder
   tests/integration/
     httpapi/                 # HTTP contracts, billing and tenant boundaries
-    worker/                  # extraction, question generation, evaluation, fencing
+    worker/                  # extraction/reconciliation, generation, evaluation, fencing
     practice/                # selection and cooldown workflows
     auth/                    # OAuth, PKCE, tokens and identity
-    sync/                    # sync lifecycle and transactional enqueue
-    reconcile/               # concept updates and retirement
+    sync/                    # service authorization and transactional enqueue
     vault/                   # settings and ownership
 
 reka-commerce/

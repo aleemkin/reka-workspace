@@ -69,7 +69,7 @@ func TestAudioTranscribeEndpoint(t *testing.T) {
 	}
 
 	if res.Text != "Photosynthesis converts light into chemical energy." {
-		t.Errorf("Text = %q, want 'hello from audio endpoint'", res.Text)
+		t.Errorf("Text = %q, want photosynthesis transcript", res.Text)
 	}
 	if res.DurationMS != 1000 {
 		t.Errorf("DurationMS = %d, want 1000", res.DurationMS)

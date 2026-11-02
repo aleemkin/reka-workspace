@@ -5,20 +5,19 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
 	commerce "github.com/aleemkin/reka-commerce/accounting"
 	"github.com/aleemkin/reka-inference/internal/provider"
-	"google.golang.org/genai"
 )
 
 func TestConfiguredRoutingActualModelAndAttribution(t *testing.T) {
 	ctx := context.Background()
 	calls := 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	ledger := openTestLedger(t, testDSN(t), Limits{RPM: 60000}, commerce.Config{Mode: commerce.ModeOff})
+	p := testProvider(t, ledger, Config{Model: "balanced", AllowedModels: []string{"flagship"}}, func(w http.ResponseWriter, r *http.Request) {
 		calls++
 		if !strings.Contains(r.URL.Path, "models/flagship:generateContent") {
 			t.Errorf("requested path %s", r.URL.Path)
@@ -32,22 +31,7 @@ func TestConfiguredRoutingActualModelAndAttribution(t *testing.T) {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte("{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"```json\\n{\\\"ok\\\":true}\\n```\"}]}}],\"modelVersion\":\"flagship-actual\",\"usageMetadata\":{\"promptTokenCount\":10,\"candidatesTokenCount\":2,\"cachedContentTokenCount\":3,\"thoughtsTokenCount\":4,\"totalTokenCount\":16}}"))
-	}))
-	defer server.Close()
-	ledger, err := openTestLedger(t, ctx, testDSN(t), Limits{RPM: 60000}, commerce.Config{Mode: commerce.ModeOff})
-	if err != nil {
-		t.Fatal(err)
-	}
-	p, err := NewProvider(ctx, Config{APIKeys: []string{"test"}, Project: "project", Model: "balanced", AllowedModels: []string{"flagship"}, RPMPerKey: 60000, Ledger: ledger.Ledger})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer p.Close()
-	client, err := genai.NewClient(ctx, &genai.ClientConfig{APIKey: "test", Backend: genai.BackendGeminiAPI, HTTPOptions: genai.HTTPOptions{BaseURL: server.URL}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	p.pool.slots[0].client = client
+	})
 	if _, err := ledger.db.Exec("CREATE TABLE jobs(id TEXT PRIMARY KEY,claim_token TEXT,status TEXT,lease_until BIGINT,tenant_id TEXT,tariff_version TEXT,model TEXT,billing_exempt INTEGER DEFAULT 0)"); err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +47,7 @@ func TestConfiguredRoutingActualModelAndAttribution(t *testing.T) {
 		t.Fatalf("response %+v", resp)
 	}
 	var owner, operation, job, outcome string
-	if err = ledger.db.QueryRow("SELECT tenant_id,operation_id,job_id,outcome FROM llm_upstream_invocations WHERE id=$1", resp.InvocationID).Scan(&owner, &operation, &job, &outcome); err != nil {
+	if err := ledger.db.QueryRow("SELECT tenant_id,operation_id,job_id,outcome FROM llm_upstream_invocations WHERE id=$1", resp.InvocationID).Scan(&owner, &operation, &job, &outcome); err != nil {
 		t.Fatal(err)
 	}
 	if owner != "tenant" || operation != "operation" || job != "job" || outcome != "success" {
@@ -80,23 +64,17 @@ func TestConfiguredRoutingActualModelAndAttribution(t *testing.T) {
 
 func TestCloseReleasesQuotaWait(t *testing.T) {
 	ctx := context.Background()
-	ledger, err := openTestLedger(t, ctx, testDSN(t), Limits{RPM: 1}, commerce.Config{Mode: commerce.ModeOff})
-	if err != nil {
-		t.Fatal(err)
-	}
-	p, err := NewProvider(ctx, Config{APIKeys: []string{"test", "test-two"}, Project: "project", Model: "model", RPMPerKey: 1, Ledger: ledger.Ledger})
-	if err != nil {
-		t.Fatal(err)
-	}
+	ledger := openTestLedger(t, testDSN(t), Limits{RPM: 1}, commerce.Config{Mode: commerce.ModeOff})
+	p := testProvider(t, ledger, Config{APIKeys: []string{"test", "test-two"}, RPMPerKey: 1}, nil)
 	req := provider.GenerateRequest{Identity: provider.Identity{Model: "model", TenantID: "tenant"}}
-	if _, err = ledger.Reserve(ctx, "first", "project", req, 0, time.Now()); err != nil {
+	if _, err := ledger.Reserve(ctx, "first", "project", req, 0, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	finished := make(chan error, 1)
 	go func() { _, err := p.GenerateContent(ctx, req); finished <- err }()
 	// The operation blocks on the durable limiter, rather than holding an SDK call.
 	time.Sleep(20 * time.Millisecond)
-	if err = p.Close(); err != nil {
+	if err := p.Close(); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -107,7 +85,7 @@ func TestCloseReleasesQuotaWait(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("close did not release quota waiter")
 	}
-	if err = p.Close(); err != nil {
+	if err := p.Close(); err != nil {
 		t.Fatal("close must be idempotent", err)
 	}
 }
@@ -115,33 +93,18 @@ func TestCloseReleasesQuotaWait(t *testing.T) {
 func TestProvider429CooldownIsSharedAcrossKeysAndReplicas(t *testing.T) {
 	ctx := context.Background()
 	calls := 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	path := testDSN(t)
+	ledger := openTestLedger(t, path, Limits{RPM: 60000}, commerce.Config{Mode: commerce.ModeOff})
+	p := testProvider(t, ledger, Config{APIKeys: []string{"one", "two"}}, func(w http.ResponseWriter, r *http.Request) {
 		calls++
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Retry-After", "90")
 		w.WriteHeader(http.StatusTooManyRequests)
 		_, _ = w.Write([]byte(`{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"quota exhausted","details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"120s"}]}}`))
-	}))
-	defer server.Close()
-	path := testDSN(t)
-	ledger, err := openTestLedger(t, ctx, path, Limits{RPM: 60000}, commerce.Config{Mode: commerce.ModeOff})
-	if err != nil {
-		t.Fatal(err)
-	}
-	p, err := NewProvider(ctx, Config{APIKeys: []string{"one", "two"}, Project: "project", Model: "model", RPMPerKey: 60000, Ledger: ledger.Ledger})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer p.Close()
-	for _, slot := range p.pool.slots {
-		slot.client, err = genai.NewClient(ctx, &genai.ClientConfig{APIKey: "test", Backend: genai.BackendGeminiAPI, HTTPClient: &http.Client{Transport: retryCaptureTransport{base: http.DefaultTransport}}, HTTPOptions: genai.HTTPOptions{BaseURL: server.URL}})
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
+	})
 	req := provider.GenerateRequest{Identity: provider.Identity{Model: "model", TenantID: "owner"}, Prompt: "test", MaxTokens: 20}
 	started := time.Now()
-	_, err = p.GenerateContent(ctx, req)
+	_, err := p.GenerateContent(ctx, req)
 	var quota *QuotaError
 	if !errors.As(err, &quota) || quota.RetryAt().Before(started.Add(119*time.Second)) {
 		t.Fatalf("RetryInfo lost: %v", err)
@@ -149,10 +112,7 @@ func TestProvider429CooldownIsSharedAcrossKeysAndReplicas(t *testing.T) {
 	if calls != 1 {
 		t.Fatalf("provider429 retried through %d keys instead of sharing cooldown", calls)
 	}
-	replica, err := openTestLedger(t, ctx, path, Limits{RPM: 60000}, commerce.Config{Mode: commerce.ModeOff})
-	if err != nil {
-		t.Fatal(err)
-	}
+	replica := openTestLedger(t, path, Limits{RPM: 60000}, commerce.Config{Mode: commerce.ModeOff})
 	defer replica.Close()
 	wait, err := replica.Reserve(ctx, "other-call", "project", req, 0, time.Now())
 	if err != nil || wait < 119*time.Second {
@@ -182,23 +142,10 @@ func TestAllKeysCoolingWaitIsCancellationAware(t *testing.T) {
 func TestInterruptedUpstreamRetainsUnknownOutcome(t *testing.T) {
 	arrived := make(chan struct{})
 	release := make(chan struct{})
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { close(arrived); <-release }))
-	defer server.Close()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	ledger, err := openTestLedger(t, ctx, testDSN(t), Limits{RPM: 60000}, commerce.Config{Mode: commerce.ModeOff})
-	if err != nil {
-		t.Fatal(err)
-	}
-	p, err := NewProvider(ctx, Config{APIKeys: []string{"one"}, Project: "project", Model: "model", RPMPerKey: 60000, Ledger: ledger.Ledger})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer p.Close()
-	p.pool.slots[0].client, err = genai.NewClient(ctx, &genai.ClientConfig{APIKey: "test", Backend: genai.BackendGeminiAPI, HTTPOptions: genai.HTTPOptions{BaseURL: server.URL}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	ledger := openTestLedger(t, testDSN(t), Limits{RPM: 60000}, commerce.Config{Mode: commerce.ModeOff})
+	p := testProvider(t, ledger, Config{}, func(w http.ResponseWriter, r *http.Request) { close(arrived); <-release })
 	finished := make(chan error, 1)
 	go func() {
 		_, err := p.GenerateContent(ctx, provider.GenerateRequest{Identity: provider.Identity{Model: "model", TenantID: "owner"}, Prompt: "test", MaxTokens: 20})
@@ -221,7 +168,7 @@ func TestInterruptedUpstreamRetainsUnknownOutcome(t *testing.T) {
 	}
 	close(release)
 	var outcome string
-	if err = ledger.db.QueryRow("SELECT outcome FROM llm_upstream_invocations").Scan(&outcome); err != nil {
+	if err := ledger.db.QueryRow("SELECT outcome FROM llm_upstream_invocations").Scan(&outcome); err != nil {
 		t.Fatal(err)
 	}
 	if outcome != "unknown" {
@@ -231,10 +178,7 @@ func TestInterruptedUpstreamRetainsUnknownOutcome(t *testing.T) {
 
 func TestProviderValidationImmediateCancellationAndClose(t *testing.T) {
 	ctx := context.Background()
-	l, err := openTestLedger(t, ctx, testDSN(t), Limits{RPM: 1}, commerce.Config{Mode: commerce.ModeOff})
-	if err != nil {
-		t.Fatal(err)
-	}
+	l := openTestLedger(t, testDSN(t), Limits{RPM: 1}, commerce.Config{Mode: commerce.ModeOff})
 	cfg := Config{APIKeys: []string{"test"}, Project: "project", Model: "model", RPMPerKey: 0, Ledger: l.Ledger}
 	if _, err := NewProvider(ctx, cfg); err == nil {
 		t.Fatal("invalid rate accepted")
@@ -254,7 +198,7 @@ func TestProviderValidationImmediateCancellationAndClose(t *testing.T) {
 	if _, err = p.GenerateContent(cancelCtx, req); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancellation: %v", err)
 	}
-	if err = p.Close(); err != nil {
+	if err := p.Close(); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = p.GenerateContent(ctx, req); err == nil {

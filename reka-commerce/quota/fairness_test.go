@@ -3,7 +3,6 @@ package quota
 import (
 	"context"
 	"fmt"
-
 	"testing"
 	"time"
 
@@ -12,18 +11,14 @@ import (
 
 func TestPersistentFairnessRoundRobinWithThreeInteractiveTurns(t *testing.T) {
 	ctx := context.Background()
-	l, err := OpenLedger(ctx, testDSN(t), Limits{RPM: 60000})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer l.Close()
+	l := openLedger(t, testDSN(t), Limits{RPM: 60000})
 	now := time.Now()
 	for _, tenant := range []string{"a", "b", "c", "d"} {
 		pool := "interactive"
 		if tenant == "d" {
 			pool = "background"
 		}
-		if _, err = l.db.Exec("INSERT INTO llm_quota_waiters(project,model,tenant_id,pool,last_seen) VALUES('project','model',$1,$2,$3)", tenant, pool, now.UnixMilli()); err != nil {
+		if _, err := l.db.Exec("INSERT INTO llm_quota_waiters(project,model,tenant_id,pool,last_seen) VALUES('project','model',$1,$2,$3)", tenant, pool, now.UnixMilli()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -38,7 +33,7 @@ func TestPersistentFairnessRoundRobinWithThreeInteractiveTurns(t *testing.T) {
 			t.Fatalf("turn %d for %s: wait=%s err=%v", i, tenant, wait, err)
 		}
 		// Simulate that tenant retaining more work after its single fair turn.
-		if _, err = l.db.Exec("INSERT INTO llm_quota_waiters(project,model,tenant_id,pool,last_seen) VALUES('project','model',$1,$2,$3)", tenant, pool, at.UnixMilli()); err != nil {
+		if _, err := l.db.Exec("INSERT INTO llm_quota_waiters(project,model,tenant_id,pool,last_seen) VALUES('project','model',$1,$2,$3)", tenant, pool, at.UnixMilli()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -47,22 +42,14 @@ func TestPersistentFairnessRoundRobinWithThreeInteractiveTurns(t *testing.T) {
 func TestProjectModelLimitsRemainSharedAcrossReplicaConfiguration(t *testing.T) {
 	ctx := context.Background()
 	path := testDSN(t)
-	first, err := OpenLedger(ctx, path, Limits{RPM: 60000, Models: map[string]ModelLimits{"model": {RPM: 60000, RPD: 1}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer first.Close()
-	peer, err := OpenLedger(ctx, path, Limits{RPM: 60000})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer peer.Close()
+	first := openLedger(t, path, Limits{RPM: 60000, Models: map[string]ModelLimits{"model": {RPM: 60000, RPD: 1}}})
+	peer := openLedger(t, path, Limits{RPM: 60000})
 	req := provider.GenerateRequest{Identity: provider.Identity{Model: "model", TenantID: "owner"}, MaxTokens: 1}
 	now := time.Now()
-	if _, err = first.Reserve(ctx, "first", "project", req, 0, now); err != nil {
+	if _, err := first.Reserve(ctx, "first", "project", req, 0, now); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = peer.Reserve(ctx, "second", "project", req, 0, now.Add(time.Second)); err == nil {
+	if _, err := peer.Reserve(ctx, "second", "project", req, 0, now.Add(time.Second)); err == nil {
 		t.Fatal("replica multiplied configured project/model daily capacity")
 	}
 }

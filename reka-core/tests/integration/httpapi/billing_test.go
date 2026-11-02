@@ -1,43 +1,19 @@
 package httpapi_test
 
 import (
-	"context"
-	"io"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
-	"time"
 
 	commerce "github.com/aleemkin/reka-commerce/accounting"
-	"github.com/aleemkin/reka-commerce/migrations"
-	"github.com/aleemkin/reka-core/internal/domain/model"
-	"github.com/aleemkin/reka-core/internal/httpapi"
-	"github.com/aleemkin/reka-core/internal/identity"
 	"github.com/aleemkin/reka-core/internal/service/auth"
-	"github.com/aleemkin/reka-core/internal/service/billing"
-	storeAuth "github.com/aleemkin/reka-core/internal/store/auth"
-	"github.com/aleemkin/reka-core/internal/store/knowledge"
-	"github.com/aleemkin/reka-core/internal/store/testdb"
 )
 
 func TestBillingBrowserSessionAndOAuthIntent(t *testing.T) {
-	database := testdb.Open(t)
-	authSvc := auth.NewService(storeAuth.NewAuthRepo(database), knowledge.NewVaultRepo(database), &mockOAuthClient{email: "billing@example.test", sub: "google-billing", name: "Billing"}, model.NewULIDGen(), model.RealClock{})
-	user, token, e := authSvc.CreateUserWithToken(context.Background(), "existing@example.test", "Existing", "API")
-	if e != nil {
-		t.Fatal(e)
-	}
-	if err := migrations.Apply(context.Background(), database.Writer()); err != nil {
-		t.Fatal(err)
-	}
-	engine, e := commerce.New(context.Background(), database.Writer(), commerce.Config{Mode: "off"})
-	if e != nil {
-		t.Fatal(e)
-	}
-	router := httpapi.NewRouter(httpapi.RouterConfig{Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), AuthService: authSvc, BillingService: &billing.Service{Engine: remoteCommerce(t, engine), Database: database}, PublicBaseURL: "https://reka.example", Hosted: true, StartTime: time.Now()})
+	fixture := newHTTPFixture(t, httpOptions{oauth: &mockOAuthClient{email: "billing@example.test", sub: "google-billing", name: "Billing"}, commerce: &commerce.Config{Mode: commerce.ModeOff}})
+	database, authSvc, router, token := fixture.repositories.DB(), fixture.authService, fixture.router, fixture.token
 	request := func(method, path, body, bearer string, cookies []*http.Cookie, origin, csrf string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
 		r.Header.Set("Origin", origin)
@@ -59,9 +35,9 @@ func TestBillingBrowserSessionAndOAuthIntent(t *testing.T) {
 		router.ServeHTTP(w, r)
 		return w
 	}
-	session, csrf, e := authSvc.CreateBrowserSession(identity.WithPrincipal(context.Background(), identity.Principal{UserID: user.ID}), user.ID)
-	if e != nil {
-		t.Fatal(e)
+	session, csrf, err := authSvc.CreateBrowserSession(fixture.ctx, fixture.userID)
+	if err != nil {
+		t.Fatal(err)
 	}
 	cookies := []*http.Cookie{{Name: "__Host-reka_billing", Value: session}, {Name: "__Host-reka_billing_csrf", Value: csrf}}
 	for _, scenario := range []struct {
@@ -91,7 +67,7 @@ func TestBillingBrowserSessionAndOAuthIntent(t *testing.T) {
 		})
 	}
 	var stored string
-	if e := database.Reader().QueryRow("SELECT session_hash FROM browser_sessions WHERE user_id=$1", user.ID).Scan(&stored); e != nil || stored == session || stored != auth.HashToken(session) {
+	if e := database.Reader().QueryRow("SELECT session_hash FROM browser_sessions WHERE user_id=$1", fixture.userID).Scan(&stored); e != nil || stored == session || stored != auth.HashToken(session) {
 		t.Fatal("session not hashed", e)
 	}
 	login := request("GET", "/api/v1/auth/google/login?intent=billing", "", "", nil, "", "")

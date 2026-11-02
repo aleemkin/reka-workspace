@@ -2,8 +2,9 @@ package quota
 
 import (
 	"context"
-	"github.com/aleemkin/reka-platform/testdb"
 	"testing"
+
+	"github.com/aleemkin/reka-platform/testdb"
 )
 
 func testDSN(t *testing.T) string {
@@ -13,4 +14,14 @@ func testDSN(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return dsn
+}
+
+func openLedger(t *testing.T, dsn string, limits Limits) *Ledger {
+	t.Helper()
+	ledger, err := OpenLedger(context.Background(), dsn, limits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ledger.Close() })
+	return ledger
 }

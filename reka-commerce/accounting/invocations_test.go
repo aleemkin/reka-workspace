@@ -10,7 +10,7 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
-func TestChargeOnceCheckpointEncryptionAndFailure(t *testing.T) {
+func TestChargeOnceAndEncryptedCheckpointIsolation(t *testing.T) {
 	ctx := context.Background()
 	e := testEngine(t)
 	fund(t, e, "owner", "fund", 10000)
@@ -44,13 +44,6 @@ func TestChargeOnceCheckpointEncryptionAndFailure(t *testing.T) {
 	}
 	if foreign, _ := e.LookupCall(ctx, "foreign", i.LogicalCallID, "digest"); foreign != nil {
 		t.Fatal("foreign checkpoint")
-	}
-	i = invocation("failed")
-	if err = reserve(e, i); err != nil {
-		t.Fatal(err)
-	}
-	if err = settle(e, i.ID, "failed", UsageReport{}); err != nil {
-		t.Fatal(err)
 	}
 	invariants(t, e)
 }
@@ -87,31 +80,50 @@ func TestUnknownExpiryMissingUsageAndLateEvidence(t *testing.T) {
 	invariants(t, e)
 }
 
-func TestInvocationSettlementUsesAdmissionModeSnapshot(t *testing.T) {
+func TestInvocationSettlement(t *testing.T) {
 	for _, scenario := range []struct {
-		admitted, settled string
-		charge            int64
+		name, admitted, settled, outcome, disposition string
+		funded                                        bool
+		charge, reserved                              int64
 	}{
-		{ModeEnforced, ModeEnforced, 8125},
-		{ModeEnforced, ModeShadow, 8125},
-		{ModeShadow, ModeEnforced, 0},
-		{ModeShadow, ModeShadow, 0},
+		{"enforced", ModeEnforced, ModeEnforced, "success", "charged", true, 8125, 0},
+		{"mode disabled after admission", ModeEnforced, ModeShadow, "success", "charged", true, 8125, 0},
+		{"mode enabled after admission", ModeShadow, ModeEnforced, "success", "shadow", true, 0, 0},
+		{"shadow without funding", ModeShadow, ModeShadow, "success", "shadow", false, 0, 0},
+		{"provider failure", ModeEnforced, ModeEnforced, "failed", "failed", true, 0, 0},
 	} {
-		t.Run(scenario.admitted+" to "+scenario.settled, func(t *testing.T) {
+		t.Run(scenario.name, func(t *testing.T) {
 			ctx := context.Background()
 			engine := testEngine(t)
-			fund(t, engine, "owner", "fund", 10000)
+			var initial int64
+			if scenario.funded {
+				fund(t, engine, "owner", "fund", 10000)
+				initial = 10000 * UnitsPerPaise
+			}
 			engine.cfg.Mode = scenario.admitted
 			if err := reserve(engine, invocation("snapshot")); err != nil {
 				t.Fatal(err)
 			}
 			engine.cfg.Mode = scenario.settled
-			if err := settle(engine, "snapshot", "success", measured()); err != nil {
-				t.Fatal(err)
+			usage := measured()
+			if scenario.outcome == "failed" {
+				usage = UsageReport{}
+			}
+			for range 2 {
+				if err := settle(engine, "snapshot", scenario.outcome, usage); err != nil {
+					t.Fatal(err)
+				}
 			}
 			balance, err := engine.Balance(ctx, "owner")
-			if err != nil || balance.BalanceUnits != 10000*UnitsPerPaise-scenario.charge || balance.ReservedUnits != 0 {
+			if err != nil || balance.BalanceUnits != initial-scenario.charge || balance.ReservedUnits != scenario.reserved {
 				t.Fatalf("balance=%+v charge=%d error=%v", balance, scenario.charge, err)
+			}
+			records, err := engine.ListUsage(ctx, "owner", Page{})
+			if err != nil || len(records) != 1 || records[0].Disposition != scenario.disposition {
+				t.Fatalf("usage=%+v error=%v", records, err)
+			}
+			if scenario.disposition == "shadow" && records[0].ChargeUnits != 8125 {
+				t.Fatalf("shadow price=%d", records[0].ChargeUnits)
 			}
 			invariants(t, engine)
 		})

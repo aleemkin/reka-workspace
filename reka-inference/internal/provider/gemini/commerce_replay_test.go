@@ -19,7 +19,7 @@ func TestCommercialAdmissionAtomicWithQuotaAndCheckpointReplay(t *testing.T) {
 	ctx := context.Background()
 	l := commercialLedger(t)
 	var counts, generations atomic.Int64
-	p := commercialProvider(t, l, func(w http.ResponseWriter, r *http.Request) {
+	p := testProvider(t, l, Config{}, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if strings.HasSuffix(r.URL.Path, ":countTokens") {
 			counts.Add(1)
@@ -100,7 +100,7 @@ func TestCommercialInterruptedCallNeverSilentlyRepeats(t *testing.T) {
 	arrived := make(chan struct{})
 	release := make(chan struct{})
 	var generations atomic.Int64
-	p := commercialProvider(t, l, func(w http.ResponseWriter, r *http.Request) {
+	p := testProvider(t, l, Config{}, func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, ":countTokens") {
 			w.Header().Set("Content-Type", "application/json")
 			w.Write([]byte(`{"totalTokens":20}`))
@@ -151,7 +151,7 @@ func TestCommercialQuotaDeferralsDoNotExhaustPersistentCallSequence(t *testing.T
 		t.Fatal(err)
 	}
 	var generations atomic.Int64
-	p := commercialProvider(t, l, func(w http.ResponseWriter, r *http.Request) {
+	p := testProvider(t, l, Config{}, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if strings.HasSuffix(r.URL.Path, ":countTokens") {
 			w.Write([]byte(`{"totalTokens":20}`))

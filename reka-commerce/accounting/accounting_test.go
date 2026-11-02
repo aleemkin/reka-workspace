@@ -8,25 +8,9 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
-func TestShadowAndImmutableJournal(t *testing.T) {
+func TestImmutableJournalAndRates(t *testing.T) {
 	ctx := context.Background()
 	e := testEngine(t)
-	e.cfg.Mode = ModeShadow
-	i := invocation("shadow")
-	if err := reserve(e, i); err != nil {
-		t.Fatal(err)
-	}
-	if err := settle(e, i.ID, "success", measured()); err != nil {
-		t.Fatal(err)
-	}
-	b, _ := e.Balance(ctx, "owner")
-	if b.BalanceUnits != 0 || b.ReservedUnits != 0 {
-		t.Fatal(b)
-	}
-	usage, _ := e.ListUsage(ctx, "owner", Page{})
-	if usage[0].ChargeUnits != 8125 || usage[0].Disposition != "shadow" {
-		t.Fatal(usage)
-	}
 	fund(t, e, "owner", "fund", 10000)
 	r := testRate()
 	r.OutputPaisePerMillion++

@@ -1,4 +1,4 @@
-package jobs_test
+package jobs
 
 import (
 	"context"
@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aleemkin/reka-core/internal/jobs"
 	"github.com/aleemkin/reka-core/internal/store/system"
 )
 
@@ -82,7 +81,7 @@ func TestJobSurvivesRestart(t *testing.T) {
 		t.Fatalf("Enqueue: %v", err)
 	}
 
-	runner1 := jobs.NewRunner(queue)
+	runner1 := NewRunner(queue)
 	entered := make(chan struct{})
 	runner1.RegisterHandler("restart_task", func(ctx context.Context, _ []byte) error { close(entered); <-ctx.Done(); return ctx.Err() })
 	runCtx, runCancel := context.WithCancel(ctx)
@@ -98,7 +97,7 @@ func TestJobSurvivesRestart(t *testing.T) {
 	runner1.Stop(ctx)
 
 	var executed int32
-	runner2 := jobs.NewRunner(queue)
+	runner2 := NewRunner(queue)
 	runner2.RegisterHandler("restart_task", func(ctx context.Context, payload []byte) error {
 		atomic.AddInt32(&executed, 1)
 		return nil

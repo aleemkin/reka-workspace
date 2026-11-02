@@ -2,9 +2,7 @@ package quota
 
 import (
 	"context"
-
 	"fmt"
-
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -59,9 +57,12 @@ func TestPostgresIndependentReplicas(t *testing.T) {
 	if admitted.Load() != 1 {
 		t.Fatalf("quota admitted %d upstream calls", admitted.Load())
 	}
-	var invocation string
-	if err = ledgers[0].db.QueryRowContext(ctx, "SELECT id FROM llm_upstream_invocations").Scan(&invocation); err != nil {
+	var invocation, outcome, tenant string
+	if err = ledgers[0].db.QueryRowContext(ctx, "SELECT id,outcome,tenant_id FROM llm_upstream_invocations").Scan(&invocation, &outcome, &tenant); err != nil {
 		t.Fatal(err)
+	}
+	if outcome != "unknown" || tenant != "owner" {
+		t.Fatalf("initial identity/outcome: %s %s", tenant, outcome)
 	}
 	// Replaying the same reservation concurrently must leave one ledger entry.
 	for i := 0; i < 20; i++ {
@@ -75,10 +76,19 @@ func TestPostgresIndependentReplicas(t *testing.T) {
 		}(i)
 	}
 	wg.Wait()
-	for _, l := range ledgers {
-		if err = l.Settle(ctx, invocation, "success", &provider.GenerateResponse{ModelName: "balanced-v1", TotalTokens: 4}); err != nil {
+	usage := &provider.GenerateResponse{ModelName: "actual", PromptTokens: 10, CandidateTokens: 2, CachedTokens: 3, ThinkingTokens: 4, TotalTokens: 16}
+	for _, ledger := range ledgers {
+		if err = ledger.Settle(ctx, invocation, "success", usage); err != nil {
 			t.Fatal(err)
 		}
+	}
+	var model string
+	var total int
+	if err = ledgers[0].db.QueryRow("SELECT actual_model,total_tokens FROM llm_upstream_invocations WHERE id=$1", invocation).Scan(&model, &total); err != nil || model != "actual" || total != 16 {
+		t.Fatalf("usage=%s/%d error=%v", model, total, err)
+	}
+	if err = ledgers[0].Settle(ctx, invocation, "failed", nil); err == nil {
+		t.Fatal("settlement conflict accepted")
 	}
 	var count int
 	if err = ledgers[0].db.QueryRowContext(ctx, "SELECT count(*) FROM llm_upstream_invocations").Scan(&count); err != nil || count != 1 {

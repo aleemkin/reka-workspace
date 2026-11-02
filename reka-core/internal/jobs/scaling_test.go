@@ -4,14 +4,11 @@ import (
 	"context"
 	"testing"
 	"time"
-
-	"github.com/aleemkin/reka-core/internal/store/system"
-	"github.com/aleemkin/reka-core/internal/store/testdb"
 )
 
 func TestScalingDemandExcludesDeferredUnfundedAndStaleWork(t *testing.T) {
-	database := testdb.Open(t)
-	repo := system.NewJobRepo(database)
+	fixture := newJobFixture(t)
+	database, repo := fixture.database, fixture.repo
 	now := time.Now().UnixMilli()
 	for _, j := range []struct {
 		id, status, blocked string
@@ -31,7 +28,7 @@ func TestScalingDemandExcludesDeferredUnfundedAndStaleWork(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	runner := NewRunner(NewJobQueue(repo))
+	runner := fixture.runner
 	stats := runner.collectScaling(context.Background())
 	if stats.demand != 2 || stats.future != 1 || stats.billing != 1 || stats.headroom != 0 {
 		t.Fatalf("unexpected pressure %+v", stats)

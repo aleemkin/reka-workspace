@@ -72,7 +72,7 @@ func TestCommercialInvalidMetadataIsDurableAndNeverChargedOrRedispatched(t *test
 				metadata["totalTokenCount"] = 34
 			}
 			var generations atomic.Int64
-			p := commercialProvider(t, l, func(w http.ResponseWriter, r *http.Request) {
+			p := testProvider(t, l, Config{}, func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				if strings.HasSuffix(r.URL.Path, ":countTokens") {
 					w.Write([]byte(`{"totalTokens":20}`))

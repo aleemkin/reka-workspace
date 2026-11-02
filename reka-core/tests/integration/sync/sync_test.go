@@ -106,15 +106,10 @@ func TestUploadPersistsRequiredJobAtomicallyAndSnapshotsMode(t *testing.T) {
 }
 
 type testSyncEnv struct {
-	db        storedb.Database
-	vaultRepo *knowledge.VaultRepo
-	noteRepo  *knowledge.NoteRepo
-	jobRepo   *system.JobRepo
-	jobQueue  *jobs.JobQueue
-	clock     *model.FakeClock
-	idGen     *model.FakeIDGen
-	vaultSvc  *vault.Service
-	syncSvc   *sync.Service
+	db       storedb.Database
+	jobQueue *jobs.JobQueue
+	vaultSvc *vault.Service
+	syncSvc  *sync.Service
 }
 
 func setupSyncTestEnv(t *testing.T) *testSyncEnv {
@@ -136,78 +131,9 @@ func setupSyncTestEnv(t *testing.T) *testSyncEnv {
 	syncSvc := sync.NewService(db, vaultRepo, noteRepo, jobQueue, idGen, clock, nil)
 
 	return &testSyncEnv{
-		db:        db,
-		vaultRepo: vaultRepo,
-		noteRepo:  noteRepo,
-		jobRepo:   jobRepo,
-		jobQueue:  jobQueue,
-		clock:     clock,
-		idGen:     idGen,
-		vaultSvc:  vaultSvc,
-		syncSvc:   syncSvc,
-	}
-}
-
-func TestSyncManifest_NewNote(t *testing.T) {
-	env := setupSyncTestEnv(t)
-	ctx := identity.WithPrincipal(context.Background(), identity.Principal{UserID: "sync-owner"})
-
-	vaultID := "v1"
-	_ = env.vaultSvc.UpsertVault(ctx, vaultID, "My Vault")
-
-	req := sync.ManifestRequest{
-		Full: true,
-		Notes: []sync.ManifestNote{
-			{Path: "physics.md", RawHash: "hash1", Mtime: 1000, Enrolled: true},
-		},
-	}
-
-	resp, err := env.syncSvc.SyncManifest(ctx, vaultID, req)
-	if err != nil {
-		t.Fatalf("SyncManifest: %v", err)
-	}
-	if len(resp.NeedUpload) != 1 || resp.NeedUpload[0] != "physics.md" {
-		t.Errorf("NeedUpload = %v, want ['physics.md']", resp.NeedUpload)
-	}
-}
-
-func TestSyncUploadNotes_Lifecycle(t *testing.T) {
-	env := setupSyncTestEnv(t)
-	ctx := identity.WithPrincipal(context.Background(), identity.Principal{UserID: "sync-owner"})
-
-	vaultID := "v1"
-	_ = env.vaultSvc.UpsertVault(ctx, vaultID, "My Vault")
-
-	items := []sync.NoteUploadItem{
-		{
-			Path:    "entropy.md",
-			Content: "# Entropy\n\nEntropy is a measure of disorder in a system.",
-			Mtime:   1000,
-		},
-	}
-
-	results, err := env.syncSvc.UploadNotes(ctx, vaultID, items)
-	if err != nil {
-		t.Fatalf("UploadNotes: %v", err)
-	}
-	if len(results) != 1 {
-		t.Fatalf("results count = %d, want 1", len(results))
-	}
-	if results[0].Status != "created" {
-		t.Errorf("status = %q, want 'created'", results[0].Status)
-	}
-
-	// Rename note
-	renameResp, err := env.syncSvc.RenameNote(ctx, vaultID, "entropy.md", "physics/entropy.md")
-	if err != nil {
-		t.Fatalf("RenameNote: %v", err)
-	}
-	if renameResp.Path != "physics/entropy.md" {
-		t.Errorf("renamed path = %q, want 'physics/entropy.md'", renameResp.Path)
-	}
-
-	// Delete note
-	if err := env.syncSvc.DeleteNote(ctx, vaultID, "physics/entropy.md"); err != nil {
-		t.Fatalf("DeleteNote: %v", err)
+		db:       db,
+		jobQueue: jobQueue,
+		vaultSvc: vaultSvc,
+		syncSvc:  syncSvc,
 	}
 }
