@@ -41,7 +41,7 @@
   "scaling_validation_passed": false,
   "host_memory_gib": 4,
   "observability": {
-    "enabled": false,
+    "mode": "none",
     "images": {
       "collector": "ghcr.io/aleemkin/reka-collector@sha256:REPLACE_WITH_DIGEST",
       "grafana": "grafana/grafana@sha256:dbbc38ea21103cefb50396340cd88afec779c7e070b0a7bf5a75b4ce46651d3f",

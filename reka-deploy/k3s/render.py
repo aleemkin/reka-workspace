@@ -151,8 +151,12 @@ def render(c, phase="runtime"):
     resources.append(r)
     resources += policies(c)
     resources += backups(c)
-    resources += observability.attach(c, resources, resource, pod)
+    resources += observability.attach(c, resources, resource, pod, public_https_egress())
     return resources
+
+
+def public_https_egress():
+    return {"to": [{"ipBlock": {"cidr": "0.0.0.0/0", "except": ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "127.0.0.0/8"]}}, {"ipBlock": {"cidr": "::/0", "except": ["fc00::/7", "fe80::/10", "::1/128"]}}], "ports": [{"protocol": "TCP", "port": 443}]}
 
 
 def policies(c):
@@ -161,7 +165,7 @@ def policies(c):
         r["apiVersion"] = "networking.k8s.io/v1"
         return r
     dns = {"to": [{"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "kube-system"}}, "podSelector": {"matchLabels": {"k8s-app": "kube-dns"}}}], "ports": [{"protocol": "UDP", "port": 53}, {"protocol": "TCP", "port": 53}]}
-    internet = {"to": [{"ipBlock": {"cidr": "0.0.0.0/0", "except": ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "127.0.0.0/8"]}}, {"ipBlock": {"cidr": "::/0", "except": ["fc00::/7", "fe80::/10", "::1/128"]}}], "ports": [{"protocol": "TCP", "port": 443}]}
+    internet = public_https_egress()
     def peer(role, port, field):
         return {field: [{"podSelector": {"matchLabels": {"app": "reka-" + role}}}], "ports": [{"protocol": "TCP", "port": port}]}
     pg = {"to": [{"ipBlock": {"cidr": c.get("postgres_host", "10.10.0.1") + "/32"}}], "ports": [{"protocol": "TCP", "port": 5432}]}

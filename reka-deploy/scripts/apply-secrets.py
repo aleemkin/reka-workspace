@@ -22,6 +22,17 @@ def obj(name, data, kind="Secret"):
     return result
 
 
+def cloud_authorization(directory):
+    path = directory / "telemetry-cloud-authorization"
+    if not path.exists() and not path.is_symlink():
+        return None
+    value = read(path)
+    value = value.removesuffix(b"\r\n") if value.endswith(b"\r\n") else value.removesuffix(b"\n")
+    if not value.strip() or any(character < 32 or character > 126 for character in value):
+        raise ValueError("cloud telemetry authorization must be a nonempty printable single-line header")
+    return obj("reka-telemetry-cloud", {"authorization": value})
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--directory", type=Path, required=True)
@@ -34,6 +45,9 @@ def main():
         objects.append(obj("reka-" + role + "-tls", {"tls.crt": read(d / "pki" / role / "tls.crt"), "tls.key": read(d / "pki" / role / "tls.key"), "ca.crt": ca}))
     if (d / "grafana-admin-password").exists():
         objects.append(obj("reka-grafana", {"admin-password": read(d / "grafana-admin-password").strip()}))
+    cloud_secret = cloud_authorization(d)
+    if cloud_secret is not None:
+        objects.append(cloud_secret)
     objects.append(obj("reka-ca", {"ca.crt": ca}, "ConfigMap"))
     password = read(d / "database-password").decode().strip()
     if len(password) < 32:

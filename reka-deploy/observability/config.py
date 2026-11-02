@@ -41,11 +41,24 @@ def agent():
             "service": {"extensions": ["file_storage"], "telemetry": telemetry(), "pipelines": {signal: {"receivers": ["file_log" if signal == "logs" else "otlp"], "processors": ["memory_limiter"] + (["filter/private_events"] if signal == "traces" else []) + ["transform/privacy", "batch"], "exporters": ["otlp_http"]} for signal in ("traces", "logs")}}}
 
 
-def gateway():
-    return {"receivers": {"otlp": {"protocols": {"http": {"endpoint": "0.0.0.0:4318", "max_request_body_size": 4194304, "read_timeout": "5s", "write_timeout": "5s", "tls": {"cert_file": "/etc/rpc/tls.crt", "key_file": "/etc/rpc/tls.key", "client_ca_file": "/etc/rpc/ca.crt", "min_version": "1.3"}}}}},
+def gateway(cloud_endpoint=None):
+    settings = {"receivers": {"otlp": {"protocols": {"http": {"endpoint": "0.0.0.0:4318", "max_request_body_size": 4194304, "read_timeout": "5s", "write_timeout": "5s", "tls": {"cert_file": "/etc/rpc/tls.crt", "key_file": "/etc/rpc/tls.key", "client_ca_file": "/etc/rpc/ca.crt", "min_version": "1.3"}}}}},
             "processors": {"memory_limiter": {"check_interval": "1s", "limit_mib": 192, "spike_limit_mib": 48}, "batch": {"timeout": "2s", "send_batch_size": 256, "send_batch_max_size": 512}},
             "exporters": {"otlp_http/tempo": {"endpoint": "http://reka-tempo:4318", **queue()}, "otlp_http/loki": {"endpoint": "http://reka-loki:3100/otlp", **queue()}},
             "service": {"telemetry": telemetry(), "pipelines": {"traces": {"receivers": ["otlp"], "processors": ["memory_limiter", "batch"], "exporters": ["otlp_http/tempo"]}, "logs": {"receivers": ["otlp"], "processors": ["memory_limiter", "batch"], "exporters": ["otlp_http/loki"]}}}}
+    if cloud_endpoint is not None:
+        settings["exporters"] = {"otlp_http/cloud": {
+            "endpoint": cloud_endpoint,
+            "headers": {"Authorization": "${env:OTEL_CLOUD_AUTHORIZATION}"},
+            "tls": {"min_version": "1.2"}, **queue()}}
+        # Reapply the sidecar allowlist at the external trust boundary.
+        settings["processors"].update({
+            "filter/private_events": {"error_mode": "propagate", "trace_conditions": [{"context": "spanevent", "conditions": ["true"]}]},
+            "transform/privacy": privacy()})
+        for signal, pipeline in settings["service"]["pipelines"].items():
+            pipeline["processors"] = ["memory_limiter"] + (["filter/private_events"] if signal == "traces" else []) + ["transform/privacy", "batch"]
+            pipeline["exporters"] = ["otlp_http/cloud"]
+    return settings
 
 
 def datasources():

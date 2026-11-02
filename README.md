@@ -52,3 +52,9 @@ bin/reka-commerce db activate
 All commands read `DATABASE_URL`. Startup rejects absent or incompatible schema versions. The Kubernetes initialization Job runs the same sequence before runtime Deployments. SQLite, legacy database import, native Whisper, inference Unix sockets, LAN signaling and automatic public certificate generation are retired. Telemetry still uses its Unix socket, and Core retains bounded FFmpeg/audio preprocessing.
 
 Read [architecture](reka-deploy/docs/ARCHITECTURE.md) for transaction boundaries, task versioning and timeout policy, and [deployment](reka-deploy/README.md) for operator instructions. Billing defaults to shadow mode and automatic scaling remains opt-in. `make standalone-check` checks a copied workspace; `make release-artifacts` builds local archives without publishing them.
+
+Deployment observability uses `observability.mode`: `none` (default, 4 GiB),
+`local` (8 GiB, self-hosted Tempo/Loki/Grafana), or `cloud` (4 GiB, Collector
+sidecars and gateway exporting scrubbed traces/logs to an external SaaS).
+See [telemetry setup](reka-deploy/observability/README.md) for endpoint and secret
+configuration.

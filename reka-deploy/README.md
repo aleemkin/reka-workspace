@@ -1,7 +1,8 @@
 # Standalone K3s deployment
 
 The base deployment targets a Linux VPS with approximately two vCPUs and
-4 GiB RAM; the optional local observability profile requires at least 8 GiB.
+4 GiB RAM. `observability.mode` defaults to `none`; `cloud` also supports the
+4-GiB host, while `local` requires at least 8 GiB.
 The bootstrap supports Ubuntu 24.04 on AMD64 or ARM64. It uses one node with ordinary always-on PostgreSQL on that host.
 Application services are separate pods; no local Whisper model is installed.
 All Kubernetes Services are private. Public traffic arrives only through an
@@ -30,7 +31,12 @@ editor; do not put tokens in command arguments or chat. Set:
 - `release.json`: Cloudflare account ID, locally managed tunnel UUID, Gemini
   project/model IDs, merchant name when accepting payments, and actual image digests.
 - `grafana-admin-password`: generated private Grafana administrator password for
-  the optional local observability profile.
+  `observability.mode="local"`.
+- `telemetry-cloud-authorization`: for `observability.mode="cloud"`, a private
+  `0600` file containing the provider's complete Authorization header value
+  (for example, `Basic <base64(instance-id:token)>`). Follow the
+  [cloud telemetry setup](observability/README.md#enable-cloud-storage-in-k3s);
+  keep the credential out of release JSON.
 - `workers-ai-token`: an account-scoped token with Workers AI run permission.
 - `llm.json`: Gemini key(s) for the configured project.
 - `core.json`: Google OAuth client and exact callback
@@ -61,8 +67,9 @@ python3 reka-deploy/scripts/build-images.py --tag workspace
 
 Publishing is explicit (`--push`) and requires your registry login. Copy the
 returned immutable application coordinates into `release.json` and the Collector
-coordinate into `observability.images.collector`. Independently pin cloudflared,
-Grafana, Tempo and Loki by digest. No deployment accepts mutable tags.
+coordinate into `observability.images.collector` for `local` or `cloud`.
+Independently pin cloudflared by digest. `local` additionally requires pinned
+Grafana, Tempo and Loki images. No deployment accepts mutable tags.
 
 The included `.github/workflows/ci.yaml` and release workflow operate after this
 workspace becomes the repository root. During staging, run the Make targets and stack test locally;
@@ -161,11 +168,24 @@ CPU HPA manifests are optional and disabled initially. The renderer also require
 two-replica load/failure tests show a useful improvement within provider quotas,
 audio admission and node resources. Do not scale individual components to zero.
 
-The included [OpenTelemetry/Grafana profile](observability/README.md) adds local
-Tempo and Loki, provisioned dashboards, correlation links and log-based alerts.
-Set `observability.enabled=true`, pin its four images and declare accurate
-`host_memory_gib` (at least 8). On the 4-GiB base host it remains disabled.
-Prometheus is excluded, and metrics export/storage is deliberately deferred.
+Choose the [OpenTelemetry mode](observability/README.md) in the release JSON and
+declare accurate `host_memory_gib`:
+
+- `none` (default): the existing 4-GiB deployment without telemetry components.
+- `local`: at least 8 GiB, with Collector sidecars/gateway, local Tempo, Loki and
+  Grafana, provisioned dashboards, correlation links and log-based alerts. Pin
+  all four observability images.
+- `cloud`: at least 4 GiB, with Collector sidecars/gateway forwarding PII-scrubbed
+  traces/logs to an external HTTPS OTLP/HTTP endpoint. Pin only the Collector
+  image, set `observability.cloud.endpoint`, and apply the protected cloud
+  authorization file. Local Tempo, Loki and Grafana resources are omitted;
+  retention, dashboards and alerts belong to the provider account.
+
+Replace the former `observability.enabled=false/true` with `mode="none"/"local"`.
+Metrics export/storage remains deferred in both telemetry modes. When changing
+an existing deployment, follow the [mode-switch cleanup](observability/README.md#change-modes-on-an-existing-cluster):
+`kubectl apply` alone leaves omitted backend workloads running. Storage deletion
+remains an explicit operator decision.
 
 Kubernetes log rotation is bounded. An hourly watchdog fails overdue backup/recovery checks and can notify a protected
 HTTPS destination from `.secrets/backup-alert-url`. External uptime checks and
@@ -173,7 +193,7 @@ that notification route must be configured before paid launch.
 
 Renew workload certificates **before their three-month expiry** using
 `go run ./reka-platform/cmd/pki --out .secrets/pki --renew`, apply secrets, and roll
-the four application deployments and `reka-telemetry` when enabled. Install the renewed PostgreSQL certificate/key on the node
+the four application deployments and `reka-telemetry` in `local` or `cloud`. Install the renewed PostgreSQL certificate/key on the node
 and reload PostgreSQL as well. Preserve the CA, repository password, checkpoint
 key, gateway credentials and release manifests in your separate secret recovery
 process; database snapshots do not replace those secrets.
