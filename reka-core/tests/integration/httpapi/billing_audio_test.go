@@ -6,9 +6,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"math"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -23,14 +21,10 @@ import (
 	"github.com/aleemkin/reka-core/internal/service/billing"
 	"github.com/aleemkin/reka-core/internal/speech"
 	"github.com/aleemkin/reka-core/internal/speech/asr"
-	"github.com/aleemkin/reka-core/internal/speech/audio"
-	storeAuth "github.com/aleemkin/reka-core/internal/store/auth"
-	"github.com/aleemkin/reka-core/internal/store/cognitive"
-	"github.com/aleemkin/reka-core/internal/store/curriculum"
-	"github.com/aleemkin/reka-core/internal/store/knowledge"
 	"github.com/aleemkin/reka-core/internal/store/practice"
 	"github.com/aleemkin/reka-core/internal/store/system"
 	"github.com/aleemkin/reka-core/internal/store/testdb"
+	"github.com/aleemkin/reka-core/internal/testkit"
 )
 
 type countedReader struct {
@@ -41,14 +35,16 @@ type countedReader struct {
 func (r *countedReader) Read(p []byte) (int, error) { r.reads++; return r.Reader.Read(p) }
 
 func TestHostedPracticeReservesBeforeBodyAndTransfersAfterASR(t *testing.T) {
-	if os.Getenv("REKA_TEST_POSTGRES_DSN") == "" {
-		t.Fatal("REKA_TEST_POSTGRES_DSN is required")
-	}
 	database := testdb.Open(t)
-	ctx := context.Background()
-	vaults := knowledge.NewVaultRepo(database)
-	authSvc := auth.NewService(storeAuth.NewAuthRepo(database), vaults, nil, model.NewULIDGen(), model.RealClock{})
-	user, token, err := authSvc.CreateUserWithToken(ctx, "practice@example.test", "Practice", "test")
+	fixture := testkit.NewLearning(t, database)
+	fixture.Attempt.ID = "attempt"
+	fixture.Attempt.FeedbackMode = "immediate"
+	fixture.Attempt.PipelineState = "awaiting_input"
+	fixture.Attempt.Transcript, fixture.Attempt.SpeechMeta = nil, nil
+	fixture.BuildAttempt()
+	ctx, user := fixture.Context, fixture.User
+	authSvc := auth.NewService(fixture.Store.Auth(), fixture.Store.Vaults(), nil, model.NewULIDGen(), model.RealClock{})
+	token, _, err := authSvc.CreateAPIToken(ctx, user.ID, "test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,26 +58,7 @@ func TestHostedPracticeReservesBeforeBodyAndTransfersAfterASR(t *testing.T) {
 	if err = engine.SetRecoveryGate(ctx, true, true); err != nil {
 		t.Fatal(err)
 	}
-	if err = vaults.UpsertVaultWithUser(ctx, "vault", user.ID, "Practice", 1000); err != nil {
-		t.Fatal(err)
-	}
-	if err = knowledge.NewNoteRepo(database).UpsertNote(ctx, &knowledge.Note{ID: "note", VaultID: "vault", Path: "Practice.md", Title: "Practice", Lifecycle: "active", KnowledgeState: "unseen", Importance: "core", LastSeenAt: 1000, UpdatedAt: 1000}); err != nil {
-		t.Fatal(err)
-	}
-	if err = cognitive.NewConceptRepo(database).UpsertConcept(ctx, &cognitive.Concept{ID: "concept", NoteID: "note", Key: "concept", Status: "active", CreatedAt: 1000, UpdatedAt: 1000}); err != nil {
-		t.Fatal(err)
-	}
-	questions := curriculum.NewQuestionRepo(database)
-	if err = questions.InsertQuestion(ctx, &curriculum.Question{ID: "question", VaultID: "vault", PrimaryConceptID: "concept", QType: "explain", Status: "active", CreatedAt: 1000}); err != nil {
-		t.Fatal(err)
-	}
-	if err = questions.InsertQuestionVersion(ctx, &curriculum.QuestionVersion{ID: "question-version", QuestionID: "question", Version: 1, QuestionText: "Explain.", ExpectedAnswer: "Answer.", Rubric: "[]", ConceptVersionIDs: "[]", CreatedAt: 1000}); err != nil {
-		t.Fatal(err)
-	}
-	attempts := practice.NewAttemptRepo(database)
-	if err = attempts.InsertAttempt(ctx, &practice.Attempt{ID: "attempt", VaultID: "vault", NoteID: "note", ConceptID: "concept", QuestionVersionID: "question-version", InputMode: "voice", FeedbackMode: "immediate", PipelineState: "awaiting_input", Rev: 1, CreatedAt: 1000}); err != nil {
-		t.Fatal(err)
-	}
+	attempts := fixture.Store.Attempts()
 	queue := jobs.NewJobQueue(system.NewJobRepo(database))
 	queue.SetModelProfiles(map[string]string{"balanced": "gemini-test"})
 	queue.Commerce = engine
@@ -107,14 +84,7 @@ func TestHostedPracticeReservesBeforeBodyAndTransfersAfterASR(t *testing.T) {
 	if err = engine.Adjust(ctx, user.ID, "initial-balance", commerce.UnitsPerINR, "test funding"); err != nil {
 		t.Fatal(err)
 	}
-	samples := make([]float32, 16000)
-	for i := 2000; i < 14000; i++ {
-		samples[i] = float32(.5 * math.Sin(2*math.Pi*440*float64(i)/16000))
-	}
-	wav, err := audio.EncodeWAV(samples, 16000)
-	if err != nil {
-		t.Fatal(err)
-	}
+	wav := toneWAV(t)
 	if w := request("/api/v1/attempts/attempt/audio", bytes.NewReader(wav)); w.Code != 500 || strings.Contains(w.Body.String(), "private provider") {
 		t.Fatalf("ASR failure leaked or accepted: %d %s", w.Code, w.Body.String())
 	}

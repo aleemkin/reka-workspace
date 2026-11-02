@@ -8,19 +8,18 @@ import (
 	"github.com/aleemkin/reka-core/internal/domain/model"
 	"github.com/aleemkin/reka-core/internal/identity"
 	"github.com/aleemkin/reka-core/internal/service/vault"
-	storeAuth "github.com/aleemkin/reka-core/internal/store/auth"
 	"github.com/aleemkin/reka-core/internal/store/knowledge"
 	"github.com/aleemkin/reka-core/internal/store/testdb"
+	"github.com/aleemkin/reka-core/internal/testkit"
 )
 
 func TestVaultPrincipalOwnershipAndUpsertIsolation(t *testing.T) {
 	database := testdb.Open(t)
 	repo := knowledge.NewVaultRepo(database)
-	authRepo := storeAuth.NewAuthRepo(database)
 	for _, id := range []string{"owner", "other"} {
-		if err := authRepo.CreateUser(context.Background(), &storeAuth.User{ID: id, GoogleID: id, Email: id + "@local"}); err != nil {
-			t.Fatal(err)
-		}
+		fixture := testkit.NewLearning(t, database)
+		fixture.User.ID = id
+		fixture.BuildUser()
 	}
 	svc := vault.NewService(repo, model.RealClock{})
 	owner := identity.WithPrincipal(context.Background(), identity.Principal{UserID: "owner"})

@@ -3,7 +3,6 @@ package jobs
 import (
 	"bytes"
 	"context"
-	"os"
 	"testing"
 
 	commerce "github.com/aleemkin/reka-commerce/accounting"
@@ -14,9 +13,6 @@ import (
 )
 
 func TestQueuedCommercialEraAndDescendantTariffRemainImmutable(t *testing.T) {
-	if os.Getenv("REKA_TEST_POSTGRES_DSN") == "" {
-		t.Fatal("REKA_TEST_POSTGRES_DSN is required")
-	}
 	database := testdb.Open(t)
 	ctx := context.Background()
 	fixture := testkit.NewLearning(t, database)

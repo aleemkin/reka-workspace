@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
-	"net/url"
-	"os"
 	"testing"
 
 	"github.com/aleemkin/reka-commerce/migrations"
@@ -19,14 +17,7 @@ func testRate() RateCard {
 
 func testEngine(t *testing.T) *Engine {
 	t.Helper()
-	db, _ := testdb.Open(t)
-	if err := migrations.Apply(context.Background(), db); err != nil {
-		t.Fatal(err)
-	}
-	e, err := New(context.Background(), db, Config{Mode: ModeOff, CheckpointKey: bytes.Repeat([]byte{1}, 32), Rates: []RateCard{testRate()}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e, _ := engineFixture(t, Config{Mode: ModeOff, CheckpointKey: bytes.Repeat([]byte{1}, 32), Rates: []RateCard{testRate()}})
 	e.cfg.Mode = ModeEnforced
 	return e
 }
@@ -74,39 +65,22 @@ func invariants(t *testing.T, e *Engine) {
 
 func postgresEngine(t *testing.T) (*Engine, string) {
 	t.Helper()
-	dsn := os.Getenv("COMMERCE_TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Fatal("COMMERCE_TEST_DATABASE_URL is required")
+	e, dsn := engineFixture(t, Config{Mode: ModeEnforced, RequireRecoveryGate: true, Models: []string{"model"}, CheckpointKey: bytes.Repeat([]byte{2}, 32), Rates: []RateCard{testRate()}})
+	if err := e.SetRecoveryGate(context.Background(), true, true); err != nil {
+		t.Fatal(err)
 	}
-	admin, err := sql.Open("pgx", dsn)
+	return e, dsn
+}
+
+func engineFixture(t *testing.T, config Config) (*Engine, string) {
+	t.Helper()
+	pool, dsn := testdb.Open(t)
+	if err := migrations.Apply(context.Background(), pool); err != nil {
+		t.Fatal(err)
+	}
+	engine, err := New(context.Background(), pool, config)
 	if err != nil {
 		t.Fatal(err)
 	}
-	schema := "commerce_test_" + uid()
-	if _, err = admin.Exec("CREATE SCHEMA " + schema); err != nil {
-		t.Fatal(err)
-	}
-	u, err := url.Parse(dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	q := u.Query()
-	q.Set("search_path", schema)
-	u.RawQuery = q.Encode()
-	db, err := sql.Open("pgx", u.String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close(); admin.Exec("DROP SCHEMA " + schema + " CASCADE"); admin.Close() })
-	if err := migrations.Apply(context.Background(), db); err != nil {
-		t.Fatal(err)
-	}
-	e, err := New(context.Background(), db, Config{Mode: ModeEnforced, RequireRecoveryGate: true, Models: []string{"model"}, CheckpointKey: bytes.Repeat([]byte{2}, 32), Rates: []RateCard{testRate()}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = e.SetRecoveryGate(context.Background(), true, true); err != nil {
-		t.Fatal(err)
-	}
-	return e, u.String()
+	return engine, dsn
 }

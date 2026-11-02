@@ -51,6 +51,11 @@ type httpFixture struct {
 
 func newHTTPFixture(t *testing.T) *httpFixture {
 	t.Helper()
+	return newHTTPFixtureWithOAuth(t, nil)
+}
+
+func newHTTPFixtureWithOAuth(t *testing.T, oauth auth.GoogleClient) *httpFixture {
+	t.Helper()
 	ctx := context.Background()
 	serverID := "01JABCD1234567890ABCDEF012"
 
@@ -58,7 +63,7 @@ func newHTTPFixture(t *testing.T) *httpFixture {
 
 	clock := model.RealClock{}
 	idGen := model.NewULIDGen()
-	authSvc := auth.NewService(storeAuth.NewAuthRepo(db), knowledge.NewVaultRepo(db), nil, idGen, clock)
+	authSvc := auth.NewService(storeAuth.NewAuthRepo(db), knowledge.NewVaultRepo(db), oauth, idGen, clock)
 	user, token, err := authSvc.CreateUserWithToken(ctx, "api@local", "API", "test")
 	if err != nil {
 		t.Fatal(err)
@@ -99,20 +104,19 @@ func newHTTPFixture(t *testing.T) *httpFixture {
 		Host:             "127.0.0.1",
 		StartTime:        time.Now(),
 		SpeechService:    speechSvc,
+		ASRURL:           "http://localhost:8178",
 		VaultService:     vaultSvc,
 		SyncService:      syncSvc,
 		PracticeService:  practiceSvc,
 		AttemptService:   attemptSvc,
 	})
 
-	doReq := func(method, path string, body []byte, auth bool) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(method, path, bytes.NewReader(body))
-		if auth {
-			req.Header.Set("Authorization", "Bearer "+token)
+	doReq := func(method, path string, body []byte, authenticated bool) *httptest.ResponseRecorder {
+		bearer := ""
+		if authenticated {
+			bearer = token
 		}
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-		return rec
+		return requestWithToken(router, method, path, body, bearer)
 	}
 
 	return &httpFixture{ctx: ctx, clock: clock, router: router, token: token, doRequest: doReq,
@@ -145,4 +149,14 @@ func (fixture *httpFixture) evaluate(t *testing.T, attemptID string) *storepract
 		t.Fatalf("schedule: %+v %v", schedule, err)
 	}
 	return evaluation
+}
+
+func requestWithToken(router http.Handler, method, path string, body []byte, token string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, path, bytes.NewReader(body))
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	return rec
 }

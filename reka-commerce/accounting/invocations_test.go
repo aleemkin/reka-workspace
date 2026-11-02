@@ -88,26 +88,32 @@ func TestUnknownExpiryMissingUsageAndLateEvidence(t *testing.T) {
 }
 
 func TestInvocationSettlementUsesAdmissionModeSnapshot(t *testing.T) {
-	ctx := context.Background()
-	e := testEngine(t)
-	fund(t, e, "owner", "fund", 10000)
-	if err := reserve(e, invocation("enforced")); err != nil {
-		t.Fatal(err)
+	for _, scenario := range []struct {
+		admitted, settled string
+		charge            int64
+	}{
+		{ModeEnforced, ModeEnforced, 8125},
+		{ModeEnforced, ModeShadow, 8125},
+		{ModeShadow, ModeEnforced, 0},
+		{ModeShadow, ModeShadow, 0},
+	} {
+		t.Run(scenario.admitted+" to "+scenario.settled, func(t *testing.T) {
+			ctx := context.Background()
+			engine := testEngine(t)
+			fund(t, engine, "owner", "fund", 10000)
+			engine.cfg.Mode = scenario.admitted
+			if err := reserve(engine, invocation("snapshot")); err != nil {
+				t.Fatal(err)
+			}
+			engine.cfg.Mode = scenario.settled
+			if err := settle(engine, "snapshot", "success", measured()); err != nil {
+				t.Fatal(err)
+			}
+			balance, err := engine.Balance(ctx, "owner")
+			if err != nil || balance.BalanceUnits != 10000*UnitsPerPaise-scenario.charge || balance.ReservedUnits != 0 {
+				t.Fatalf("balance=%+v charge=%d error=%v", balance, scenario.charge, err)
+			}
+			invariants(t, engine)
+		})
 	}
-	e.cfg.Mode = ModeShadow
-	if err := settle(e, "enforced", "success", measured()); err != nil {
-		t.Fatal(err)
-	}
-	if err := reserve(e, invocation("shadow")); err != nil {
-		t.Fatal(err)
-	}
-	e.cfg.Mode = ModeEnforced
-	if err := settle(e, "shadow", "success", measured()); err != nil {
-		t.Fatal(err)
-	}
-	b, _ := e.Balance(ctx, "owner")
-	if b.BalanceUnits != 10000*UnitsPerPaise-8125 || b.ReservedUnits != 0 {
-		t.Fatal(b)
-	}
-	invariants(t, e)
 }

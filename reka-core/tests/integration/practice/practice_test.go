@@ -1,45 +1,19 @@
 package practice_test
 
 import (
-	"context"
 	"testing"
-	"time"
 
-	"github.com/aleemkin/reka-core/internal/domain/model"
-	"github.com/aleemkin/reka-core/internal/identity"
 	"github.com/aleemkin/reka-core/internal/service/practice"
 	"github.com/aleemkin/reka-core/internal/service/vault"
-	storeAuth "github.com/aleemkin/reka-core/internal/store/auth"
-	"github.com/aleemkin/reka-core/internal/store/curriculum"
-	"github.com/aleemkin/reka-core/internal/store/knowledge"
-	storepractice "github.com/aleemkin/reka-core/internal/store/practice"
 	"github.com/aleemkin/reka-core/internal/store/testdb"
+	"github.com/aleemkin/reka-core/internal/testkit"
 )
 
 func TestPracticeService(t *testing.T) {
 
-	db := testdb.Open(t)
-
-	clock := model.NewFakeClock(time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC))
-	vaultRepo := knowledge.NewVaultRepo(db)
-	practiceRepo := storepractice.NewPracticeRepo(db)
-	questionRepo := curriculum.NewQuestionRepo(db)
-	attemptRepo := storepractice.NewAttemptRepo(db)
-	reviewRepo := storepractice.NewReviewLogRepo(db)
-	vaultLock := vault.NewLockManager()
-
-	vaultSvc := vault.NewService(vaultRepo, clock)
-	ctx := identity.WithPrincipal(context.Background(), identity.Principal{UserID: "practice-owner"})
-	if err := storeAuth.NewAuthRepo(db).CreateUser(ctx, &storeAuth.User{ID: "practice-owner", GoogleID: "practice-owner", Email: "practice@local"}); err != nil {
-		t.Fatal(err)
-	}
-
-	vaultID := "v1"
-	if err := vaultSvc.UpsertVault(ctx, vaultID, "Practice Vault"); err != nil {
-		t.Fatal(err)
-	}
-
-	practiceSvc := practice.NewService(practiceRepo, questionRepo, attemptRepo, vaultRepo, reviewRepo, vaultLock)
+	fixture := testkit.NewLearning(t, testdb.Open(t)).BuildVault()
+	ctx, vaultID, repositories := fixture.Context, fixture.Vault.ID, fixture.Store
+	practiceSvc := practice.NewService(repositories.Practice(), repositories.Questions(), repositories.Attempts(), repositories.Vaults(), repositories.ReviewLogs(), vault.NewLockManager())
 
 	// Summary on empty vault
 	summary, err := practiceSvc.GetSummary(ctx, vaultID)

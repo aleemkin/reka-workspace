@@ -1,98 +1,23 @@
 package reconcile_test
 
 import (
-	"context"
 	"testing"
-	"time"
 
 	"github.com/aleemkin/reka-core/internal/domain/model"
 	"github.com/aleemkin/reka-core/internal/domain/notes"
-	"github.com/aleemkin/reka-core/internal/identity"
 	"github.com/aleemkin/reka-core/internal/jobs"
 	"github.com/aleemkin/reka-core/internal/service/reconcile"
-	"github.com/aleemkin/reka-core/internal/service/vault"
-	"github.com/aleemkin/reka-core/internal/store/auth"
-	"github.com/aleemkin/reka-core/internal/store/cognitive"
-	storedb "github.com/aleemkin/reka-core/internal/store/db"
-	"github.com/aleemkin/reka-core/internal/store/knowledge"
-	"github.com/aleemkin/reka-core/internal/store/system"
 	"github.com/aleemkin/reka-core/internal/store/testdb"
+	"github.com/aleemkin/reka-core/internal/testkit"
 )
 
-type testReconcileEnv struct {
-	db        storedb.Database
-	vaultRepo *knowledge.VaultRepo
-	noteRepo  *knowledge.NoteRepo
-	jobRepo   *system.JobRepo
-	jobQueue  *jobs.JobQueue
-	clock     *model.FakeClock
-	idGen     *model.FakeIDGen
-	vaultSvc  *vault.Service
-}
-
-func setupReconcileTestEnv(t *testing.T) *testReconcileEnv {
-	t.Helper()
-
-	db := testdb.Open(t)
-
-	if err := auth.NewAuthRepo(db).CreateUser(context.Background(), &auth.User{ID: "test-owner", GoogleID: "test-owner-sub", Email: "owner@example.com"}); err != nil {
-		t.Fatal(err)
-	}
-	vaultRepo := knowledge.NewVaultRepo(db)
-	noteRepo := knowledge.NewNoteRepo(db)
-	jobRepo := system.NewJobRepo(db)
-	jobQueue := jobs.NewJobQueue(jobRepo)
-	clock := model.NewFakeClock(time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC))
-	idGen := model.NewFakeIDGen("test-recon-")
-
-	vaultSvc := vault.NewService(vaultRepo, clock)
-
-	return &testReconcileEnv{
-		db:        db,
-		vaultRepo: vaultRepo,
-		noteRepo:  noteRepo,
-		jobRepo:   jobRepo,
-		jobQueue:  jobQueue,
-		clock:     clock,
-		idGen:     idGen,
-		vaultSvc:  vaultSvc,
-	}
-}
-
 func TestReconciliationService(t *testing.T) {
-	env := setupReconcileTestEnv(t)
-	ctx := identity.WithPrincipal(context.Background(), identity.Principal{UserID: "test-owner"})
-	vaultID := "v1"
-	_ = env.vaultSvc.UpsertVault(ctx, vaultID, "Vault")
-
-	conceptRepo := cognitive.NewConceptRepo(env.db)
-	reconSvc := reconcile.NewService(
-		env.db,
-		conceptRepo,
-		env.noteRepo,
-		env.jobQueue,
-		env.idGen,
-		env.clock,
-		nil,
-	)
-
-	// 1. Create a note
-	noteID := env.idGen.NewID()
-	note := &knowledge.Note{
-		ID:             noteID,
-		VaultID:        vaultID,
-		Path:           "Biology/Cells.md",
-		Title:          "Cell Biology",
-		Lifecycle:      string(model.LifecycleActive),
-		Enrolled:       true,
-		KnowledgeState: string(model.KnowledgeUnseen),
-		Importance:     string(model.ImportanceCore),
-		LastSeenAt:     env.clock.Now().UnixMilli(),
-		UpdatedAt:      env.clock.Now().UnixMilli(),
-	}
-	if err := env.noteRepo.UpsertNote(ctx, note); err != nil {
-		t.Fatalf("UpsertNote: %v", err)
-	}
+	database := testdb.Open(t)
+	fixture := testkit.NewLearning(t, database).BuildNote()
+	ctx, noteID := fixture.Context, fixture.Note.ID
+	conceptRepo := fixture.Store.Concepts()
+	reconSvc := reconcile.NewService(database, conceptRepo, fixture.Store.Notes(),
+		jobs.NewJobQueue(fixture.Store.Jobs()), model.NewULIDGen(), model.RealClock{}, nil)
 
 	// 2. Initial extraction with 2 concepts
 	initialExtracted := []notes.ExtractedConceptInfo{

@@ -1,16 +1,14 @@
 package vault_test
 
 import (
-	"context"
 	"testing"
 	"time"
 
 	"github.com/aleemkin/reka-core/internal/domain/model"
-	"github.com/aleemkin/reka-core/internal/identity"
 	"github.com/aleemkin/reka-core/internal/service/vault"
-	storeAuth "github.com/aleemkin/reka-core/internal/store/auth"
 	"github.com/aleemkin/reka-core/internal/store/knowledge"
 	"github.com/aleemkin/reka-core/internal/store/testdb"
+	"github.com/aleemkin/reka-core/internal/testkit"
 )
 
 func TestVaultService(t *testing.T) {
@@ -20,10 +18,8 @@ func TestVaultService(t *testing.T) {
 	clock := model.NewFakeClock(time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC))
 	vaultRepo := knowledge.NewVaultRepo(db)
 	svc := vault.NewService(vaultRepo, clock)
-	ctx := identity.WithPrincipal(context.Background(), identity.Principal{UserID: "initial-owner"})
-	if err := storeAuth.NewAuthRepo(db).CreateUser(ctx, &storeAuth.User{ID: "initial-owner", GoogleID: "initial-owner", Email: "initial@local"}); err != nil {
-		t.Fatal(err)
-	}
+	owner := testkit.NewLearning(t, db).BuildUser()
+	ctx := owner.Context
 
 	vaultID := "v1"
 	if err := svc.UpsertVault(ctx, vaultID, "Main Vault"); err != nil {
@@ -58,19 +54,10 @@ func TestVaultService(t *testing.T) {
 	}
 
 	// Test user-scoped operations
-	authRepo := storeAuth.NewAuthRepo(db)
-	userID := "user_alex"
-	if err := authRepo.CreateUser(ctx, &storeAuth.User{
-		ID:        userID,
-		GoogleID:  "sub_alex",
-		Email:     "alex@reka.local",
-		CreatedAt: clock.Now().UnixMilli(),
-		UpdatedAt: clock.Now().UnixMilli(),
-	}); err != nil {
-		t.Fatalf("CreateUser: %v", err)
-	}
+	alex := testkit.NewLearning(t, db).BuildUser()
+	userID := alex.User.ID
+	ctx = alex.Context
 
-	ctx = identity.WithPrincipal(context.Background(), identity.Principal{UserID: userID})
 	vaultID2 := "v2_alex"
 	if err := svc.UpsertVaultWithUser(ctx, vaultID2, userID, "Alex's Vault"); err != nil {
 		t.Fatalf("UpsertVaultWithUser: %v", err)

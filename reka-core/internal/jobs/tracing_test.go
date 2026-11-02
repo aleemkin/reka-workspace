@@ -12,9 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aleemkin/reka-core/internal/jobs"
-
-	"github.com/aleemkin/reka-core/internal/store/system"
 	"github.com/aleemkin/reka-platform/telemetry"
 	"github.com/aleemkin/reka-platform/transport"
 	"github.com/aleemkin/reka-platform/transport/testkit"
@@ -86,9 +83,8 @@ func TestRequestJobHTTPAndGRPCTrace(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer rpc.Close()
-	database := setupTestDB(t)
-	queue := jobs.NewJobQueue(system.NewJobRepo(database))
-	runner := jobs.NewRunner(queue)
+	fixture := newJobFixture(t)
+	queue, runner := fixture.queue, fixture.runner
 	processed := make(chan error, 1)
 	runner.RegisterHandler("trace_fixture", func(ctx context.Context, _ []byte) error {
 		request, _ := http.NewRequestWithContext(ctx, "GET", sidecar.URL+"/healthz", nil)

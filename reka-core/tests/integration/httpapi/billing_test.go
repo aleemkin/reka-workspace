@@ -46,7 +46,11 @@ func TestBillingBrowserSessionAndOAuthIntent(t *testing.T) {
 			r.Header.Set("X-CSRF-Token", csrf)
 		}
 		if bearer != "" {
-			r.Header.Set("Authorization", "Bearer "+bearer)
+			if strings.TrimSpace(bearer) == "" {
+				r.Header.Set("Authorization", bearer)
+			} else {
+				r.Header.Set("Authorization", "Bearer "+bearer)
+			}
 		}
 		for _, c := range cookies {
 			r.AddCookie(c)
@@ -60,33 +64,31 @@ func TestBillingBrowserSessionAndOAuthIntent(t *testing.T) {
 		t.Fatal(e)
 	}
 	cookies := []*http.Cookie{{Name: "__Host-reka_billing", Value: session}, {Name: "__Host-reka_billing_csrf", Value: csrf}}
-	if w := request("GET", "/api/v1/billing/balance", "", "", nil, "", ""); w.Code != 401 || w.Header().Get("Cache-Control") != "no-store" {
-		t.Fatalf("uncached authentication response: %d %+v", w.Code, w.Header())
-	}
-	if w := request("GET", "/api/v1/billing/balance", "", "", cookies, "", ""); w.Code != 200 || strings.Contains(w.Body.String(), session) {
-		t.Fatalf("%d %s", w.Code, w.Body.String())
-	}
-	if w := request("GET", "/api/v1/vaults", "", "", cookies, "", ""); w.Code != 401 {
-		t.Fatal("browser session accepted as general bearer", w.Code)
-	}
-	for _, test := range []struct{ origin, csrf string }{{"https://evil.example", csrf}, {"https://reka.example", "wrong"}, {"", ""}} {
-		w := request("POST", "/api/v1/billing/checkouts", `{"amount_paise":10000}`, "", cookies, test.origin, test.csrf)
-		if w.Code != 403 {
-			t.Fatalf("CSRF accepted: %d", w.Code)
-		}
-	}
-	whitespace := httptest.NewRequest("POST", "/api/v1/billing/checkouts", strings.NewReader(`{"amount_paise":10000}`))
-	whitespace.Header.Set("Authorization", "   ")
-	for _, c := range cookies {
-		whitespace.AddCookie(c)
-	}
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, whitespace)
-	if w.Code != 403 {
-		t.Fatal("whitespace bearer bypassed browser CSRF", w.Code)
-	}
-	if w := request("GET", "/api/v1/billing/balance", "", token, nil, "", ""); w.Code != 200 {
-		t.Fatalf("API bearer rejected %d", w.Code)
+	for _, scenario := range []struct {
+		name, method, path, body, bearer string
+		cookies                          []*http.Cookie
+		origin, csrf                     string
+		status                           int
+	}{
+		{name: "anonymous balance", method: "GET", path: "/api/v1/billing/balance", status: 401},
+		{name: "browser balance", method: "GET", path: "/api/v1/billing/balance", cookies: cookies, status: 200},
+		{name: "browser cookie cannot access vaults", method: "GET", path: "/api/v1/vaults", cookies: cookies, status: 401},
+		{name: "foreign origin", method: "POST", path: "/api/v1/billing/checkouts", body: `{"amount_paise":10000}`, cookies: cookies, origin: "https://evil.example", csrf: csrf, status: 403},
+		{name: "wrong CSRF", method: "POST", path: "/api/v1/billing/checkouts", body: `{"amount_paise":10000}`, cookies: cookies, origin: "https://reka.example", csrf: "wrong", status: 403},
+		{name: "missing CSRF", method: "POST", path: "/api/v1/billing/checkouts", body: `{"amount_paise":10000}`, cookies: cookies, status: 403},
+		{name: "whitespace bearer cannot bypass CSRF", method: "POST", path: "/api/v1/billing/checkouts", body: `{"amount_paise":10000}`, bearer: "   ", cookies: cookies, status: 403},
+		{name: "API bearer balance", method: "GET", path: "/api/v1/billing/balance", bearer: token, status: 200},
+		{name: "oversized webhook", method: "POST", path: "/api/v1/billing/razorpay/webhook", body: strings.Repeat("x", 512<<10+1), status: 413},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			response := request(scenario.method, scenario.path, scenario.body, scenario.bearer, scenario.cookies, scenario.origin, scenario.csrf)
+			if response.Code != scenario.status || strings.Contains(response.Body.String(), session) {
+				t.Fatalf("status=%d want=%d body=%s", response.Code, scenario.status, response.Body.String())
+			}
+			if scenario.path == "/api/v1/billing/balance" && response.Header().Get("Cache-Control") != "no-store" {
+				t.Fatal("balance response can be cached")
+			}
+		})
 	}
 	var stored string
 	if e := database.Reader().QueryRow("SELECT session_hash FROM browser_sessions WHERE user_id=$1", user.ID).Scan(&stored); e != nil || stored == session || stored != auth.HashToken(session) {
@@ -119,10 +121,6 @@ func TestBillingBrowserSessionAndOAuthIntent(t *testing.T) {
 	}
 	if w := request("GET", "/billing", "", "", callback.Result().Cookies(), "", ""); w.Code != 200 || !strings.Contains(w.Body.String(), "Reka billing") || w.Header().Get("Content-Security-Policy") == "" {
 		t.Fatalf("portal response %d %s", w.Code, w.Body.String())
-	}
-	webhook := request("POST", "/api/v1/billing/razorpay/webhook", strings.Repeat("x", 512<<10+1), "", nil, "", "")
-	if webhook.Code != 413 {
-		t.Fatal("oversized webhook admitted", webhook.Code)
 	}
 	var googleTokens int
 	if e := database.Reader().QueryRow("SELECT COUNT(*) FROM auth_tokens WHERE user_id=(SELECT id FROM users WHERE google_id='google-billing')").Scan(&googleTokens); e != nil || googleTokens != 0 {

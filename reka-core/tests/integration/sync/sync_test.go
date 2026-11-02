@@ -11,11 +11,11 @@ import (
 	"github.com/aleemkin/reka-core/internal/jobs"
 	"github.com/aleemkin/reka-core/internal/service/sync"
 	"github.com/aleemkin/reka-core/internal/service/vault"
-	storeAuth "github.com/aleemkin/reka-core/internal/store/auth"
 	storedb "github.com/aleemkin/reka-core/internal/store/db"
 	"github.com/aleemkin/reka-core/internal/store/knowledge"
 	"github.com/aleemkin/reka-core/internal/store/system"
 	"github.com/aleemkin/reka-core/internal/store/testdb"
+	"github.com/aleemkin/reka-core/internal/testkit"
 )
 
 func TestSyncServicesRequireOwnerPrincipal(t *testing.T) {
@@ -122,9 +122,9 @@ func setupSyncTestEnv(t *testing.T) *testSyncEnv {
 
 	db := testdb.Open(t)
 
-	if err := storeAuth.NewAuthRepo(db).CreateUser(context.Background(), &storeAuth.User{ID: "sync-owner", GoogleID: "sync-owner", Email: "sync@local"}); err != nil {
-		t.Fatal(err)
-	}
+	owner := testkit.NewLearning(t, db)
+	owner.User.ID = "sync-owner"
+	owner.BuildUser()
 	vaultRepo := knowledge.NewVaultRepo(db)
 	noteRepo := knowledge.NewNoteRepo(db)
 	jobRepo := system.NewJobRepo(db)

@@ -19,46 +19,26 @@ func TestContinuousQuestioningRespectsCooldown(t *testing.T) {
 	vl := vault.NewLockManager()
 	svc := practice.NewService(repositories.Practice(), repositories.Questions(), repositories.Attempts(), repositories.Vaults(), repositories.ReviewLogs(), vl)
 
-	// 1. Client asks questions continuously without responding
-	q1, err := svc.GetNextItem(ctx, vaultID)
-	if err != nil || q1.Done {
-		t.Fatalf("fetching q1 failed: %v", err)
+	// Fetch continuously without answering: every served concept enters cooldown.
+	concepts, attempts := map[string]bool{}, map[string]bool{}
+	for step, want := range []struct {
+		available, cooldown int
+		done                bool
+	}{
+		{3, 0, false}, {2, 1, false}, {1, 2, false}, {0, 3, true},
+	} {
+		item, err := svc.GetNextItem(ctx, vaultID)
+		if err != nil {
+			t.Fatalf("request %d: %v", step+1, err)
+		}
+		if item.Done != want.done || item.Limits.TotalAvailable != want.available || item.Limits.CooldownCount != want.cooldown {
+			t.Fatalf("request %d: done=%t limits=%+v want=%+v", step+1, item.Done, item.Limits, want)
+		}
+		if !item.Done {
+			if item.ConceptID == "" || item.AttemptID == "" || concepts[item.ConceptID] || attempts[item.AttemptID] {
+				t.Fatalf("request %d repeated or empty identity: concept=%s attempt=%s", step+1, item.ConceptID, item.AttemptID)
+			}
+			concepts[item.ConceptID], attempts[item.AttemptID] = true, true
+		}
 	}
-	if q1.Limits.TotalAvailable != 3 {
-		t.Fatalf("expected 3 total available on q1, got %+v", q1.Limits)
-	}
-
-	q2, err := svc.GetNextItem(ctx, vaultID)
-	if err != nil || q2.Done {
-		t.Fatalf("fetching q2 failed: %v", err)
-	}
-	if q2.Limits.TotalAvailable != 2 || q2.Limits.CooldownCount != 1 {
-		t.Fatalf("expected 2 total available and 1 in cooldown on q2, got %+v", q2.Limits)
-	}
-
-	q3, err := svc.GetNextItem(ctx, vaultID)
-	if err != nil || q3.Done {
-		t.Fatalf("fetching q3 failed: %v", err)
-	}
-	if q3.Limits.TotalAvailable != 1 || q3.Limits.CooldownCount != 2 {
-		t.Fatalf("expected 1 total available and 2 in cooldown on q3, got %+v", q3.Limits)
-	}
-
-	// Verify all 3 questions are distinct concepts and distinct attempt IDs
-	if q1.ConceptID == q2.ConceptID || q2.ConceptID == q3.ConceptID || q1.ConceptID == q3.ConceptID {
-		t.Fatalf("expected 3 distinct concepts, got %s, %s, %s", q1.ConceptID, q2.ConceptID, q3.ConceptID)
-	}
-	if q1.AttemptID == q2.AttemptID || q2.AttemptID == q3.AttemptID {
-		t.Fatalf("expected distinct attempt IDs, got %s, %s", q1.AttemptID, q2.AttemptID)
-	}
-
-	// 4th call should return Done because all 3 concepts are served and under cooldown
-	q4, err := svc.GetNextItem(ctx, vaultID)
-	if err != nil || !q4.Done {
-		t.Fatalf("expected queue exhausted (done=true), got done=%v", q4.Done)
-	}
-	if q4.Limits.TotalAvailable != 0 || q4.Limits.CooldownCount != 3 {
-		t.Fatalf("expected 0 total available and 3 in cooldown on q4, got %+v", q4.Limits)
-	}
-
 }

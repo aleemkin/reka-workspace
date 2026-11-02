@@ -42,7 +42,7 @@ type Learning struct {
 	Attempt         practice.Attempt
 }
 
-// NewLearning prepares defaults without writing rows. Use BuildNote, BuildConcept,
+// NewLearning prepares defaults without writing rows. Use BuildUser, BuildVault, BuildNote, BuildConcept,
 // BuildQuestion or BuildAttempt to persist only the ancestors a scenario needs.
 func NewLearning(t testing.TB, database db.Database) *Learning {
 	t.Helper()
@@ -196,25 +196,39 @@ func (f *Learning) OnNote(noteID string) *Learning {
 	return f
 }
 
-func (f *Learning) BuildNote() *Learning {
+// BuildUser persists an owner without creating learning content.
+func (f *Learning) BuildUser() *Learning {
 	f.t.Helper()
-	if f.reuseNote {
-		return f
-	}
+	f.must(f.Store.Auth().CreateUser(f.Context, &f.User))
+	f.Context = identity.WithPrincipal(context.Background(), identity.Principal{UserID: f.User.ID})
+	return f
+}
+
+// BuildVault persists an empty vault, or reuses one selected with InVault.
+func (f *Learning) BuildVault() *Learning {
+	f.t.Helper()
 	existing, err := f.Store.Vaults().GetVault(f.Context, f.Vault.ID)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		f.must(err)
 	}
-	// GetVault returns sql.ErrNoRows for absent vaults.
 	if existing == nil {
-		f.must(f.Store.Auth().CreateUser(f.Context, &f.User))
+		f.BuildUser()
 		f.must(f.Store.Vaults().UpsertVaultWithUser(f.Context, f.Vault.ID, f.User.ID, f.Vault.Name, f.Vault.CreatedAt))
 		f.Settings.VaultID = f.Vault.ID
 		f.must(f.Store.Vaults().UpdateSettings(f.Context, &f.Settings))
 	} else {
 		f.must(err)
+		f.InVault(f.Vault.ID)
 	}
-	f.Context = identity.WithPrincipal(context.Background(), identity.Principal{UserID: f.User.ID})
+	return f
+}
+
+func (f *Learning) BuildNote() *Learning {
+	f.t.Helper()
+	if f.reuseNote {
+		return f
+	}
+	f.BuildVault()
 	f.Note.VaultID = f.Vault.ID
 	f.Revision.NoteID = f.Note.ID
 	f.Note.CurrentRevisionID = nil

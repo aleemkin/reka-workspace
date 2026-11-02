@@ -2,13 +2,11 @@ package httpapi_test
 
 import (
 	"encoding/json"
-	"math"
 	"net/http"
 	"testing"
 
 	"github.com/aleemkin/reka-core/internal/service/practice"
 	"github.com/aleemkin/reka-core/internal/service/sync"
-	"github.com/aleemkin/reka-core/internal/speech/audio"
 	"github.com/aleemkin/reka-core/internal/store/knowledge"
 	storepractice "github.com/aleemkin/reka-core/internal/store/practice"
 )
@@ -122,15 +120,7 @@ func TestFullHTTPAPILifecycle(t *testing.T) {
 	}
 
 	// 10. Attempt Audio Upload (encode 1s WAV)
-	samples := make([]float32, 16000)
-	for i := 2000; i < 14000; i++ {
-		tSec := float64(i) / 16000.0
-		samples[i] = float32(0.5 * math.Sin(2.0*math.Pi*440.0*tSec))
-	}
-	wavBytes, err := audio.EncodeWAV(samples, 16000)
-	if err != nil {
-		t.Fatalf("EncodeWAV: %v", err)
-	}
+	wavBytes := toneWAV(t)
 
 	rec = doReq(http.MethodPost, "/api/v1/attempts/"+nextResp.AttemptID+"/audio", wavBytes, true)
 	if rec.Code != http.StatusAccepted {
