@@ -2,11 +2,11 @@ package main
 
 import (
 	"errors"
-	commerce "github.com/aleemkin/reka-commerce"
-
-	"github.com/aleemkin/reka-commerce/internal/payment/razorpay"
 	"os"
 	"strings"
+
+	commerce "github.com/aleemkin/reka-commerce/accounting"
+	"github.com/aleemkin/reka-commerce/internal/payment/razorpay"
 )
 
 func paymentGateway(cfg commerce.Config) (*razorpay.Client, error) {

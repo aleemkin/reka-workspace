@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	commerce "github.com/aleemkin/reka-commerce"
+	commerce "github.com/aleemkin/reka-commerce/accounting"
 	"google.golang.org/genai"
 )
 

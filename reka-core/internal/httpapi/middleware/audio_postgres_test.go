@@ -1,4 +1,4 @@
-package middleware_test
+package middleware
 
 import (
 	"context"
@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aleemkin/reka-core/internal/httpapi/middleware"
 	storeAuth "github.com/aleemkin/reka-core/internal/store/auth"
 	"github.com/aleemkin/reka-core/internal/store/testdb"
 )
@@ -25,19 +24,19 @@ func TestPostgresAudioAdmissionAcrossReplicasAndLeaseLoss(t *testing.T) {
 	entered := make(chan string, 2)
 	lost := make(chan string, 2)
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		u, _ := middleware.UserFromContext(r.Context())
+		u, _ := UserFromContext(r.Context())
 		entered <- u.ID
 		<-r.Context().Done()
 		lost <- u.ID
 	})
 	replicas := []http.Handler{
-		middleware.AudioLimitsWithDatabase(1024, 2, 1, database)(handler),
-		middleware.AudioLimitsWithDatabase(1024, 2, 1, peer)(handler),
-		middleware.AudioLimitsWithDatabase(1024, 2, 1, database)(handler),
+		audioLimitsWithLeaseInterval(1024, 2, 1, database, 25*time.Millisecond)(handler),
+		audioLimitsWithLeaseInterval(1024, 2, 1, peer, 25*time.Millisecond)(handler),
+		audioLimitsWithLeaseInterval(1024, 2, 1, database, 25*time.Millisecond)(handler),
 	}
 	request := func(user string) *http.Request {
 		r := httptest.NewRequest("POST", "/api/v1/attempts/attempt/audio", nil)
-		return r.WithContext(middleware.ContextWithUser(ctx, &storeAuth.User{ID: user}))
+		return r.WithContext(ContextWithUser(ctx, &storeAuth.User{ID: user}))
 	}
 	var requests sync.WaitGroup
 	defer func() { cancel(); requests.Wait() }()
@@ -76,7 +75,7 @@ func TestPostgresAudioAdmissionAcrossReplicasAndLeaseLoss(t *testing.T) {
 		if user != "one" {
 			t.Fatal("wrong lease canceled", user)
 		}
-	case <-time.After(13 * time.Second):
+	case <-time.After(2 * time.Second):
 		t.Fatal("processing continued after lease loss")
 	}
 }
@@ -94,9 +93,9 @@ func TestPostgresAudioAdmissionDatabaseContentionIsBounded(t *testing.T) {
 	if _, err = tx.Exec(`SELECT pg_advisory_xact_lock(1380272962)`); err != nil {
 		t.Fatal(err)
 	}
-	limited := middleware.AudioLimitsWithDatabase(1024, 2, 1, database)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("admitted through locked database") }))
+	limited := AudioLimitsWithDatabase(1024, 2, 1, database)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("admitted through locked database") }))
 	r := httptest.NewRequest("POST", "/api/v1/audio/transcribe", nil)
-	r = r.WithContext(middleware.ContextWithUser(r.Context(), &storeAuth.User{ID: "tenant"}))
+	r = r.WithContext(ContextWithUser(r.Context(), &storeAuth.User{ID: "tenant"}))
 	w := httptest.NewRecorder()
 	start := time.Now()
 	limited.ServeHTTP(w, r)

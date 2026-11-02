@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"time"
 
-	commerce "github.com/aleemkin/reka-commerce"
+	commerce "github.com/aleemkin/reka-commerce/accounting"
 	"github.com/aleemkin/reka-commerce/internal/payment/razorpay"
 	"github.com/aleemkin/reka-platform/telemetry"
 )

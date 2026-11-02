@@ -5,9 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	commerce "github.com/aleemkin/reka-commerce"
-
-	_ "github.com/jackc/pgx/v5/stdlib"
 	"net/url"
 	"os"
 	"strings"
@@ -15,6 +12,9 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	commerce "github.com/aleemkin/reka-commerce/accounting"
+	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 func TestIndependentReplicasShareAudioAllowanceAndKeepUnknownOutcomes(t *testing.T) {

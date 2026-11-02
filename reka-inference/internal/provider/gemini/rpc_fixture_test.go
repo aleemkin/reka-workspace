@@ -3,15 +3,17 @@ package gemini
 import (
 	"context"
 	"database/sql"
-	"github.com/aleemkin/reka-commerce"
+	"net"
+	"testing"
+
+	commerce "github.com/aleemkin/reka-commerce/accounting"
+	"github.com/aleemkin/reka-commerce/migrations"
 	"github.com/aleemkin/reka-commerce/quota"
 	"github.com/aleemkin/reka-commerce/rpcserver"
 	v1 "github.com/aleemkin/reka-contracts/rpc/v1"
 	"github.com/aleemkin/reka-platform/testdb"
 	"github.com/aleemkin/reka-platform/transport"
 	"github.com/aleemkin/reka-platform/transport/testkit"
-	"net"
-	"testing"
 )
 
 type Limits = quota.Limits
@@ -26,7 +28,7 @@ func testDSN(t *testing.T) string {
 	if err := quota.Migrate(context.Background(), pool); err != nil {
 		t.Fatal(err)
 	}
-	if err := commerce.Migrate(context.Background(), pool); err != nil {
+	if err := migrations.Apply(context.Background(), pool); err != nil {
 		t.Fatal(err)
 	}
 	return dsn

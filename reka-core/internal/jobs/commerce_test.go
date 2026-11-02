@@ -6,11 +6,11 @@ import (
 	"os"
 	"testing"
 
-	commerce "github.com/aleemkin/reka-commerce"
-	"github.com/aleemkin/reka-core/internal/store/auth"
-	"github.com/aleemkin/reka-core/internal/store/knowledge"
+	commerce "github.com/aleemkin/reka-commerce/accounting"
+	"github.com/aleemkin/reka-commerce/migrations"
 	"github.com/aleemkin/reka-core/internal/store/system"
 	"github.com/aleemkin/reka-core/internal/store/testdb"
+	"github.com/aleemkin/reka-core/internal/testkit"
 )
 
 func TestQueuedCommercialEraAndDescendantTariffRemainImmutable(t *testing.T) {
@@ -19,16 +19,10 @@ func TestQueuedCommercialEraAndDescendantTariffRemainImmutable(t *testing.T) {
 	}
 	database := testdb.Open(t)
 	ctx := context.Background()
-	if err := auth.NewAuthRepo(database).CreateUser(ctx, &auth.User{ID: "owner", GoogleID: "owner", Email: "owner@example.test", CreatedAt: 1, UpdatedAt: 1}); err != nil {
-		t.Fatal(err)
-	}
-	if err := knowledge.NewVaultRepo(database).UpsertVaultWithUser(ctx, "vault", "owner", "Vault", 1); err != nil {
-		t.Fatal(err)
-	}
-	if err := knowledge.NewNoteRepo(database).UpsertNote(ctx, &knowledge.Note{ID: "note", VaultID: "vault", Path: "Note.md", Title: "Note", Lifecycle: "active", KnowledgeState: "unseen", Importance: "core", LastSeenAt: 1, UpdatedAt: 1}); err != nil {
-		t.Fatal(err)
-	}
-	if err := commerce.Migrate(context.Background(), database.Writer()); err != nil {
+	fixture := testkit.NewLearning(t, database)
+	fixture.Vault.ID, fixture.Note.ID = "vault", "note"
+	fixture.BuildNote()
+	if err := migrations.Apply(context.Background(), database.Writer()); err != nil {
 		t.Fatal(err)
 	}
 	engine, err := commerce.New(ctx, database.Writer(), commerce.Config{Mode: "shadow", Rates: []commerce.RateCard{{Version: "v1", Model: "original-model", InputPaisePerMillion: 1, OutputPaisePerMillion: 2}}})

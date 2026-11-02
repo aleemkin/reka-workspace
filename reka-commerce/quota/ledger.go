@@ -11,7 +11,7 @@ import (
 	"time"
 	_ "time/tzdata"
 
-	commerce "github.com/aleemkin/reka-commerce"
+	commerce "github.com/aleemkin/reka-commerce/accounting"
 	"github.com/aleemkin/reka-platform/schema"
 	_ "github.com/jackc/pgx/v5/stdlib"
 )

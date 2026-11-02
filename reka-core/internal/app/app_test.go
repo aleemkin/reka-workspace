@@ -3,8 +3,14 @@ package app_test
 import (
 	"context"
 	"database/sql"
-	"github.com/aleemkin/reka-commerce"
+	"net"
+	"os"
+	"testing"
+	"time"
+
+	commerce "github.com/aleemkin/reka-commerce/accounting"
 	"github.com/aleemkin/reka-commerce/bootstrap"
+	"github.com/aleemkin/reka-commerce/migrations"
 	"github.com/aleemkin/reka-commerce/quota"
 	"github.com/aleemkin/reka-commerce/rpcserver"
 	"github.com/aleemkin/reka-commerce/speechquota"
@@ -15,10 +21,6 @@ import (
 	"github.com/aleemkin/reka-platform/testdb"
 	"github.com/aleemkin/reka-platform/transport"
 	"github.com/aleemkin/reka-platform/transport/testkit"
-	"net"
-	"os"
-	"testing"
-	"time"
 )
 
 func hostedEnv(t *testing.T) {
@@ -50,7 +52,7 @@ func TestAppLifecycle(t *testing.T) {
 	if err = database.Migrate(); err != nil {
 		t.Fatal(err)
 	}
-	for _, migrate := range []func(context.Context, *sql.DB) error{commerce.Migrate, quota.Migrate, speechquota.Migrate} {
+	for _, migrate := range []func(context.Context, *sql.DB) error{migrations.Apply, quota.Migrate, speechquota.Migrate} {
 		if err = migrate(ctx, pool); err != nil {
 			t.Fatal(err)
 		}

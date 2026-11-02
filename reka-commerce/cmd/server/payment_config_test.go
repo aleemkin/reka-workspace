@@ -1,8 +1,9 @@
 package main
 
 import (
-	"github.com/aleemkin/reka-commerce"
 	"testing"
+
+	commerce "github.com/aleemkin/reka-commerce/accounting"
 )
 
 func TestPaymentConfigurationRequiresCompleteSecretsAndMerchant(t *testing.T) {

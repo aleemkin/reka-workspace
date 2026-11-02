@@ -7,12 +7,12 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	commerce "github.com/aleemkin/reka-commerce"
-
-	"github.com/aleemkin/reka-commerce/bootstrap"
-	"github.com/aleemkin/reka-commerce/internal/billing"
 	"os"
 	"time"
+
+	commerce "github.com/aleemkin/reka-commerce/accounting"
+	"github.com/aleemkin/reka-commerce/bootstrap"
+	"github.com/aleemkin/reka-commerce/internal/billing"
 )
 
 func runBillingCommand(args []string) error {

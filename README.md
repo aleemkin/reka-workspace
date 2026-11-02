@@ -33,6 +33,7 @@ Start with [developer onboarding](docs/ONBOARDING.md), the [domain glossary](doc
 Use Go 1.26, Python 3, PostgreSQL server/client tools and FFmpeg for the full suite:
 
 ```sh
+make test-fast                     # deterministic checks without PostgreSQL
 make postgres-test                 # disposable PostgreSQL: Go tests, vet, deployment tests
 ./scripts/test-postgres.sh make race
 make build

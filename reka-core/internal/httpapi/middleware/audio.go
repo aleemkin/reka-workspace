@@ -6,12 +6,13 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"errors"
-	"github.com/aleemkin/reka-core/internal/store/db"
-	"github.com/aleemkin/reka-platform/telemetry"
 	"net/http"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/aleemkin/reka-core/internal/store/db"
+	"github.com/aleemkin/reka-platform/telemetry"
 )
 
 const DefaultMaxAudioBytes int64 = 32 << 20
@@ -23,6 +24,12 @@ func AudioLimits(maxBytes int64, global, perTenant int) func(http.Handler) http.
 	return AudioLimitsWithDatabase(maxBytes, global, perTenant, nil)
 }
 func AudioLimitsWithDatabase(maxBytes int64, global, perTenant int, database db.Database) func(http.Handler) http.Handler {
+	return audioLimitsWithLeaseInterval(maxBytes, global, perTenant, database, 10*time.Second)
+}
+
+// The renewal interval is injected privately so integration tests can exercise
+// lease loss without waiting for the production heartbeat.
+func audioLimitsWithLeaseInterval(maxBytes int64, global, perTenant int, database db.Database, renewInterval time.Duration) func(http.Handler) http.Handler {
 	if maxBytes <= 0 {
 		maxBytes = DefaultMaxAudioBytes
 	}
@@ -48,7 +55,7 @@ func AudioLimitsWithDatabase(maxBytes int64, global, perTenant int, database db.
 				return
 			}
 			if database != nil {
-				leaseCtx, release, err := acquireAudioLease(r.Context(), database, user.ID, global, perTenant)
+				leaseCtx, release, err := acquireAudioLease(r.Context(), database, user.ID, global, perTenant, renewInterval)
 				if err != nil {
 					w.Header().Set("Retry-After", "2")
 					if errors.Is(err, errAudioCapacity) {
@@ -114,7 +121,7 @@ func AudioLimitsWithDatabase(maxBytes int64, global, perTenant int, database db.
 }
 
 // Fleet leases fence all replicas through a short database advisory lock.
-func acquireAudioLease(ctx context.Context, database db.Database, user string, global, tenant int) (context.Context, func(), error) {
+func acquireAudioLease(ctx context.Context, database db.Database, user string, global, tenant int, renewInterval time.Duration) (context.Context, func(), error) {
 	var nonce [24]byte
 	if _, err := rand.Read(nonce[:]); err != nil {
 		return ctx, func() {}, err
@@ -147,7 +154,7 @@ func acquireAudioLease(ctx context.Context, database db.Database, user string, g
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		ticker := time.NewTicker(10 * time.Second)
+		ticker := time.NewTicker(renewInterval)
 		defer ticker.Stop()
 		for {
 			select {

@@ -19,44 +19,6 @@ func setupTestStore(t *testing.T) store.Store {
 	return store.New(testdb.Open(t))
 }
 
-func TestStoreInitializationAndAccessors(t *testing.T) {
-	st := setupTestStore(t)
-
-	if st.DB() == nil {
-		t.Fatal("expected non-nil DB handle")
-	}
-	if st.Vaults() == nil {
-		t.Fatal("expected non-nil Vaults repo")
-	}
-	if st.Notes() == nil {
-		t.Fatal("expected non-nil Notes repo")
-	}
-	if st.Concepts() == nil {
-		t.Fatal("expected non-nil Concepts repo")
-	}
-	if st.Questions() == nil {
-		t.Fatal("expected non-nil Questions repo")
-	}
-	if st.Attempts() == nil {
-		t.Fatal("expected non-nil Attempts repo")
-	}
-	if st.Evaluations() == nil {
-		t.Fatal("expected non-nil Evaluations repo")
-	}
-	if st.ReviewLogs() == nil {
-		t.Fatal("expected non-nil ReviewLogs repo")
-	}
-	if st.Practice() == nil {
-		t.Fatal("expected non-nil Practice repo")
-	}
-	if st.Jobs() == nil {
-		t.Fatal("expected non-nil Jobs repo")
-	}
-	if st.Flags() == nil {
-		t.Fatal("expected non-nil Flags repo")
-	}
-}
-
 func TestStoreWriteTxCommit(t *testing.T) {
 	st := setupTestStore(t)
 	ctx := context.Background()

@@ -4,14 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/aleemkin/reka-commerce"
 	"net/http"
 	"net/http/httptest"
-
 	"strings"
 	"testing"
 	"time"
 
+	commerce "github.com/aleemkin/reka-commerce/accounting"
 	"github.com/aleemkin/reka-inference/internal/provider"
 	"google.golang.org/genai"
 )

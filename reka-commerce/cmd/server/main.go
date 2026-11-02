@@ -5,8 +5,15 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	commerce "github.com/aleemkin/reka-commerce"
+	"log/slog"
+	"os"
+	"os/signal"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
 
+	commerce "github.com/aleemkin/reka-commerce/accounting"
 	"github.com/aleemkin/reka-commerce/bootstrap"
 	"github.com/aleemkin/reka-commerce/internal/billing"
 	"github.com/aleemkin/reka-commerce/quota"
@@ -15,13 +22,6 @@ import (
 	v1 "github.com/aleemkin/reka-contracts/rpc/v1"
 	"github.com/aleemkin/reka-platform/telemetry"
 	"github.com/aleemkin/reka-platform/transport"
-	"log/slog"
-	"os"
-	"os/signal"
-	"strconv"
-	"strings"
-	"syscall"
-	"time"
 )
 
 func main() {

@@ -2,21 +2,21 @@ package rpcserver_test
 
 import (
 	"context"
-	. "github.com/aleemkin/reka-commerce"
+	"errors"
+	"net"
+	"testing"
+	"time"
+
+	. "github.com/aleemkin/reka-commerce/accounting"
+	"github.com/aleemkin/reka-commerce/migrations"
 	"github.com/aleemkin/reka-commerce/rpcserver"
 	api "github.com/aleemkin/reka-contracts/commerce"
-	"github.com/aleemkin/reka-platform/testdb"
-
-	"errors"
 	v1 "github.com/aleemkin/reka-contracts/rpc/v1"
+	"github.com/aleemkin/reka-platform/testdb"
 	"github.com/aleemkin/reka-platform/transport"
 	"github.com/aleemkin/reka-platform/transport/testkit"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
-	"net"
-
-	"testing"
-	"time"
 )
 
 func dialClient(ctx context.Context, target string) (*api.Client, error) {
@@ -32,7 +32,7 @@ func dialClient(ctx context.Context, target string) (*api.Client, error) {
 }
 func TestRemoteCommercePrecisionIdentityAndPermissions(t *testing.T) {
 	db, _ := testdb.Open(t)
-	if err := Migrate(context.Background(), db); err != nil {
+	if err := migrations.Apply(context.Background(), db); err != nil {
 		t.Fatal(err)
 	}
 	e, err := New(context.Background(), db, Config{Mode: ModeShadow, MerchantStatus: "non_gst_registered", Environment: "test"})

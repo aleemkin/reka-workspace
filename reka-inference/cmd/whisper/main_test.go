@@ -4,17 +4,17 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
-	commerce "github.com/aleemkin/reka-commerce"
+	"net"
+	"sync/atomic"
+	"testing"
+	"time"
 
+	commerce "github.com/aleemkin/reka-commerce/accounting"
 	v1 "github.com/aleemkin/reka-contracts/rpc/v1"
 	"github.com/aleemkin/reka-platform/transport"
 	"github.com/aleemkin/reka-platform/transport/testkit"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
-	"net"
-	"sync/atomic"
-	"testing"
-	"time"
 )
 
 type fakeProvider struct {

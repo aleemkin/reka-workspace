@@ -4,14 +4,14 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	commerce "github.com/aleemkin/reka-commerce"
-
-	"github.com/aleemkin/reka-commerce/bootstrap"
-	"github.com/aleemkin/reka-commerce/quota"
-	"github.com/aleemkin/reka-commerce/speechquota"
 	"os"
 	"strings"
 	"time"
+
+	"github.com/aleemkin/reka-commerce/bootstrap"
+	"github.com/aleemkin/reka-commerce/migrations"
+	"github.com/aleemkin/reka-commerce/quota"
+	"github.com/aleemkin/reka-commerce/speechquota"
 )
 
 func runDBCommand(args []string) error {
@@ -33,7 +33,7 @@ func runDBCommand(args []string) error {
 		return bootstrap.WithLock(ctx, pool, func(conn *sql.Conn) error { return bootstrap.Activate(ctx, conn) })
 	}
 	// Each component migration is transactional and serialized by its schema lock.
-	if err = commerce.Migrate(ctx, pool); err != nil {
+	if err = migrations.Apply(ctx, pool); err != nil {
 		return err
 	}
 	if err = quota.Migrate(ctx, pool); err != nil {

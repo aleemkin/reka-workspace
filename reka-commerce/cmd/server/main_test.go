@@ -2,30 +2,30 @@ package main
 
 import (
 	"context"
-	commerce "github.com/aleemkin/reka-commerce"
-	"github.com/aleemkin/reka-commerce/rpcserver"
-	api "github.com/aleemkin/reka-contracts/commerce"
-	"github.com/aleemkin/reka-platform/testdb"
-
 	"encoding/json"
 	"errors"
-
-	"github.com/aleemkin/reka-commerce/quota"
-	"github.com/aleemkin/reka-contracts/invocation"
-	v1 "github.com/aleemkin/reka-contracts/rpc/v1"
-	"github.com/aleemkin/reka-platform/transport"
-	"github.com/aleemkin/reka-platform/transport/testkit"
 	"net"
-
 	"testing"
 	"time"
+
+	commerce "github.com/aleemkin/reka-commerce/accounting"
+	"github.com/aleemkin/reka-commerce/migrations"
+	"github.com/aleemkin/reka-commerce/pricing"
+	"github.com/aleemkin/reka-commerce/quota"
+	"github.com/aleemkin/reka-commerce/rpcserver"
+	api "github.com/aleemkin/reka-contracts/commerce"
+	"github.com/aleemkin/reka-contracts/invocation"
+	v1 "github.com/aleemkin/reka-contracts/rpc/v1"
+	"github.com/aleemkin/reka-platform/testdb"
+	"github.com/aleemkin/reka-platform/transport"
+	"github.com/aleemkin/reka-platform/transport/testkit"
 )
 
 func TestQuotaAndMoneyStayAtomicAcrossRPC(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	pool, dsn := testdb.Open(t)
-	if err := commerce.Migrate(ctx, pool); err != nil {
+	if err := migrations.Apply(ctx, pool); err != nil {
 		t.Fatal(err)
 	}
 	if err := quota.Migrate(ctx, pool); err != nil {
@@ -90,7 +90,7 @@ func TestQuotaAndMoneyStayAtomicAcrossRPC(t *testing.T) {
 	if err = client.QuotaSettle(ctx, "id", "success", resp); err != nil {
 		t.Fatal(err)
 	}
-	price, _ := commerce.Price(rate, commerce.UsageReport{Known: true, InputTokens: 10, OutputTokens: 3, TotalTokens: 13})
+	price, _ := pricing.Price(rate, commerce.UsageReport{Known: true, InputTokens: 10, OutputTokens: 3, TotalTokens: 13})
 	balance, err := l.Commerce().Balance(ctx, "owner")
 	if err != nil || balance.BalanceUnits != 1000000-price || balance.ReservedUnits != 0 {
 		t.Fatalf("incorrect/repeated settlement: %+v %v", balance, err)

@@ -1,5 +1,11 @@
+.DEFAULT_GOAL := test
 GO_MODULES := ./reka-core/... ./reka-inference/... ./reka-commerce/... ./reka-contracts/... ./reka-platform/...
-.PHONY: test vet race build pki deployment-test standalone-check release-artifacts observability-test generate architecture-check postgres-test
+.PHONY: test test-fast vet race build pki deployment-test standalone-check release-artifacts observability-test generate architecture-check postgres-test
+# Focused deterministic checks without PostgreSQL; the full suite remains `test`.
+FAST_PACKAGES := ./reka-core/internal/domain/... ./reka-core/internal/service/practice/... ./reka-core/internal/httpapi/httputil/... ./reka-commerce/pricing/... ./reka-inference/internal/tasks/...
+test-fast:
+	go test $(FAST_PACKAGES)
+
 test:
 	go test $(GO_MODULES)
 	python3 scripts/check-architecture.py

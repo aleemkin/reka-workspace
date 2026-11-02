@@ -20,6 +20,8 @@ def reject(label, packages, forbidden):
 def main():
     reject("Inference", ["./reka-inference/cmd/server", "./reka-inference/cmd/whisper"],
            ["database/sql", "github.com/jackc/pgx", "modernc.org/sqlite", "github.com/aleemkin/reka-core", "github.com/aleemkin/reka-commerce"])
+    reject("Core test infrastructure", ["./reka-core/cmd/server"],
+           ["github.com/aleemkin/reka-core/internal/testkit", "github.com/aleemkin/reka-core/internal/store/testdb", "github.com/aleemkin/reka-platform/testdb"])
     # Core may import only the explicit shared PostgreSQL coordination packages.
     core = dependencies("./reka-core/cmd/server")
     allowed = {"github.com/aleemkin/reka-commerce/bootstrap", "github.com/aleemkin/reka-commerce/coordination"}

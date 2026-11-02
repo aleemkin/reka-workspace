@@ -13,7 +13,7 @@ import (
 )
 
 func TestIndependentWorkersClaimAndFenceLeases(t *testing.T) {
-	database := setupTestDB(t)
+	database := testdb.Open(t)
 	peer := testdb.Peer(t, database)
 	repositories := []*system.JobRepo{system.NewJobRepo(database), system.NewJobRepo(peer)}
 	ctx := context.Background()

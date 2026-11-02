@@ -8,17 +8,17 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	commerce "github.com/aleemkin/reka-commerce"
-	"github.com/aleemkin/reka-platform/testdb"
-
-	"github.com/aleemkin/reka-commerce/internal/payment/razorpay"
 	"io"
 	"net/http"
-
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	commerce "github.com/aleemkin/reka-commerce/accounting"
+	"github.com/aleemkin/reka-commerce/internal/payment/razorpay"
+	"github.com/aleemkin/reka-commerce/migrations"
+	"github.com/aleemkin/reka-platform/testdb"
 )
 
 type transport func(*http.Request) (*http.Response, error)
@@ -28,7 +28,7 @@ func (f transport) RoundTrip(r *http.Request) (*http.Response, error) { return f
 func paymentDatabase(t *testing.T) *sql.DB {
 	t.Helper()
 	pool, _ := testdb.Open(t)
-	if err := commerce.Migrate(context.Background(), pool); err != nil {
+	if err := migrations.Apply(context.Background(), pool); err != nil {
 		t.Fatal(err)
 	}
 	return pool

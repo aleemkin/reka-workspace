@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	commerce "github.com/aleemkin/reka-commerce"
+	commerce "github.com/aleemkin/reka-commerce/accounting"
 	"github.com/aleemkin/reka-inference/internal/provider"
 	"github.com/aleemkin/reka-inference/internal/provider/resilience"
 )

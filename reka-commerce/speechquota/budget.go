@@ -6,14 +6,14 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	commerce "github.com/aleemkin/reka-commerce"
-
-	"github.com/aleemkin/reka-platform/schema"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 	"regexp"
 	"strings"
 	"time"
+
+	commerce "github.com/aleemkin/reka-commerce/accounting"
+	"github.com/aleemkin/reka-platform/schema"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 const Model = "@cf/openai/whisper-large-v3-turbo"

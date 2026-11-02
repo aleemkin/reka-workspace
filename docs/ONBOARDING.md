@@ -7,6 +7,7 @@ Start here to understand how a Markdown note becomes a scheduled learning review
 Install Go 1.26, Python 3.11+, Make, PostgreSQL server/client tools and FFmpeg. See [getting started](GETTING_STARTED.md) for portability, generated-code tools and optional container checks.
 
 ```sh
+make test-fast
 make postgres-test
 make build
 ```
@@ -16,7 +17,7 @@ The test script creates and removes a disposable PostgreSQL instance. Alternativ
 For a focused change, pass the test command through the same fixture:
 
 ```sh
-./scripts/test-postgres.sh go test ./reka-core/internal/worker/...
+./scripts/test-postgres.sh go test ./reka-core/tests/integration/worker/...
 ./scripts/test-postgres.sh go test ./reka-commerce/...
 ./scripts/test-postgres.sh make race
 make architecture-check
@@ -38,7 +39,7 @@ bin/reka-commerce db activate
 | --- | --- | --- |
 | Core | [app bootstrap](../reka-core/internal/app/bootstrap.go), [router](../reka-core/internal/httpapi/router.go), [worker service](../reka-core/internal/worker/service.go) | Identity, notes, concepts, practice, grading, scheduling and durable jobs |
 | Inference | [learning RPCs](../reka-inference/internal/rpcserver/learning.go), [task runners](../reka-inference/internal/tasks/tasks.go), [Gemini generation](../reka-inference/internal/provider/gemini/generation.go) | LLM prompts, validation, repair, upstream retries and speech gateway |
-| Commerce | [engine](../reka-commerce/engine.go), [invocation reservation](../reka-commerce/invocation_reservations.go), [settlement](../reka-commerce/invocation_settlement.go) | Money, funding lots, holds, quotas, payments and reconciliation |
+| Commerce | [engine](../reka-commerce/accounting/engine.go), [invocation reservation](../reka-commerce/accounting/invocation_reservations.go), [settlement](../reka-commerce/accounting/invocation_settlement.go) | Money, funding lots, holds, quotas, payments and reconciliation |
 | Contracts | [learning models](../reka-contracts/learning/models.go), [protobuf schemas](../reka-contracts/rpc/v1/learning.proto), [Commerce client](../reka-contracts/commerce/client.go) | Shared transport types and typed RPC client |
 | Platform | [transport](../reka-platform/transport/grpc.go), [telemetry](../reka-platform/telemetry/telemetry.go) | mTLS, service identity, health and observability |
 
@@ -125,3 +126,40 @@ This refactor uses `Note`, `NoteRepo`, `Notes()`, `note_id`, `extract_note`, `Qu
 Core migration `0004_domain_names.sql` renames existing tables/columns and extraction payload keys without deleting learning data. Historical migrations remain unchanged. New learning jobs use `learning-v2`; persisted task-version snapshots remain unchanged and Inference rejects unsupported versions before provider execution.
 
 Deploy Core, Inference, Commerce and clients together after draining previous learning jobs and resolving unknown provider outcomes. Stop old processes before applying the migration, then migrate and activate before starting the new release. Existing `learning-v1` jobs/checkpoints are not automatically reinterpreted or replayed under the new prompt contract. There are no compatibility routes or RPC shims.
+
+## Finding code and tests
+
+Core keeps production packages under `internal` and complete service/API workflows under `tests/integration`. Algorithm tests and tests that must inspect private synchronization or SQL behavior stay beside their implementation. The [testing guide](TESTING.md) explains what belongs in each suite and how to add a compact scenario.
+
+```text
+reka-core/
+  internal/
+    domain/                  # learning rules and FSRS
+    service/                 # application workflows by feature
+    worker/                  # background job orchestration and fenced commits
+    store/                   # repositories and schema migrations
+    httpapi/                 # router, handlers and middleware
+    testkit/                 # shared persisted learning graph builder
+  tests/integration/
+    httpapi/                 # HTTP contracts, billing and tenant boundaries
+    worker/                  # extraction, question generation, evaluation, fencing
+    practice/                # selection and cooldown workflows
+    auth/                    # OAuth, PKCE, tokens and identity
+    sync/                    # sync lifecycle and transactional enqueue
+    reconcile/               # concept updates and retirement
+    vault/                   # settings and ownership
+
+reka-commerce/
+  accounting/                # Engine: balances, holds, payments, invocation settlement
+  pricing/                   # pure integer pricing and numerical reference checks
+  migrations/                # explicit accounting schema upgrades
+  internal/money/            # checked arithmetic shared by pricing and accounting
+  internal/billing/          # gateway orchestration and reconciliation
+  internal/payment/razorpay/ # external gateway adapter
+  quota/                     # project/model admission and usage
+  speechquota/               # speech budget admission
+  rpcserver/                 # authenticated transport adapters
+  cmd/server/                # runtime and operator commands
+```
+
+Accounting operations share one transaction boundary, so their files stay in one package. New folders should own a dependency or behavior boundary; moving related transaction steps into mutually dependent packages makes changes harder to follow.

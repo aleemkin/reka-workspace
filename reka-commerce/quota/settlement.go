@@ -7,7 +7,8 @@ import (
 	"time"
 	_ "time/tzdata"
 
-	commerce "github.com/aleemkin/reka-commerce"
+	commerce "github.com/aleemkin/reka-commerce/accounting"
+	"github.com/aleemkin/reka-commerce/pricing"
 	provider "github.com/aleemkin/reka-contracts/invocation"
 	telemetry "github.com/aleemkin/reka-platform/transport"
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -24,7 +25,7 @@ func (ledger *Ledger) Settle(ctx context.Context, id, outcome string, response *
 	}
 	validUsage := false
 	if response.UsageKnown {
-		_, validationErr := commerce.Price(commerce.RateCard{}, commerce.UsageReport{Known: true, InputTokens: int64(response.PromptTokens), CachedTokens: int64(response.CachedTokens), OutputTokens: int64(response.CandidateTokens), ThinkingTokens: int64(response.ThinkingTokens), TotalTokens: int64(response.TotalTokens)})
+		_, validationErr := pricing.Price(commerce.RateCard{}, commerce.UsageReport{Known: true, InputTokens: int64(response.PromptTokens), CachedTokens: int64(response.CachedTokens), OutputTokens: int64(response.CandidateTokens), ThinkingTokens: int64(response.ThinkingTokens), TotalTokens: int64(response.TotalTokens)})
 		validUsage = validationErr == nil
 		if !validUsage {
 			telemetry.Event(ctx, "llm.invalid_usage")

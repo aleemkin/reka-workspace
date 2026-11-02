@@ -3,12 +3,13 @@ package main
 import (
 	"context"
 	"database/sql"
-	"github.com/aleemkin/reka-commerce"
+	"testing"
+
 	"github.com/aleemkin/reka-commerce/bootstrap"
+	"github.com/aleemkin/reka-commerce/migrations"
 	"github.com/aleemkin/reka-commerce/quota"
 	"github.com/aleemkin/reka-commerce/speechquota"
 	"github.com/aleemkin/reka-platform/testdb"
-	"testing"
 )
 
 func serverEnv(t *testing.T) {
@@ -53,7 +54,7 @@ func cliDatabase(t *testing.T) {
 	if err := runDBCommand([]string{"migrate"}); err != nil {
 		t.Fatal(err)
 	}
-	for _, migrate := range []func(context.Context, *sql.DB) error{commerce.Migrate, quota.Migrate, speechquota.Migrate} {
+	for _, migrate := range []func(context.Context, *sql.DB) error{migrations.Apply, quota.Migrate, speechquota.Migrate} {
 		if err := migrate(ctx, pool); err != nil {
 			t.Fatal(err)
 		}

@@ -3,7 +3,7 @@ package rpcserver
 import (
 	"context"
 
-	commerce "github.com/aleemkin/reka-commerce"
+	commerce "github.com/aleemkin/reka-commerce/accounting"
 	"github.com/aleemkin/reka-commerce/internal/billing"
 	"github.com/aleemkin/reka-commerce/quota"
 	"github.com/aleemkin/reka-commerce/speechquota"

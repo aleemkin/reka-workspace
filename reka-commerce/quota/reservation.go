@@ -7,7 +7,7 @@ import (
 	"time"
 	_ "time/tzdata"
 
-	commerce "github.com/aleemkin/reka-commerce"
+	commerce "github.com/aleemkin/reka-commerce/accounting"
 	provider "github.com/aleemkin/reka-contracts/invocation"
 	telemetry "github.com/aleemkin/reka-platform/transport"
 	_ "github.com/jackc/pgx/v5/stdlib"
