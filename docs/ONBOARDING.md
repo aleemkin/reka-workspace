@@ -22,7 +22,7 @@ For a focused change, pass the test command through the same fixture:
 make architecture-check
 ```
 
-Runtime configuration starts at [.env.example](../.env.example). Building or running tests does not initialize a production database. For a configured local service, build first, then run explicit initialization with `DATABASE_URL` set:
+Runtime configuration starts at `.env.example`. Building or running tests does not initialize a production database. For a configured local service, build first, then run explicit initialization with `DATABASE_URL` set:
 
 ```sh
 bin/reka-server db migrate
