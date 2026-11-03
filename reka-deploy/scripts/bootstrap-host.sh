@@ -14,7 +14,8 @@ case "$REKA_SECRETS_DIR" in /*) ;; *) echo 'Absolute secret directory required' 
 [ "$ID" = ubuntu ] && [ "$VERSION_ID" = 24.04 ] || { echo 'This bootstrap supports Ubuntu 24.04.' >&2; exit 1; }
 apt-get update
 apt-get install -y ca-certificates curl postgresql postgresql-client nftables python3 iproute2
-install -d -m 0700 /etc/rancher/k3s /etc/reka
+install -d -m 0700 /etc/rancher/k3s
+install -d -m 0755 /etc/reka
 # A stable private host address works even on an IPv6-only VPS.
 cat >/etc/systemd/system/reka-node-address.service <<'EOF'
 [Unit]
@@ -89,6 +90,7 @@ log_error_verbosity = 'terse'
 log_parameter_max_length = 0
 log_parameter_max_length_on_error = 0
 EOF
+chmod 0644 "$pg_dir/conf.d/reka.conf"
 # Only the application database/role over TLS from pods; no public PG binding.
 if ! grep -q '# reka pod access' "$pg_dir/pg_hba.conf"; then
     printf '\n# reka pod access\nhostssl reka reka 10.42.0.0/16 scram-sha-256\n' >>"$pg_dir/pg_hba.conf"
@@ -99,17 +101,6 @@ systemctl daemon-reload
 systemctl enable --now postgresql
 systemctl restart postgresql
 # Password enters psql through stdin, never shell interpolation or argv.
-python3 - "$REKA_SECRETS_DIR/database-password" <<'PY'
-from pathlib import Path
-import subprocess, sys
-secret = Path(sys.argv[1]).read_text().strip()
-if len(secret) < 32 or '\n' in secret or '\r' in secret:
-    raise SystemExit('Database password must contain at least 32 characters')
-q = "'" + secret.replace("'", "''") + "'"
-sql = "SELECT 'CREATE ROLE reka LOGIN' WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='reka')\n\\gexec\n"
-sql += 'ALTER ROLE reka PASSWORD ' + q + ';\n'
-sql += "SELECT 'CREATE DATABASE reka OWNER reka' WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname='reka')\n\\gexec\n"
-subprocess.run(['runuser','-u','postgres','--','psql','--no-psqlrc','--set','ON_ERROR_STOP=1'],input=sql,text=True,check=True,stdout=subprocess.DEVNULL)
-PY
+python3 "$(dirname "$0")/setup-postgres-user.py" --password-file "$REKA_SECRETS_DIR/database-password"
 echo 'K3s and node PostgreSQL prepared. Apply secrets and initialize the application next.'
 echo 'Close public inbound traffic using lock-inbound.sh after confirming provider-console access.'

@@ -78,7 +78,8 @@ def render(c, phase="runtime"):
     resources = [resource("Namespace", NAMESPACE)]
     resources[0]["metadata"] = {"name": NAMESPACE, "labels": {"pod-security.kubernetes.io/enforce": "restricted"}}
     resources += [resource("Service", "reka-postgres", {"ports": [{"port": 5432, "targetPort": 5432}]})]
-    endpoint = resource("EndpointSlice", "reka-postgres", addressType="IPv4", endpoints=[{"addresses": [c.get("postgres_host", "10.10.0.1")]}], ports=[{"name": "postgres", "port": 5432, "protocol": "TCP"}])
+    resources += [resource("Endpoints", "reka-postgres", subsets=[{"addresses": [{"ip": c.get("postgres_host", "10.10.0.1")}], "ports": [{"port": 5432}]}])]
+    endpoint = resource("EndpointSlice", "reka-postgres", addressType="IPv4", endpoints=[{"addresses": [c.get("postgres_host", "10.10.0.1")], "conditions": {"ready": True}}], ports=[{"port": 5432, "protocol": "TCP"}])
     endpoint["apiVersion"] = "discovery.k8s.io/v1"
     endpoint["metadata"]["labels"] = {"kubernetes.io/service-name": "reka-postgres"}
     resources.append(endpoint)

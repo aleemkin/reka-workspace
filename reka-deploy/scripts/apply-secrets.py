@@ -26,9 +26,8 @@ def cloud_authorization(directory):
     path = directory / "telemetry-cloud-authorization"
     if not path.exists() and not path.is_symlink():
         return None
-    value = read(path)
-    value = value.removesuffix(b"\r\n") if value.endswith(b"\r\n") else value.removesuffix(b"\n")
-    if not value.strip() or any(character < 32 or character > 126 for character in value):
+    value = read(path).strip()
+    if not value or any(character < 32 or character > 126 for character in value):
         raise ValueError("cloud telemetry authorization must be a nonempty printable single-line header")
     return obj("reka-telemetry-cloud", {"authorization": value})
 
@@ -70,7 +69,4 @@ def main():
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except (ValueError, OSError, subprocess.CalledProcessError):
-        raise SystemExit("Secret application failed. Check protected files, permissions, and cluster access.")
+    main()
