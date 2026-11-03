@@ -43,6 +43,7 @@ def main():
                     raise SystemExit("Published image digest missing")
                 images[name] = a.registry + "/reka-" + name + "@" + digest
     if a.output:
+        a.output.parent.mkdir(parents=True, exist_ok=True)
         a.output.write_text(json.dumps({"images": images}, indent=2) + "\n")
 
 
