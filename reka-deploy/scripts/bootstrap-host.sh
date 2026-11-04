@@ -98,8 +98,8 @@ fi
 install -d -m 0755 "/etc/systemd/system/postgresql@$pg_version-main.service.d"
 printf '[Unit]\nRequires=reka-node-address.service\nAfter=reka-node-address.service\n' >"/etc/systemd/system/postgresql@$pg_version-main.service.d/reka.conf"
 systemctl daemon-reload
-systemctl enable --now postgresql
-systemctl restart postgresql
+systemctl enable --now "postgresql@$pg_version-main"
+systemctl restart "postgresql@$pg_version-main"
 # Password enters psql through stdin, never shell interpolation or argv.
 python3 "$(dirname "$0")/setup-postgres-user.py" --password-file "$REKA_SECRETS_DIR/database-password"
 echo 'K3s and node PostgreSQL prepared. Apply secrets and initialize the application next.'
