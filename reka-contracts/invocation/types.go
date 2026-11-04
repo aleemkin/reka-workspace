@@ -35,7 +35,8 @@ type GenerateRequest struct {
 
 // GenerateResponse contains the generated content and usage metadata.
 type GenerateResponse struct {
-	UsageKnown      bool // Upstream provided token metadata (zero usage is meaningful).
+	FinishReason    string // Provider completion reason, preserved in durable checkpoints.
+	UsageKnown      bool   // Upstream provided token metadata (zero usage is meaningful).
 	InvocationID    string
 	CachedTokens    int
 	ThinkingTokens  int

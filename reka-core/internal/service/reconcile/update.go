@@ -11,7 +11,7 @@ import (
 )
 
 // commitUpdatedConcept persists an incremental revision for an existing concept,
-// bumping its version number and resetting schedules if a major change occurred.
+// bumping its version and making major changes due for review.
 func (s *Service) commitUpdatedConcept(
 	ctx context.Context,
 	item notes.ReconciledItem,
@@ -105,7 +105,7 @@ func (s *Service) commitUnchangedConcept(
 	return nil
 }
 
-// retireConcepts transitions concepts deleted from modified sections into the retired status.
+// retireConcepts transitions concepts absent from the complete extraction into the retired status.
 func (s *Service) retireConcepts(
 	ctx context.Context,
 	retiredIDs []string,

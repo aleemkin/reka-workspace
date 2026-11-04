@@ -33,7 +33,7 @@ func (p *repairProvider) GenerateContent(ctx context.Context, r provider.Generat
 	if len(p.requests)%2 == 1 {
 		return &provider.GenerateResponse{Content: "not JSON"}, nil
 	}
-	return &provider.GenerateResponse{ModelName: "actual-model", Content: `{"concepts":[{"key":"energy","title":"Energy production","statement":"Mitochondria generate ATP through cellular respiration.","kind":"mechanism","importance":"core","key_terms":[{"term":"ATP"}],"anchors":[{"heading_path":["Biology"],"quote":"cellular respiration"}]}],"retired_keys":[]}`}, nil
+	return &provider.GenerateResponse{ModelName: "actual-model", Content: `{"concepts":[{"key":"energy","title":"Energy production","statement":"Mitochondria generate ATP through cellular respiration.","kind":"mechanism","importance":"core","key_terms":[{"term":"ATP"}],"anchors":[{"quote":"cellular respiration"}]}]}`}, nil
 }
 func (p *repairProvider) Close() error { return nil }
 func TestTypedLearningRepairsKeepStableIdentityAndRejectUnknownVersions(t *testing.T) {
@@ -59,7 +59,7 @@ func TestTypedLearningRepairsKeepStableIdentityAndRejectUnknownVersions(t *testi
 	}
 	defer conn.Close()
 	client := pb.NewLanguageModelClient(conn)
-	request := &pb.ExtractConceptsRequest{TaskVersion: learning.TaskVersion, Identity: &pb.Identity{Model: "configured-model", TenantId: "owner", JobId: "job", OperationId: "operation", ClaimToken: "claim", TariffVersion: "rate", HoldId: "audio-hold", Pool: "background", Purpose: "extract_note"}, NoteTitle: "Biology", Sections: []*pb.SectionInput{{HeadingPath: []string{"Biology"}, Content: "Mitochondria generate ATP through cellular respiration."}}}
+	request := &pb.ExtractConceptsRequest{TaskVersion: learning.TaskVersion, Identity: &pb.Identity{Model: "configured-model", TenantId: "owner", JobId: "job", OperationId: "operation", ClaimToken: "claim", TariffVersion: "rate", HoldId: "audio-hold", Pool: "background", Purpose: "extract_note"}, NoteTitle: "Biology", Content: "Mitochondria generate ATP through cellular respiration."}
 	for range 2 {
 		out, err := client.ExtractConcepts(context.Background(), request)
 		if err != nil {
@@ -82,12 +82,17 @@ func TestTypedLearningRepairsKeepStableIdentityAndRejectUnknownVersions(t *testi
 		if step == 2 && !strings.Contains(r.Prompt, "JSON syntax error") {
 			t.Error("repair feedback missing")
 		}
-		if upstream.deadlines[i] > 110*time.Second || upstream.deadlines[i] < 100*time.Second {
+		if upstream.deadlines[i] > 300*time.Second || upstream.deadlines[i] < 290*time.Second {
 			t.Error("generation deadline changed", upstream.deadlines[i])
 		}
 	}
 	upstream.mu.Unlock()
-	for _, unsupported := range []string{"learning-v1", "learning-v2", "unknown-future-version"} {
+	request.Content = strings.Repeat("x", learning.MaxContentBytes+1)
+	if _, err = client.ExtractConcepts(context.Background(), request); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("oversized RPC accepted: %v", err)
+	}
+	request.Content = "Mitochondria generate ATP through cellular respiration."
+	for _, unsupported := range []string{"learning-v1", "learning-v2", "learning-v3", "unknown-future-version"} {
 		request.TaskVersion = unsupported
 		if _, err = client.ExtractConcepts(context.Background(), request); status.Code(err) != codes.FailedPrecondition {
 			t.Fatalf("unsupported task version %s accepted: %v", unsupported, err)

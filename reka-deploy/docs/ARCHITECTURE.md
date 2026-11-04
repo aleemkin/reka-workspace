@@ -22,7 +22,7 @@ A job persists its model, tariff and task version. `learning-v3` selects the pro
 
 All internal APIs use named protobuf RPCs with typed request/response fields and explicit role authorization. Money is int64. Core forwards webhook body bytes and the signature exactly; Commerce verifies the raw-body signature before JSON parsing.
 
-Learning RPCs allow 330 seconds, individual generations 110 seconds, Commerce calls 10 seconds. gRPC pings every 60 seconds during active calls, waits 20 seconds for a reply, and matches the server's minimum ping interval. Idle pings are disabled. Services stop admitting new work and drain for up to 345 seconds; Kubernetes grants 360 seconds. Core readiness reuses the production RPC connections.
+Learning RPCs allow 330 seconds, extraction generations 300 seconds and other individual generations 110 seconds, Commerce calls 10 seconds. gRPC pings every 60 seconds during active calls, waits 20 seconds for a reply, and matches the server's minimum ping interval. Idle pings are disabled. Services stop admitting new work and drain for up to 345 seconds; Kubernetes grants 360 seconds. Core readiness reuses the production RPC connections.
 
 ## Hosted operation
 

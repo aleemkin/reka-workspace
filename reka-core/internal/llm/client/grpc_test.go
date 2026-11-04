@@ -43,7 +43,7 @@ func (s *fakeLanguage) ExtractConcepts(ctx context.Context, r *v1.ExtractConcept
 	if r.NoteTitle == "unfunded" {
 		return nil, commerce.EncodeError(commerce.ErrBillingRequired)
 	}
-	if r.Identity.TenantId != "owner" || r.Identity.JobId != "job" || r.Identity.ClaimToken != "claim" || r.Identity.TariffVersion != "rate-v1" || r.Identity.Model != "model" || r.TaskVersion != "learning-v3" {
+	if r.Identity.TenantId != "owner" || r.Identity.JobId != "job" || r.Identity.ClaimToken != "claim" || r.Identity.TariffVersion != "rate-v1" || r.Identity.Model != "model" || r.TaskVersion != learning.TaskVersion || r.Content != "original source" {
 		s.t.Error("routing/fencing snapshot lost")
 	}
 	return &v1.ExtractionResponse{Model: "actual-version", Concepts: []*v1.ExtractedConcept{{Key: "concept", Title: "Concept"}}}, nil
@@ -117,7 +117,7 @@ func TestGRPCClientsPreserveRoutingUsageAndCancellation(t *testing.T) {
 	}
 	ctx = llm.WithInvocation(ctx, "owner", "operation", "job")
 	ctx = llm.WithCommercialInvocation(ctx, "rate-v1", "claim", "hold", "interactive")
-	out, err := c.ExtractConcepts(ctx, "model", "prompt", nil, nil)
+	out, err := c.ExtractConcepts(ctx, "model", "prompt", "original source", nil)
 	if err != nil || out.Model != "actual-version" || len(out.Concepts) != 1 || out.Concepts[0].Key != "concept" {
 		t.Fatalf("typed result changed: %+v %v", out, err)
 	}
@@ -129,14 +129,14 @@ func TestGRPCClientsPreserveRoutingUsageAndCancellation(t *testing.T) {
 	if err != nil || len(judgement.Points) != 1 || judgement.Points[0].ID != "r1" || judgement.Points[0].Verdict != "hit" || judgement.Points[0].Evidence != "produce ATP" || judgement.FeedbackSpoken != "You explained ATP production." || judgement.JudgeConfidence != 0.9 {
 		t.Fatalf("judge contract changed: %+v %v", judgement, err)
 	}
-	_, err = c.ExtractConcepts(ctx, "model", "unfunded", nil, nil)
+	_, err = c.ExtractConcepts(ctx, "model", "unfunded", "text", nil)
 	var funds interface{ BillingBlocked() string }
 	if !errors.As(err, &funds) || funds.BillingBlocked() != "billing_required" {
 		t.Fatalf("billing classification lost: %v", err)
 	}
 	short, stop := context.WithTimeout(ctx, 30*time.Millisecond)
 	defer stop()
-	_, err = c.ExtractConcepts(short, "model", "block", nil, nil)
+	_, err = c.ExtractConcepts(short, "model", "block", "text", nil)
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("deadline lost: %v", err)
 	}

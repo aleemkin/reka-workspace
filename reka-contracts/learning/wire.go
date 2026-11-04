@@ -2,7 +2,7 @@ package learning
 
 import pb "github.com/aleemkin/reka-contracts/rpc/v1"
 
-const TaskVersion = "learning-v3"
+const TaskVersion = "learning-v4"
 
 func ToProtoKeyTerm(value KeyTerm) *pb.KeyTerm {
 	return &pb.KeyTerm{Term: value.Term, Aliases: value.Aliases}
@@ -28,13 +28,13 @@ func FromProtoKeyTermList(value []*pb.KeyTerm) []KeyTerm {
 	return out
 }
 func ToProtoAnchorQuote(value AnchorQuote) *pb.AnchorQuote {
-	return &pb.AnchorQuote{HeadingPath: value.HeadingPath, Quote: value.Quote}
+	return &pb.AnchorQuote{Quote: value.Quote}
 }
 func FromProtoAnchorQuote(value *pb.AnchorQuote) AnchorQuote {
 	if value == nil {
 		return AnchorQuote{}
 	}
-	return AnchorQuote{HeadingPath: value.HeadingPath, Quote: value.Quote}
+	return AnchorQuote{Quote: value.Quote}
 }
 func ToProtoAnchorQuoteList(value []AnchorQuote) []*pb.AnchorQuote {
 	out := make([]*pb.AnchorQuote, len(value))
@@ -73,29 +73,6 @@ func FromProtoExtractedConceptList(value []*pb.ExtractedConcept) []ExtractedConc
 	}
 	return out
 }
-func ToProtoSectionInput(value SectionInput) *pb.SectionInput {
-	return &pb.SectionInput{HeadingPath: value.HeadingPath, Content: value.Content}
-}
-func FromProtoSectionInput(value *pb.SectionInput) SectionInput {
-	if value == nil {
-		return SectionInput{}
-	}
-	return SectionInput{HeadingPath: value.HeadingPath, Content: value.Content}
-}
-func ToProtoSectionInputList(value []SectionInput) []*pb.SectionInput {
-	out := make([]*pb.SectionInput, len(value))
-	for index, item := range value {
-		out[index] = ToProtoSectionInput(item)
-	}
-	return out
-}
-func FromProtoSectionInputList(value []*pb.SectionInput) []SectionInput {
-	out := make([]SectionInput, len(value))
-	for index, item := range value {
-		out[index] = FromProtoSectionInput(item)
-	}
-	return out
-}
 func ToProtoExistingConceptRef(value ExistingConceptRef) *pb.ExistingConceptRef {
 	return &pb.ExistingConceptRef{Key: value.Key, Title: value.Title, Statement: value.Statement}
 }
@@ -120,13 +97,13 @@ func FromProtoExistingConceptRefList(value []*pb.ExistingConceptRef) []ExistingC
 	return out
 }
 func ToProtoExtractionResponse(value ExtractionResponse) *pb.ExtractionResponse {
-	return &pb.ExtractionResponse{Model: value.Model, Concepts: ToProtoExtractedConceptList(value.Concepts), RetiredKeys: value.RetiredKeys, SkippedReason: value.SkippedReason}
+	return &pb.ExtractionResponse{Model: value.Model, Concepts: ToProtoExtractedConceptList(value.Concepts), SkippedReason: value.SkippedReason}
 }
 func FromProtoExtractionResponse(value *pb.ExtractionResponse) ExtractionResponse {
 	if value == nil {
 		return ExtractionResponse{}
 	}
-	return ExtractionResponse{Model: value.Model, Concepts: FromProtoExtractedConceptList(value.Concepts), RetiredKeys: value.RetiredKeys, SkippedReason: value.SkippedReason}
+	return ExtractionResponse{Model: value.Model, Concepts: FromProtoExtractedConceptList(value.Concepts), SkippedReason: value.SkippedReason}
 }
 
 func ToProtoConceptContext(value ConceptContext) *pb.ConceptContext {

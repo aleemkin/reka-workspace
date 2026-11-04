@@ -15,7 +15,7 @@ import (
 )
 
 // Service orchestrates note syncing, diff calculation, note revisions,
-// and async job scheduling for Obsidian / Markdown notes.
+// and async job scheduling for plain-text or Markdown documents.
 type Service struct {
 	db        db.Database
 	vaultRepo *knowledge.VaultRepo

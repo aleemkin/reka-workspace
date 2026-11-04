@@ -69,7 +69,7 @@ func withLock(ctx context.Context, pool *sql.DB, shared bool, fn func(*sql.Conn)
 // Activate verifies the shared schema contract before exposing a fresh deployment.
 // Call inside WithLock after both services' migration commands have succeeded.
 func Activate(ctx context.Context, conn *sql.Conn) error {
-	for table, version := range map[string]int{"reka_schema_migrations": 5, "commerce_schema_migrations": 3, "llm_sidecar_schema_migrations": 2, "asr_schema_migrations": 1} {
+	for table, version := range map[string]int{"reka_schema_migrations": 6, "commerce_schema_migrations": 3, "llm_sidecar_schema_migrations": 2, "asr_schema_migrations": 1} {
 		if err := schema.Require(ctx, conn, table, version); err != nil {
 			return err
 		}

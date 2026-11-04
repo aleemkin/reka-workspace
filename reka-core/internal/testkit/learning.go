@@ -94,7 +94,6 @@ func NewLearning(t testing.TB, database db.Database) *Learning {
 			RawHash:         id("raw"),
 			SemanticHash:    id("semantic"),
 			Minhash:         notes.MinHash(transcript),
-			Sections:        "[]",
 			Content:         []byte("# Cells\n\nMitochondria produce ATP through cellular respiration."),
 			WordCount:       9,
 			ClientMtime:     now,

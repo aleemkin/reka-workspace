@@ -5,7 +5,6 @@ package reconcile
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"time"
@@ -61,7 +60,6 @@ func (s *Service) ApplyExtractionResults(
 	ctx context.Context,
 	noteID string,
 	extracted []notes.ExtractedConceptInfo,
-	changedSections []string,
 	expectedRevision ...string,
 ) (*notes.ReconcileResult, error) {
 	var result *notes.ReconcileResult
@@ -106,7 +104,7 @@ func (s *Service) ApplyExtractionResults(
 		transactional.conceptRepo = s.conceptRepo.WithTx(tx)
 		transactional.noteRepo = s.noteRepo.WithTx(tx)
 		transactional.jobRepo = repo
-		result, err = transactional.apply(ctx, noteID, extracted, changedSections)
+		result, err = transactional.apply(ctx, noteID, extracted)
 		if err != nil {
 			return err
 		}
@@ -126,7 +124,7 @@ func (s *Service) ApplyExtractionResults(
 	return result, err
 }
 
-func (s *Service) apply(ctx context.Context, noteID string, extracted []notes.ExtractedConceptInfo, changedSections []string) (*notes.ReconcileResult, error) {
+func (s *Service) apply(ctx context.Context, noteID string, extracted []notes.ExtractedConceptInfo) (*notes.ReconcileResult, error) {
 	note, err := s.noteRepo.GetNoteByID(ctx, noteID)
 	if err != nil || note == nil {
 		return nil, fmt.Errorf("note %q not found: %w", noteID, err)
@@ -141,17 +139,9 @@ func (s *Service) apply(ctx context.Context, noteID string, extracted []notes.Ex
 	for _, item := range existingWithVersions {
 		statement := ""
 		title := ""
-		section := ""
 		if item.Version != nil {
 			statement = item.Version.Statement
 			title = item.Version.Title
-			type anchor struct {
-				HeadingPath []string `json:"heading_path"`
-			}
-			var anchors []anchor
-			if json.Unmarshal([]byte(item.Version.Anchors), &anchors) == nil && len(anchors) > 0 && len(anchors[0].HeadingPath) > 0 {
-				section = anchors[0].HeadingPath[len(anchors[0].HeadingPath)-1]
-			}
 		}
 		existing = append(existing, notes.ExistingConceptInfo{
 			ID:        item.Concept.ID,
@@ -159,12 +149,11 @@ func (s *Service) apply(ctx context.Context, noteID string, extracted []notes.Ex
 			Title:     title,
 			Statement: statement,
 			Status:    item.Concept.Status,
-			Section:   section,
 		})
 	}
 
 	// Pure domain reconciliation
-	recon := notes.ReconcileConcepts(extracted, existing, changedSections)
+	recon := notes.ReconcileConcepts(extracted, existing)
 	now := s.clock.Now().UnixMilli()
 
 	// 1. Process reconciled items

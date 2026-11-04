@@ -14,6 +14,9 @@ func (providerClient *Provider) settleGeneration(ctx context.Context, id, modelN
 	result := &provider.GenerateResponse{
 		InvocationID: id, Content: provider.NormalizeJSON(response.Text()), ModelName: response.ModelVersion,
 	}
+	if len(response.Candidates) > 0 {
+		result.FinishReason = string(response.Candidates[0].FinishReason)
+	}
 	if result.ModelName == "" {
 		result.ModelName = modelName
 	}

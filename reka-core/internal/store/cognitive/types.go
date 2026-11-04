@@ -23,7 +23,7 @@ type ConceptVersion struct {
 	Kind             string `json:"kind"`               // "definition", "mechanism", "rule", or "fact"
 	Importance       string `json:"importance"`         // "core", "supporting", or "detail"
 	KeyTerms         string `json:"key_terms"`          // JSON array of required terminology strings
-	Anchors          string `json:"anchors"`            // JSON array of source quotes and headings
+	Anchors          string `json:"anchors"`            // JSON array of verbatim source quotes
 	ChangeKind       string `json:"change_kind"`        // "initial", "minor", or "major"
 	SourceRevisionID string `json:"source_revision_id"` // Note revision ULID that introduced this change
 	CreatedAt        int64  `json:"created_at"`         // Creation timestamp

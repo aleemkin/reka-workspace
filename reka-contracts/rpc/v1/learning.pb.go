@@ -21,13 +21,14 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// The original UTF-8 document is passed without structural preprocessing.
 type ExtractConceptsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Identity      *Identity              `protobuf:"bytes,1,opt,name=identity,proto3" json:"identity,omitempty"`
 	TaskVersion   string                 `protobuf:"bytes,2,opt,name=task_version,json=taskVersion,proto3" json:"task_version,omitempty"`
 	NoteTitle     string                 `protobuf:"bytes,3,opt,name=note_title,json=noteTitle,proto3" json:"note_title,omitempty"`
-	Sections      []*SectionInput        `protobuf:"bytes,4,rep,name=sections,proto3" json:"sections,omitempty"`
 	Existing      []*ExistingConceptRef  `protobuf:"bytes,5,rep,name=existing,proto3" json:"existing,omitempty"`
+	Content       string                 `protobuf:"bytes,6,opt,name=content,proto3" json:"content,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -83,18 +84,18 @@ func (x *ExtractConceptsRequest) GetNoteTitle() string {
 	return ""
 }
 
-func (x *ExtractConceptsRequest) GetSections() []*SectionInput {
-	if x != nil {
-		return x.Sections
-	}
-	return nil
-}
-
 func (x *ExtractConceptsRequest) GetExisting() []*ExistingConceptRef {
 	if x != nil {
 		return x.Existing
 	}
 	return nil
+}
+
+func (x *ExtractConceptsRequest) GetContent() string {
+	if x != nil {
+		return x.Content
+	}
+	return ""
 }
 
 type GenerateQuestionRequest struct {
@@ -287,7 +288,6 @@ func (x *KeyTerm) GetAliases() []string {
 
 type AnchorQuote struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	HeadingPath   []string               `protobuf:"bytes,1,rep,name=heading_path,json=headingPath,proto3" json:"heading_path,omitempty"`
 	Quote         string                 `protobuf:"bytes,2,opt,name=quote,proto3" json:"quote,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -321,13 +321,6 @@ func (x *AnchorQuote) ProtoReflect() protoreflect.Message {
 // Deprecated: Use AnchorQuote.ProtoReflect.Descriptor instead.
 func (*AnchorQuote) Descriptor() ([]byte, []int) {
 	return file_rpc_v1_learning_proto_rawDescGZIP(), []int{4}
-}
-
-func (x *AnchorQuote) GetHeadingPath() []string {
-	if x != nil {
-		return x.HeadingPath
-	}
-	return nil
 }
 
 func (x *AnchorQuote) GetQuote() string {
@@ -437,58 +430,6 @@ func (x *ExtractedConcept) GetAnchors() []*AnchorQuote {
 	return nil
 }
 
-type SectionInput struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	HeadingPath   []string               `protobuf:"bytes,1,rep,name=heading_path,json=headingPath,proto3" json:"heading_path,omitempty"`
-	Content       string                 `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SectionInput) Reset() {
-	*x = SectionInput{}
-	mi := &file_rpc_v1_learning_proto_msgTypes[6]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SectionInput) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SectionInput) ProtoMessage() {}
-
-func (x *SectionInput) ProtoReflect() protoreflect.Message {
-	mi := &file_rpc_v1_learning_proto_msgTypes[6]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SectionInput.ProtoReflect.Descriptor instead.
-func (*SectionInput) Descriptor() ([]byte, []int) {
-	return file_rpc_v1_learning_proto_rawDescGZIP(), []int{6}
-}
-
-func (x *SectionInput) GetHeadingPath() []string {
-	if x != nil {
-		return x.HeadingPath
-	}
-	return nil
-}
-
-func (x *SectionInput) GetContent() string {
-	if x != nil {
-		return x.Content
-	}
-	return ""
-}
-
 type ExistingConceptRef struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
@@ -500,7 +441,7 @@ type ExistingConceptRef struct {
 
 func (x *ExistingConceptRef) Reset() {
 	*x = ExistingConceptRef{}
-	mi := &file_rpc_v1_learning_proto_msgTypes[7]
+	mi := &file_rpc_v1_learning_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -512,7 +453,7 @@ func (x *ExistingConceptRef) String() string {
 func (*ExistingConceptRef) ProtoMessage() {}
 
 func (x *ExistingConceptRef) ProtoReflect() protoreflect.Message {
-	mi := &file_rpc_v1_learning_proto_msgTypes[7]
+	mi := &file_rpc_v1_learning_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -525,7 +466,7 @@ func (x *ExistingConceptRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExistingConceptRef.ProtoReflect.Descriptor instead.
 func (*ExistingConceptRef) Descriptor() ([]byte, []int) {
-	return file_rpc_v1_learning_proto_rawDescGZIP(), []int{7}
+	return file_rpc_v1_learning_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ExistingConceptRef) GetKey() string {
@@ -553,7 +494,6 @@ type ExtractionResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Model         string                 `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
 	Concepts      []*ExtractedConcept    `protobuf:"bytes,2,rep,name=concepts,proto3" json:"concepts,omitempty"`
-	RetiredKeys   []string               `protobuf:"bytes,3,rep,name=retired_keys,json=retiredKeys,proto3" json:"retired_keys,omitempty"`
 	SkippedReason *string                `protobuf:"bytes,4,opt,name=skipped_reason,json=skippedReason,proto3,oneof" json:"skipped_reason,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -561,7 +501,7 @@ type ExtractionResponse struct {
 
 func (x *ExtractionResponse) Reset() {
 	*x = ExtractionResponse{}
-	mi := &file_rpc_v1_learning_proto_msgTypes[8]
+	mi := &file_rpc_v1_learning_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -573,7 +513,7 @@ func (x *ExtractionResponse) String() string {
 func (*ExtractionResponse) ProtoMessage() {}
 
 func (x *ExtractionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rpc_v1_learning_proto_msgTypes[8]
+	mi := &file_rpc_v1_learning_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -586,7 +526,7 @@ func (x *ExtractionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExtractionResponse.ProtoReflect.Descriptor instead.
 func (*ExtractionResponse) Descriptor() ([]byte, []int) {
-	return file_rpc_v1_learning_proto_rawDescGZIP(), []int{8}
+	return file_rpc_v1_learning_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ExtractionResponse) GetModel() string {
@@ -599,13 +539,6 @@ func (x *ExtractionResponse) GetModel() string {
 func (x *ExtractionResponse) GetConcepts() []*ExtractedConcept {
 	if x != nil {
 		return x.Concepts
-	}
-	return nil
-}
-
-func (x *ExtractionResponse) GetRetiredKeys() []string {
-	if x != nil {
-		return x.RetiredKeys
 	}
 	return nil
 }
@@ -630,7 +563,7 @@ type ConceptContext struct {
 
 func (x *ConceptContext) Reset() {
 	*x = ConceptContext{}
-	mi := &file_rpc_v1_learning_proto_msgTypes[9]
+	mi := &file_rpc_v1_learning_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -642,7 +575,7 @@ func (x *ConceptContext) String() string {
 func (*ConceptContext) ProtoMessage() {}
 
 func (x *ConceptContext) ProtoReflect() protoreflect.Message {
-	mi := &file_rpc_v1_learning_proto_msgTypes[9]
+	mi := &file_rpc_v1_learning_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -655,7 +588,7 @@ func (x *ConceptContext) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConceptContext.ProtoReflect.Descriptor instead.
 func (*ConceptContext) Descriptor() ([]byte, []int) {
-	return file_rpc_v1_learning_proto_rawDescGZIP(), []int{9}
+	return file_rpc_v1_learning_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ConceptContext) GetKey() string {
@@ -706,7 +639,7 @@ type RubricPoint struct {
 
 func (x *RubricPoint) Reset() {
 	*x = RubricPoint{}
-	mi := &file_rpc_v1_learning_proto_msgTypes[10]
+	mi := &file_rpc_v1_learning_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -718,7 +651,7 @@ func (x *RubricPoint) String() string {
 func (*RubricPoint) ProtoMessage() {}
 
 func (x *RubricPoint) ProtoReflect() protoreflect.Message {
-	mi := &file_rpc_v1_learning_proto_msgTypes[10]
+	mi := &file_rpc_v1_learning_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -731,7 +664,7 @@ func (x *RubricPoint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RubricPoint.ProtoReflect.Descriptor instead.
 func (*RubricPoint) Descriptor() ([]byte, []int) {
-	return file_rpc_v1_learning_proto_rawDescGZIP(), []int{10}
+	return file_rpc_v1_learning_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *RubricPoint) GetId() string {
@@ -783,7 +716,7 @@ type QuestionResponse struct {
 
 func (x *QuestionResponse) Reset() {
 	*x = QuestionResponse{}
-	mi := &file_rpc_v1_learning_proto_msgTypes[11]
+	mi := &file_rpc_v1_learning_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -795,7 +728,7 @@ func (x *QuestionResponse) String() string {
 func (*QuestionResponse) ProtoMessage() {}
 
 func (x *QuestionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rpc_v1_learning_proto_msgTypes[11]
+	mi := &file_rpc_v1_learning_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -808,7 +741,7 @@ func (x *QuestionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QuestionResponse.ProtoReflect.Descriptor instead.
 func (*QuestionResponse) Descriptor() ([]byte, []int) {
-	return file_rpc_v1_learning_proto_rawDescGZIP(), []int{11}
+	return file_rpc_v1_learning_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *QuestionResponse) GetModel() string {
@@ -867,7 +800,7 @@ type JudgeInput struct {
 
 func (x *JudgeInput) Reset() {
 	*x = JudgeInput{}
-	mi := &file_rpc_v1_learning_proto_msgTypes[12]
+	mi := &file_rpc_v1_learning_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -879,7 +812,7 @@ func (x *JudgeInput) String() string {
 func (*JudgeInput) ProtoMessage() {}
 
 func (x *JudgeInput) ProtoReflect() protoreflect.Message {
-	mi := &file_rpc_v1_learning_proto_msgTypes[12]
+	mi := &file_rpc_v1_learning_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -892,7 +825,7 @@ func (x *JudgeInput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JudgeInput.ProtoReflect.Descriptor instead.
 func (*JudgeInput) Descriptor() ([]byte, []int) {
-	return file_rpc_v1_learning_proto_rawDescGZIP(), []int{12}
+	return file_rpc_v1_learning_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *JudgeInput) GetQuestionText() string {
@@ -949,7 +882,7 @@ type PointVerdict struct {
 
 func (x *PointVerdict) Reset() {
 	*x = PointVerdict{}
-	mi := &file_rpc_v1_learning_proto_msgTypes[13]
+	mi := &file_rpc_v1_learning_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -961,7 +894,7 @@ func (x *PointVerdict) String() string {
 func (*PointVerdict) ProtoMessage() {}
 
 func (x *PointVerdict) ProtoReflect() protoreflect.Message {
-	mi := &file_rpc_v1_learning_proto_msgTypes[13]
+	mi := &file_rpc_v1_learning_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -974,7 +907,7 @@ func (x *PointVerdict) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PointVerdict.ProtoReflect.Descriptor instead.
 func (*PointVerdict) Descriptor() ([]byte, []int) {
-	return file_rpc_v1_learning_proto_rawDescGZIP(), []int{13}
+	return file_rpc_v1_learning_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *PointVerdict) GetId() string {
@@ -1017,7 +950,7 @@ type Contradiction struct {
 
 func (x *Contradiction) Reset() {
 	*x = Contradiction{}
-	mi := &file_rpc_v1_learning_proto_msgTypes[14]
+	mi := &file_rpc_v1_learning_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1029,7 +962,7 @@ func (x *Contradiction) String() string {
 func (*Contradiction) ProtoMessage() {}
 
 func (x *Contradiction) ProtoReflect() protoreflect.Message {
-	mi := &file_rpc_v1_learning_proto_msgTypes[14]
+	mi := &file_rpc_v1_learning_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1042,7 +975,7 @@ func (x *Contradiction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Contradiction.ProtoReflect.Descriptor instead.
 func (*Contradiction) Descriptor() ([]byte, []int) {
-	return file_rpc_v1_learning_proto_rawDescGZIP(), []int{14}
+	return file_rpc_v1_learning_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *Contradiction) GetKind() string {
@@ -1089,7 +1022,7 @@ type JudgeResponse struct {
 
 func (x *JudgeResponse) Reset() {
 	*x = JudgeResponse{}
-	mi := &file_rpc_v1_learning_proto_msgTypes[15]
+	mi := &file_rpc_v1_learning_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1101,7 +1034,7 @@ func (x *JudgeResponse) String() string {
 func (*JudgeResponse) ProtoMessage() {}
 
 func (x *JudgeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rpc_v1_learning_proto_msgTypes[15]
+	mi := &file_rpc_v1_learning_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1114,7 +1047,7 @@ func (x *JudgeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JudgeResponse.ProtoReflect.Descriptor instead.
 func (*JudgeResponse) Descriptor() ([]byte, []int) {
-	return file_rpc_v1_learning_proto_rawDescGZIP(), []int{15}
+	return file_rpc_v1_learning_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *JudgeResponse) GetModel() string {
@@ -1177,14 +1110,14 @@ var File_rpc_v1_learning_proto protoreflect.FileDescriptor
 
 const file_rpc_v1_learning_proto_rawDesc = "" +
 	"\n" +
-	"\x15rpc/v1/learning.proto\x12\x10reka.internal.v1\x1a\x15rpc/v1/commerce.proto\"\x90\x02\n" +
+	"\x15rpc/v1/learning.proto\x12\x10reka.internal.v1\x1a\x15rpc/v1/commerce.proto\"\xfe\x01\n" +
 	"\x16ExtractConceptsRequest\x126\n" +
 	"\bidentity\x18\x01 \x01(\v2\x1a.reka.internal.v1.IdentityR\bidentity\x12!\n" +
 	"\ftask_version\x18\x02 \x01(\tR\vtaskVersion\x12\x1d\n" +
 	"\n" +
-	"note_title\x18\x03 \x01(\tR\tnoteTitle\x12:\n" +
-	"\bsections\x18\x04 \x03(\v2\x1e.reka.internal.v1.SectionInputR\bsections\x12@\n" +
-	"\bexisting\x18\x05 \x03(\v2$.reka.internal.v1.ExistingConceptRefR\bexisting\"\x82\x02\n" +
+	"note_title\x18\x03 \x01(\tR\tnoteTitle\x12@\n" +
+	"\bexisting\x18\x05 \x03(\v2$.reka.internal.v1.ExistingConceptRefR\bexisting\x12\x18\n" +
+	"\acontent\x18\x06 \x01(\tR\acontentJ\x04\b\x04\x10\x05R\bsections\"\x82\x02\n" +
 	"\x17GenerateQuestionRequest\x126\n" +
 	"\bidentity\x18\x01 \x01(\v2\x1a.reka.internal.v1.IdentityR\bidentity\x12!\n" +
 	"\ftask_version\x18\x02 \x01(\tR\vtaskVersion\x12\x14\n" +
@@ -1197,10 +1130,9 @@ const file_rpc_v1_learning_proto_rawDesc = "" +
 	"\x05input\x18\x03 \x01(\v2\x1c.reka.internal.v1.JudgeInputR\x05input\"7\n" +
 	"\aKeyTerm\x12\x12\n" +
 	"\x04term\x18\x01 \x01(\tR\x04term\x12\x18\n" +
-	"\aaliases\x18\x02 \x03(\tR\aaliases\"F\n" +
-	"\vAnchorQuote\x12!\n" +
-	"\fheading_path\x18\x01 \x03(\tR\vheadingPath\x12\x14\n" +
-	"\x05quote\x18\x02 \x01(\tR\x05quote\"\xad\x02\n" +
+	"\aaliases\x18\x02 \x03(\tR\aaliases\"7\n" +
+	"\vAnchorQuote\x12\x14\n" +
+	"\x05quote\x18\x02 \x01(\tR\x05quoteJ\x04\b\x01\x10\x02R\fheading_path\"\xad\x02\n" +
 	"\x10ExtractedConcept\x12 \n" +
 	"\tmatch_key\x18\x01 \x01(\tH\x00R\bmatchKey\x88\x01\x01\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12\x14\n" +
@@ -1213,20 +1145,16 @@ const file_rpc_v1_learning_proto_rawDesc = "" +
 	"\tkey_terms\x18\a \x03(\v2\x19.reka.internal.v1.KeyTermR\bkeyTerms\x127\n" +
 	"\aanchors\x18\b \x03(\v2\x1d.reka.internal.v1.AnchorQuoteR\aanchorsB\f\n" +
 	"\n" +
-	"_match_key\"K\n" +
-	"\fSectionInput\x12!\n" +
-	"\fheading_path\x18\x01 \x03(\tR\vheadingPath\x12\x18\n" +
-	"\acontent\x18\x02 \x01(\tR\acontent\"Z\n" +
+	"_match_key\"Z\n" +
 	"\x12ExistingConceptRef\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1c\n" +
-	"\tstatement\x18\x03 \x01(\tR\tstatement\"\xcc\x01\n" +
+	"\tstatement\x18\x03 \x01(\tR\tstatement\"\xbd\x01\n" +
 	"\x12ExtractionResponse\x12\x14\n" +
 	"\x05model\x18\x01 \x01(\tR\x05model\x12>\n" +
-	"\bconcepts\x18\x02 \x03(\v2\".reka.internal.v1.ExtractedConceptR\bconcepts\x12!\n" +
-	"\fretired_keys\x18\x03 \x03(\tR\vretiredKeys\x12*\n" +
+	"\bconcepts\x18\x02 \x03(\v2\".reka.internal.v1.ExtractedConceptR\bconcepts\x12*\n" +
 	"\x0eskipped_reason\x18\x04 \x01(\tH\x00R\rskippedReason\x88\x01\x01B\x11\n" +
-	"\x0f_skipped_reason\"\xae\x01\n" +
+	"\x0f_skipped_reasonJ\x04\b\x03\x10\x04R\fretired_keys\"\xae\x01\n" +
 	"\x0eConceptContext\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1c\n" +
@@ -1300,7 +1228,7 @@ func file_rpc_v1_learning_proto_rawDescGZIP() []byte {
 	return file_rpc_v1_learning_proto_rawDescData
 }
 
-var file_rpc_v1_learning_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_rpc_v1_learning_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_rpc_v1_learning_proto_goTypes = []any{
 	(*ExtractConceptsRequest)(nil),  // 0: reka.internal.v1.ExtractConceptsRequest
 	(*GenerateQuestionRequest)(nil), // 1: reka.internal.v1.GenerateQuestionRequest
@@ -1308,48 +1236,46 @@ var file_rpc_v1_learning_proto_goTypes = []any{
 	(*KeyTerm)(nil),                 // 3: reka.internal.v1.KeyTerm
 	(*AnchorQuote)(nil),             // 4: reka.internal.v1.AnchorQuote
 	(*ExtractedConcept)(nil),        // 5: reka.internal.v1.ExtractedConcept
-	(*SectionInput)(nil),            // 6: reka.internal.v1.SectionInput
-	(*ExistingConceptRef)(nil),      // 7: reka.internal.v1.ExistingConceptRef
-	(*ExtractionResponse)(nil),      // 8: reka.internal.v1.ExtractionResponse
-	(*ConceptContext)(nil),          // 9: reka.internal.v1.ConceptContext
-	(*RubricPoint)(nil),             // 10: reka.internal.v1.RubricPoint
-	(*QuestionResponse)(nil),        // 11: reka.internal.v1.QuestionResponse
-	(*JudgeInput)(nil),              // 12: reka.internal.v1.JudgeInput
-	(*PointVerdict)(nil),            // 13: reka.internal.v1.PointVerdict
-	(*Contradiction)(nil),           // 14: reka.internal.v1.Contradiction
-	(*JudgeResponse)(nil),           // 15: reka.internal.v1.JudgeResponse
-	nil,                             // 16: reka.internal.v1.JudgeInput.SourceExcerptsEntry
-	(*Identity)(nil),                // 17: reka.internal.v1.Identity
+	(*ExistingConceptRef)(nil),      // 6: reka.internal.v1.ExistingConceptRef
+	(*ExtractionResponse)(nil),      // 7: reka.internal.v1.ExtractionResponse
+	(*ConceptContext)(nil),          // 8: reka.internal.v1.ConceptContext
+	(*RubricPoint)(nil),             // 9: reka.internal.v1.RubricPoint
+	(*QuestionResponse)(nil),        // 10: reka.internal.v1.QuestionResponse
+	(*JudgeInput)(nil),              // 11: reka.internal.v1.JudgeInput
+	(*PointVerdict)(nil),            // 12: reka.internal.v1.PointVerdict
+	(*Contradiction)(nil),           // 13: reka.internal.v1.Contradiction
+	(*JudgeResponse)(nil),           // 14: reka.internal.v1.JudgeResponse
+	nil,                             // 15: reka.internal.v1.JudgeInput.SourceExcerptsEntry
+	(*Identity)(nil),                // 16: reka.internal.v1.Identity
 }
 var file_rpc_v1_learning_proto_depIdxs = []int32{
-	17, // 0: reka.internal.v1.ExtractConceptsRequest.identity:type_name -> reka.internal.v1.Identity
-	6,  // 1: reka.internal.v1.ExtractConceptsRequest.sections:type_name -> reka.internal.v1.SectionInput
-	7,  // 2: reka.internal.v1.ExtractConceptsRequest.existing:type_name -> reka.internal.v1.ExistingConceptRef
-	17, // 3: reka.internal.v1.GenerateQuestionRequest.identity:type_name -> reka.internal.v1.Identity
-	9,  // 4: reka.internal.v1.GenerateQuestionRequest.primary:type_name -> reka.internal.v1.ConceptContext
-	9,  // 5: reka.internal.v1.GenerateQuestionRequest.related:type_name -> reka.internal.v1.ConceptContext
-	17, // 6: reka.internal.v1.JudgeAttemptRequest.identity:type_name -> reka.internal.v1.Identity
-	12, // 7: reka.internal.v1.JudgeAttemptRequest.input:type_name -> reka.internal.v1.JudgeInput
-	3,  // 8: reka.internal.v1.ExtractedConcept.key_terms:type_name -> reka.internal.v1.KeyTerm
-	4,  // 9: reka.internal.v1.ExtractedConcept.anchors:type_name -> reka.internal.v1.AnchorQuote
-	5,  // 10: reka.internal.v1.ExtractionResponse.concepts:type_name -> reka.internal.v1.ExtractedConcept
-	3,  // 11: reka.internal.v1.ConceptContext.key_terms:type_name -> reka.internal.v1.KeyTerm
-	10, // 12: reka.internal.v1.QuestionResponse.rubric:type_name -> reka.internal.v1.RubricPoint
-	10, // 13: reka.internal.v1.JudgeInput.rubric:type_name -> reka.internal.v1.RubricPoint
-	16, // 14: reka.internal.v1.JudgeInput.source_excerpts:type_name -> reka.internal.v1.JudgeInput.SourceExcerptsEntry
-	13, // 15: reka.internal.v1.JudgeResponse.points:type_name -> reka.internal.v1.PointVerdict
-	14, // 16: reka.internal.v1.JudgeResponse.contradictions:type_name -> reka.internal.v1.Contradiction
-	0,  // 17: reka.internal.v1.LanguageModel.ExtractConcepts:input_type -> reka.internal.v1.ExtractConceptsRequest
-	1,  // 18: reka.internal.v1.LanguageModel.GenerateQuestion:input_type -> reka.internal.v1.GenerateQuestionRequest
-	2,  // 19: reka.internal.v1.LanguageModel.JudgeAttempt:input_type -> reka.internal.v1.JudgeAttemptRequest
-	8,  // 20: reka.internal.v1.LanguageModel.ExtractConcepts:output_type -> reka.internal.v1.ExtractionResponse
-	11, // 21: reka.internal.v1.LanguageModel.GenerateQuestion:output_type -> reka.internal.v1.QuestionResponse
-	15, // 22: reka.internal.v1.LanguageModel.JudgeAttempt:output_type -> reka.internal.v1.JudgeResponse
-	20, // [20:23] is the sub-list for method output_type
-	17, // [17:20] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	16, // 0: reka.internal.v1.ExtractConceptsRequest.identity:type_name -> reka.internal.v1.Identity
+	6,  // 1: reka.internal.v1.ExtractConceptsRequest.existing:type_name -> reka.internal.v1.ExistingConceptRef
+	16, // 2: reka.internal.v1.GenerateQuestionRequest.identity:type_name -> reka.internal.v1.Identity
+	8,  // 3: reka.internal.v1.GenerateQuestionRequest.primary:type_name -> reka.internal.v1.ConceptContext
+	8,  // 4: reka.internal.v1.GenerateQuestionRequest.related:type_name -> reka.internal.v1.ConceptContext
+	16, // 5: reka.internal.v1.JudgeAttemptRequest.identity:type_name -> reka.internal.v1.Identity
+	11, // 6: reka.internal.v1.JudgeAttemptRequest.input:type_name -> reka.internal.v1.JudgeInput
+	3,  // 7: reka.internal.v1.ExtractedConcept.key_terms:type_name -> reka.internal.v1.KeyTerm
+	4,  // 8: reka.internal.v1.ExtractedConcept.anchors:type_name -> reka.internal.v1.AnchorQuote
+	5,  // 9: reka.internal.v1.ExtractionResponse.concepts:type_name -> reka.internal.v1.ExtractedConcept
+	3,  // 10: reka.internal.v1.ConceptContext.key_terms:type_name -> reka.internal.v1.KeyTerm
+	9,  // 11: reka.internal.v1.QuestionResponse.rubric:type_name -> reka.internal.v1.RubricPoint
+	9,  // 12: reka.internal.v1.JudgeInput.rubric:type_name -> reka.internal.v1.RubricPoint
+	15, // 13: reka.internal.v1.JudgeInput.source_excerpts:type_name -> reka.internal.v1.JudgeInput.SourceExcerptsEntry
+	12, // 14: reka.internal.v1.JudgeResponse.points:type_name -> reka.internal.v1.PointVerdict
+	13, // 15: reka.internal.v1.JudgeResponse.contradictions:type_name -> reka.internal.v1.Contradiction
+	0,  // 16: reka.internal.v1.LanguageModel.ExtractConcepts:input_type -> reka.internal.v1.ExtractConceptsRequest
+	1,  // 17: reka.internal.v1.LanguageModel.GenerateQuestion:input_type -> reka.internal.v1.GenerateQuestionRequest
+	2,  // 18: reka.internal.v1.LanguageModel.JudgeAttempt:input_type -> reka.internal.v1.JudgeAttemptRequest
+	7,  // 19: reka.internal.v1.LanguageModel.ExtractConcepts:output_type -> reka.internal.v1.ExtractionResponse
+	10, // 20: reka.internal.v1.LanguageModel.GenerateQuestion:output_type -> reka.internal.v1.QuestionResponse
+	14, // 21: reka.internal.v1.LanguageModel.JudgeAttempt:output_type -> reka.internal.v1.JudgeResponse
+	19, // [19:22] is the sub-list for method output_type
+	16, // [16:19] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_rpc_v1_learning_proto_init() }
@@ -1359,14 +1285,14 @@ func file_rpc_v1_learning_proto_init() {
 	}
 	file_rpc_v1_commerce_proto_init()
 	file_rpc_v1_learning_proto_msgTypes[5].OneofWrappers = []any{}
-	file_rpc_v1_learning_proto_msgTypes[8].OneofWrappers = []any{}
+	file_rpc_v1_learning_proto_msgTypes[7].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rpc_v1_learning_proto_rawDesc), len(file_rpc_v1_learning_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   17,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

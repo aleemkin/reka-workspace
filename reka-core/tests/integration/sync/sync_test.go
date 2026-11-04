@@ -3,6 +3,8 @@ package sync_test
 import (
 	"context"
 	"errors"
+	"github.com/aleemkin/reka-contracts/learning"
+	"strings"
 	"testing"
 	"time"
 
@@ -135,5 +137,43 @@ func setupSyncTestEnv(t *testing.T) *testSyncEnv {
 		jobQueue: jobQueue,
 		vaultSvc: vaultSvc,
 		syncSvc:  syncSvc,
+	}
+}
+
+func TestUploadContentAdmissionAndWhitespaceEdits(t *testing.T) {
+	env := setupSyncTestEnv(t)
+	ctx := identity.WithPrincipal(context.Background(), identity.Principal{UserID: "sync-owner"})
+	if err := env.vaultSvc.UpsertVaultWithUser(ctx, "owned", "sync-owner", "Documents"); err != nil {
+		t.Fatal(err)
+	}
+	// The same byte limit applies to either extension and counts Unicode bytes.
+	for _, path := range []string{"large.md", "large.txt"} {
+		result, err := env.syncSvc.UploadNotes(ctx, "owned", []sync.NoteUploadItem{{Path: path, Content: strings.Repeat("🙂", 8193)}})
+		if err != nil || result[0].Status != "failed" || !strings.Contains(result[0].Error, "32768") || !strings.Contains(result[0].Error, "32772") {
+			t.Fatalf("admission: %+v %v", result, err)
+		}
+	}
+	for _, table := range []string{"notes", "note_revisions", "jobs"} {
+		var count int
+		if err := env.db.Reader().QueryRow("SELECT COUNT(*) FROM " + table).Scan(&count); err != nil || count != 0 {
+			t.Fatalf("rejected content wrote %s: %d %v", table, count, err)
+		}
+	}
+	results, err := env.syncSvc.UploadNotes(ctx, "owned", []sync.NoteUploadItem{{Path: "boundary.txt", Content: strings.Repeat("x", learning.MaxContentBytes), Mtime: 1}, {Path: "cells.txt", Content: "Cells produce ATP.", Mtime: 1}})
+	if err != nil || results[0].Status != "created" || results[1].Status != "created" {
+		t.Fatalf("valid upload: %+v %v", results, err)
+	}
+	// Reformatting before extraction completes must not orphan the pending work.
+	next, err := env.syncSvc.UploadNotes(ctx, "owned", []sync.NoteUploadItem{{Path: "cells.txt", Content: "Cells\tproduce\nATP.", Mtime: 2}})
+	if err != nil || next[0].Status != "updated" {
+		t.Fatalf("pending extraction skipped: %+v %v", next, err)
+	}
+	note, err := env.syncSvc.AuthorizeNote(ctx, next[0].NoteID)
+	if err != nil || note.Title != "cells" {
+		t.Fatalf("plain-text title: %+v %v", note, err)
+	}
+	var count int
+	if err := env.db.Reader().QueryRow("SELECT COUNT(*) FROM jobs WHERE kind='extract_note'").Scan(&count); err != nil || count != 3 {
+		t.Fatalf("pending extraction jobs: %d %v", count, err)
 	}
 }

@@ -3,66 +3,80 @@ package extract
 import (
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
-	taskmodels "github.com/aleemkin/reka-contracts/learning"
+	"github.com/aleemkin/reka-contracts/learning"
 )
 
-// Validate verifies semantic invariants of extracted concepts.
-func Validate(resp *taskmodels.ExtractionResponse, rawText string, totalWords int) []string {
+// Validate checks extraction invariants without silently rewriting model output.
+// Exact quotes establish traceability; semantic coverage is evaluated separately.
+func Validate(response *learning.ExtractionResponse, content string, existing []learning.ExistingConceptRef) []string {
 	var errs []string
-
-	if resp.SkippedReason != nil && *resp.SkippedReason != "" {
-		return nil // Gracefully skipped non-instructional or personal note
+	skipped := response.SkippedReason != nil && strings.TrimSpace(*response.SkippedReason) != ""
+	if len(response.Concepts) == 0 {
+		if !skipped {
+			errs = append(errs, "empty extraction requires a nonempty skipped_reason")
+		}
+		return errs
 	}
-
-	// Concept density check: <= 12 concepts per 1000 words (if > 1000 words)
-	if totalWords > 1000 {
-		maxConcepts := (totalWords / 1000) * 12
-		if len(resp.Concepts) > maxConcepts {
-			errs = append(errs, fmt.Sprintf("too many concepts (%d > %d allowed for %d words)", len(resp.Concepts), maxConcepts, totalWords))
-		}
+	if response.SkippedReason != nil {
+		errs = append(errs, "skipped_reason must be null when concepts are present")
 	}
-
-	for i, c := range resp.Concepts {
-		words := len(strings.Fields(c.Statement))
-		if words > 150 {
-			errs = append(errs, fmt.Sprintf("concept %d (%q): statement too long (%d words > 150)", i, c.Title, words))
+	existingKeys := make(map[string]bool, len(existing))
+	for _, reference := range existing {
+		existingKeys[reference.Key] = true
+	}
+	keys, matches := make(map[string]bool), make(map[string]bool)
+	for i, concept := range response.Concepts {
+		prefix := fmt.Sprintf("concept %d", i+1)
+		if strings.TrimSpace(concept.Key) == "" || keys[concept.Key] {
+			errs = append(errs, prefix+": key must be nonempty and unique")
 		}
-		if words == 0 {
-			errs = append(errs, fmt.Sprintf("concept %d (%q): statement is empty", i, c.Title))
+		keys[concept.Key] = true
+		if strings.TrimSpace(concept.Title) == "" {
+			errs = append(errs, prefix+": title is empty")
 		}
-
-		lowerStmt := strings.ToLower(c.Statement)
-		if strings.Contains(lowerStmt, "this note") || strings.Contains(lowerStmt, "the above") || strings.Contains(lowerStmt, "as mentioned") {
-			errs = append(errs, fmt.Sprintf("concept %d (%q): statement contains relative reference ('the above', 'this note', etc.)", i, c.Title))
+		words := len(strings.Fields(concept.Statement))
+		if words == 0 || words > 150 {
+			errs = append(errs, prefix+": statement must contain 1-150 words")
 		}
-
-		c.Kind = strings.ToLower(c.Kind)
-		switch c.Kind {
+		statement := strings.ToLower(concept.Statement)
+		for _, reference := range []string{"this note", "the above", "as mentioned"} {
+			if strings.Contains(statement, reference) {
+				errs = append(errs, prefix+": statement must stand alone")
+				break
+			}
+		}
+		switch concept.Kind {
 		case "definition", "mechanism", "rule", "fact":
-		case "invariant":
-			c.Kind = "rule"
-		case "tradeoff", "trade-off":
-			c.Kind = "fact"
 		default:
-			c.Kind = "mechanism"
+			errs = append(errs, prefix+": invalid kind")
 		}
-		resp.Concepts[i].Kind = c.Kind
-
-		c.Importance = strings.ToLower(c.Importance)
-		switch c.Importance {
+		switch concept.Importance {
 		case "core", "supporting", "detail":
 		default:
-			c.Importance = "supporting"
+			errs = append(errs, prefix+": invalid importance")
 		}
-		resp.Concepts[i].Importance = c.Importance
-
-		for j, a := range c.Anchors {
-			if len(a.Quote) > 200 {
-				resp.Concepts[i].Anchors[j].Quote = a.Quote[:200]
+		if concept.MatchKey != nil {
+			key := *concept.MatchKey
+			if !existingKeys[key] || matches[key] {
+				errs = append(errs, prefix+": match_key must name a supplied existing concept and be used once")
+			}
+			matches[key] = true
+		}
+		for _, term := range concept.KeyTerms {
+			if strings.TrimSpace(term.Term) == "" {
+				errs = append(errs, prefix+": key term is empty")
+			}
+		}
+		if len(concept.Anchors) == 0 {
+			errs = append(errs, prefix+": at least one source quote is required")
+		}
+		for _, anchor := range concept.Anchors {
+			if strings.TrimSpace(anchor.Quote) == "" || utf8.RuneCountInString(anchor.Quote) > 200 || !strings.Contains(content, anchor.Quote) {
+				errs = append(errs, prefix+": quote must be 1-200 characters copied exactly from the original document")
 			}
 		}
 	}
-
 	return errs
 }

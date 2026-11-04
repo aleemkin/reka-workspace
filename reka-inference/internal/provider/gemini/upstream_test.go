@@ -30,7 +30,7 @@ func TestConfiguredRoutingActualModelAndAttribution(t *testing.T) {
 			t.Errorf("deterministic zero temperature was dropped: %v", body["generationConfig"])
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte("{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"```json\\n{\\\"ok\\\":true}\\n```\"}]}}],\"modelVersion\":\"flagship-actual\",\"usageMetadata\":{\"promptTokenCount\":10,\"candidatesTokenCount\":2,\"cachedContentTokenCount\":3,\"thoughtsTokenCount\":4,\"totalTokenCount\":16}}"))
+		_, _ = w.Write([]byte("{\"candidates\":[{\"finishReason\":\"STOP\",\"content\":{\"parts\":[{\"text\":\"```json\\n{\\\"ok\\\":true}\\n```\"}]}}],\"modelVersion\":\"flagship-actual\",\"usageMetadata\":{\"promptTokenCount\":10,\"candidatesTokenCount\":2,\"cachedContentTokenCount\":3,\"thoughtsTokenCount\":4,\"totalTokenCount\":16}}"))
 	})
 	if _, err := ledger.db.Exec("CREATE TABLE jobs(id TEXT PRIMARY KEY,claim_token TEXT,status TEXT,lease_until BIGINT,tenant_id TEXT,tariff_version TEXT,model TEXT,billing_exempt INTEGER DEFAULT 0)"); err != nil {
 		t.Fatal(err)
@@ -43,7 +43,7 @@ func TestConfiguredRoutingActualModelAndAttribution(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if resp.Content != `{"ok":true}` || resp.ModelName != "flagship-actual" || resp.CachedTokens != 3 || resp.ThinkingTokens != 4 || resp.TotalTokens != 16 {
+	if resp.Content != `{"ok":true}` || resp.ModelName != "flagship-actual" || resp.FinishReason != "STOP" || resp.CachedTokens != 3 || resp.ThinkingTokens != 4 || resp.TotalTokens != 16 {
 		t.Fatalf("response %+v", resp)
 	}
 	var owner, operation, job, outcome string

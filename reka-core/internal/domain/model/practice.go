@@ -43,7 +43,7 @@ const (
 	// ContradictionNone indicates no contradictory statements were made.
 	ContradictionNone ContradictionKind = "none"
 
-	// ContradictionSource indicates a direct factual contradiction of the source Markdown note.
+	// ContradictionSource indicates a direct factual contradiction of the source document.
 	ContradictionSource ContradictionKind = "source"
 
 	// ContradictionSelf indicates an internal contradiction within the user's own spoken response.

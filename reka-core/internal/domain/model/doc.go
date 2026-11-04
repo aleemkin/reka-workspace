@@ -7,7 +7,7 @@
 // a structured 10-tier domain entity hierarchy:
 //
 //  1. Vault: A user's personal knowledge repository (e.g. an Obsidian directory).
-//  2. Note: A physical Markdown document within the vault (e.g. "Physics/Entropy.md").
+//  2. Note: A source document within the vault (e.g. "Physics/Entropy.md").
 //     Contains frontmatter, title, relative path, and content revisions.
 //  3. NoteRevision: An immutable historical snapshot of a note's text, semantic hash, and MinHash.
 //  4. Concept: An atomic, speakable unit of knowledge (<= 60 words) extracted from a note.

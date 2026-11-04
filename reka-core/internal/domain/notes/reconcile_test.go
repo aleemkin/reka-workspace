@@ -1,6 +1,3 @@
-// Package notes implements markdown parsing, text normalization, and MinHash shingling.
-//
-// File reconcile_test.go tests differential reconciliation algorithms and MinHash similarity relinking.
 package notes_test
 
 import (
@@ -60,7 +57,6 @@ func TestReconcileConcepts(t *testing.T) {
 			Title:     "Mitochondria Energy Production",
 			Statement: "Mitochondria generate most of the chemical energy needed by the cell.",
 			Status:    "active",
-			Section:   "Cell Biology",
 		},
 		{
 			ID:        "c2",
@@ -68,7 +64,6 @@ func TestReconcileConcepts(t *testing.T) {
 			Title:     "Cell Nucleus",
 			Statement: "The nucleus houses cell DNA and directs protein synthesis.",
 			Status:    "active",
-			Section:   "Cell Biology",
 		},
 		{
 			ID:        "c3",
@@ -76,7 +71,6 @@ func TestReconcileConcepts(t *testing.T) {
 			Title:     "Ribosomes",
 			Statement: "Ribosomes synthesize proteins according to mRNA instructions.",
 			Status:    "retired",
-			Section:   "Protein Synthesis",
 		},
 	}
 
@@ -92,7 +86,6 @@ func TestReconcileConcepts(t *testing.T) {
 			Title:     "Mitochondria Energy Production",
 			Statement: "Mitochondria generate most of the chemical energy needed by eukaryotic cells.",
 			Kind:      "mechanism",
-			Section:   "Cell Biology",
 		},
 		// 2. Low similarity (< 0.35 threshold) -> treated as new
 		{
@@ -100,7 +93,6 @@ func TestReconcileConcepts(t *testing.T) {
 			Title:     "Cell Membrane",
 			Statement: "The lipid bilayer separates interior from exterior environment.",
 			Kind:      "definition",
-			Section:   "Cell Biology",
 		},
 		// 3. Revive previously retired concept
 		{
@@ -108,7 +100,6 @@ func TestReconcileConcepts(t *testing.T) {
 			Title:     "Ribosomes",
 			Statement: "Ribosomes synthesize proteins according to mRNA instructions.",
 			Kind:      "definition",
-			Section:   "Protein Synthesis",
 		},
 		// 4. Bad match_key -> treated as new
 		{
@@ -116,11 +107,10 @@ func TestReconcileConcepts(t *testing.T) {
 			Title:     "Golgi Apparatus",
 			Statement: "The Golgi apparatus packages proteins into membrane-bound vesicles.",
 			Kind:      "mechanism",
-			Section:   "Cell Biology",
 		},
 	}
 
-	res := notes.ReconcileConcepts(extracted, existing, []string{"Cell Biology"})
+	res := notes.ReconcileConcepts(extracted, existing)
 
 	if len(res.Items) != 4 {
 		t.Fatalf("expected 4 reconciled items, got %d", len(res.Items))

@@ -1,4 +1,4 @@
-// Package knowledge manages persistence for vaults, markdown notes/notes, revisions, and lifecycle status.
+// Package knowledge manages persistence for vaults, notes, revisions, and lifecycle status.
 package knowledge
 
 // Vault represents a user-managed knowledge repository (such as an Obsidian vault).
@@ -29,13 +29,13 @@ type VaultSettings struct {
 	Extra               string  `json:"extra"`                 // Arbitrary extension JSON metadata for client features
 }
 
-// Note represents a single markdown note synchronized into a vault.
+// Note represents a single text document synchronized into a vault.
 // A Note serves as the parent container for 1 to N atomic Concepts.
 type Note struct {
 	ID                string  `json:"id"`                   // Unique note ULID
 	VaultID           string  `json:"vault_id"`             // Parent vault ULID
 	Path              string  `json:"path"`                 // Note path relative to vault root (e.g. "Biology/Mitosis.md")
-	Title             string  `json:"title"`                // Note title extracted from H1 header or filename
+	Title             string  `json:"title"`                // Note title derived from its filename
 	Lifecycle         string  `json:"lifecycle"`            // "active", "archived" (deleted on client), or "excluded"
 	Enrolled          bool    `json:"enrolled"`             // True if note is enrolled in active oral practice
 	KnowledgeState    string  `json:"knowledge_state"`      // Roll-up mastery: "unseen", "learning", "familiar", "mastered"
@@ -55,8 +55,7 @@ type NoteRevision struct {
 	SemanticHash    string `json:"semantic_hash"`    // SHA-256 of normalized text (ignores cosmetic whitespace)
 	WordCount       int    `json:"word_count"`       // Word count of the note text
 	Minhash         []byte `json:"minhash"`          // 256-byte MinHash locality-sensitive fingerprint
-	Sections        string `json:"sections"`         // JSON array of parsed Markdown sections and headings
-	Content         []byte `json:"content"`          // Compressed raw text content for diff reconciliation
+	Content         []byte `json:"content"`          // Original UTF-8 text content for diff reconciliation
 	ClientMtime     int64  `json:"client_mtime"`     // Client file modification time
 	ObservedAt      int64  `json:"observed_at"`      // Server observation timestamp
 	ExtractionState string `json:"extraction_state"` // "pending", "running", "done", "failed", "skipped"

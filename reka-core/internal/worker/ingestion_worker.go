@@ -22,7 +22,7 @@ func NewIngestionWorker(svc *Service) *IngestionWorker {
 	return &IngestionWorker{svc: svc}
 }
 
-// HandleExtractNote processes note markdown, invokes LLM concept extraction,
+// HandleExtractNote processes a complete source document, invokes LLM concept extraction,
 // reconciles with existing concept versions, and triggers downstream question generation.
 func (worker *IngestionWorker) HandleExtractNote(ctx context.Context, payload []byte) error {
 	var req struct {
@@ -68,15 +68,7 @@ func (worker *IngestionWorker) HandleExtractNote(ctx context.Context, payload []
 	if note.CurrentRevisionID == nil || *note.CurrentRevisionID != rev.ID {
 		return nil
 	}
-	rawMarkdown := string(rev.Content)
-	parsedSections := notes.ParseSections(rawMarkdown)
-	sections := make([]tasks.SectionInput, len(parsedSections))
-	for i, sec := range parsedSections {
-		sections[i] = tasks.SectionInput{
-			HeadingPath: sec.HeadingPath,
-			Content:     sec.Content,
-		}
-	}
+	content := string(rev.Content)
 
 	ctx, err = worker.svc.invocation(ctx, note.VaultID, "extract:"+rev.ID)
 	if err != nil {
@@ -102,7 +94,7 @@ func (worker *IngestionWorker) HandleExtractNote(ctx context.Context, payload []
 		}
 	}
 
-	extractResp, err := tasks.ExtractConcepts(ctx, worker.svc.llmProvider, modelName, note.Title, sections, existingRefs)
+	extractResp, err := tasks.ExtractConcepts(ctx, worker.svc.llmProvider, modelName, note.Title, content, existingRefs)
 	if err != nil {
 		return fmt.Errorf("extracting concepts: %w", err)
 	}
@@ -112,10 +104,6 @@ func (worker *IngestionWorker) HandleExtractNote(ctx context.Context, payload []
 	for i, c := range extractResp.Concepts {
 		keyTermsJSON, _ := json.Marshal(c.KeyTerms)
 		anchorsJSON, _ := json.Marshal(c.Anchors)
-		section := ""
-		if len(c.Anchors) > 0 && len(c.Anchors[0].HeadingPath) > 0 {
-			section = c.Anchors[0].HeadingPath[len(c.Anchors[0].HeadingPath)-1]
-		}
 		extractedInfos[i] = notes.ExtractedConceptInfo{
 			MatchKey:         c.MatchKey,
 			Key:              c.Key,
@@ -125,19 +113,11 @@ func (worker *IngestionWorker) HandleExtractNote(ctx context.Context, payload []
 			Importance:       c.Importance,
 			KeyTerms:         string(keyTermsJSON),
 			Anchors:          string(anchorsJSON),
-			Section:          section,
 			SourceRevisionID: rev.ID,
 		}
 	}
 
-	changedSections := make([]string, len(parsedSections))
-	for i, sec := range parsedSections {
-		if len(sec.HeadingPath) > 0 {
-			changedSections[i] = sec.HeadingPath[len(sec.HeadingPath)-1]
-		}
-	}
-
-	_, err = reconciler.ApplyExtractionResults(ctx, note.ID, extractedInfos, changedSections, rev.ID)
+	_, err = reconciler.ApplyExtractionResults(ctx, note.ID, extractedInfos, rev.ID)
 	if err != nil {
 		return fmt.Errorf("applying concept reconciliation: %w", err)
 	}

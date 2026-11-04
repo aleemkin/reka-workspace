@@ -40,15 +40,12 @@ func TestTaskResponseWorkflows(t *testing.T) {
       ],
       "anchors": [
         {
-          "heading_path": [
-            "Cell Biology"
-          ],
           "quote": "cellular respiration"
         }
       ]
     }
   ],
-  "retired_keys": []
+  "skipped_reason": null
 }`,
 			invalid: `{
   "concepts": [
@@ -65,7 +62,7 @@ func TestTaskResponseWorkflows(t *testing.T) {
 }`,
 			run: func(t *testing.T, provider llm.LLMProvider) error {
 				t.Helper()
-				response, err := extract.Run(context.Background(), provider, "model-fast", "Cell Biology", []learning.SectionInput{{HeadingPath: []string{"Cell Biology"}, Content: "In cell biology, mitochondria generate ATP through cellular respiration."}}, nil)
+				response, err := extract.Run(context.Background(), provider, "model-fast", "Cell Biology", "In cell biology, mitochondria generate ATP through cellular respiration.", nil)
 				if err == nil && (len(response.Concepts) != 1 || response.Concepts[0].Key != "mitochondria-energy") {
 					t.Fatalf("extracted concepts: %+v", response)
 				}

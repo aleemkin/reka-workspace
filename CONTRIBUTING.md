@@ -4,7 +4,7 @@ Start with [developer onboarding](docs/ONBOARDING.md) and the [domain glossary](
 
 ## Names and boundaries
 
-- Use **Note** for a synchronized Markdown document, **Concept** for atomic knowledge and **Question** for learner-facing retrieval content. Use **prompt** for LLM instructions. `fsrs.Card` names algorithmic memory state; `RateCard` names prices.
+- Use **Note** for a synchronized text document, **Concept** for atomic knowledge and **Question** for learner-facing retrieval content. Use **prompt** for LLM instructions. `fsrs.Card` names algorithmic memory state; `RateCard` names prices.
 - Use descriptive business variables such as `invocation`, `usage`, `balance`, `hold`, `questionVersion` and `request`. Conventional `ctx`, `err` and short loop indices are appropriate when their scope and meaning are obvious.
 - Name files after the responsibility they own: reservation, settlement, checkpoint replay, reconciliation or lifecycle. Keep production files cohesive and split at responsibility boundaries. Line counts are a review signal; do not split a coherent workflow or its test simply to meet a limit. Keep a transaction together when its atomicity matters.
 - Separate orchestration, persistence and provider adapters. Keep network calls outside domain transactions. Preserve vault locks, job fencing, tariff snapshots, settlement independence and accounting invariants when moving code.

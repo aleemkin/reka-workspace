@@ -12,9 +12,6 @@ import (
 	llm "github.com/aleemkin/reka-inference/internal/tasks/runtime"
 )
 
-// SectionInput represents an isolated structural markdown section provided to the extraction task.
-type SectionInput = taskmodels.SectionInput
-
 // ExistingConceptRef represents a previously stored concept used for identity reconciliation during extraction.
 type ExistingConceptRef = taskmodels.ExistingConceptRef
 
@@ -27,7 +24,7 @@ type ExtractionResponse = taskmodels.ExtractionResponse
 // KeyTerm represents an essential technical term that a student is expected to vocalize.
 type KeyTerm = taskmodels.KeyTerm
 
-// AnchorQuote represents a verbatim text excerpt tying a concept to a source markdown section.
+// AnchorQuote represents a verbatim text excerpt tying a concept to a source document.
 type AnchorQuote = taskmodels.AnchorQuote
 
 // ConceptContext provides definition statements and rubric context for question synthesis.
@@ -51,16 +48,16 @@ type Contradiction = taskmodels.Contradiction
 // JudgeResponse represents the structured semantic extraction returned by the LLM judge.
 type JudgeResponse = taskmodels.JudgeResponse
 
-// ExtractConcepts extracts atomic concepts from note markdown content.
+// ExtractConcepts extracts atomic concepts from note content.
 func ExtractConcepts(
 	ctx context.Context,
 	provider llm.LLMProvider,
 	modelName string,
 	noteTitle string,
-	sections []taskmodels.SectionInput,
+	content string,
 	existing []taskmodels.ExistingConceptRef,
 ) (*taskmodels.ExtractionResponse, error) {
-	return extract.Run(ctx, provider, modelName, noteTitle, sections, existing)
+	return extract.Run(ctx, provider, modelName, noteTitle, content, existing)
 }
 
 // GenerateQuestion creates an oral active retrieval practice question with a rubric.

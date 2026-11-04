@@ -18,14 +18,14 @@ const StatementSimilarityThreshold = 0.35
 //
 // When similarity is between 0.35 and 0.70:
 //   - Change is classified as "major" (substantive theoretical change).
-//   - Existing schedule is reset to "new" to allow fresh consolidation.
+//   - The concept becomes due for review under the existing update policy.
 const MinorChangeSimilarityThreshold = 0.70
 
 // TokenJaccard computes the word-level Jaccard similarity between two strings:
 //
 //	J(A, B) = |tokens(A) ∩ tokens(B)| / |tokens(A) ∪ tokens(B)|
 //
-// Both inputs are first normalized to eliminate superficial markdown and case differences.
+// Both inputs are first normalized to collapse whitespace without discarding text characters.
 // Returns 1.0 if both strings are empty, and 0.0 if either is empty.
 func TokenJaccard(a, b string) float64 {
 	normA := Normalize(a)

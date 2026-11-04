@@ -5,7 +5,7 @@
 //
 // Background handlers register with the jobs.Runner to process specific job kinds:
 //
-//  1. Ingestion Worker (HandleExtractNote): Ingests updated Markdown notes,
+//  1. Ingestion Worker (HandleExtractNote): Ingests updated documents,
 //     invokes the LLM extraction task, normalizes extracted concept statements,
 //     and executes ReconcileConcepts against previous concept revisions.
 //  2. Question Worker (HandleGenerateQuestions): Evaluates concept pools lacking sufficient

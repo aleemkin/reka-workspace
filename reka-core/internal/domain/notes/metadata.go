@@ -1,23 +1,23 @@
 package notes
 
 import (
+	"path"
 	"regexp"
 	"strings"
 )
 
 var (
-	// ignoreTagRe matches #reka/ignore or legacy #vr/ignore tags anywhere in the markdown body.
+	// ignoreTagRe matches #reka/ignore or legacy #vr/ignore tags anywhere in the document body.
 	ignoreTagRe = regexp.MustCompile(`(?:^|\s)#(?:reka|vr)/ignore(?:\s|$)`)
 
 	// ignoreFrontmatterRe matches YAML frontmatter keys indicating the note should be ignored.
 	// Supports both modern "reka: false" and legacy "voice-recall: false".
 	ignoreFrontmatterRe = regexp.MustCompile(`(?m)^(?:reka|voice-recall):\s*false\s*$`)
 
-	// h1TitleRe matches the first markdown level-1 heading (# Title) in the document.
-	h1TitleRe = regexp.MustCompile(`(?m)^#\s+([^\n\r]+)`)
+	frontmatterRe = regexp.MustCompile(`(?s)^---\s*\n.*?\n---\s*\n?`)
 )
 
-// ShouldIgnore inspects note markdown content to determine if it should be excluded
+// ShouldIgnore inspects document content to determine if it should be excluded
 // from ingestion and note creation.
 //
 // Exclusion rules:
@@ -39,34 +39,13 @@ func ShouldIgnore(content string) bool {
 	return false
 }
 
-// ExtractTitle extracts an intuitive title for a note.
-//
-// Rules:
-//  1. If the note contains an H1 heading (`# Title`), use its text.
-//  2. Otherwise, fall back to the basename of the note path without the `.md` extension.
-//     Example: "Biology/Cell Structure.md" -> "Cell Structure".
-func ExtractTitle(content, path string) string {
-	if m := h1TitleRe.FindStringSubmatch(content); len(m) > 1 {
-		t := strings.TrimSpace(m[1])
-		if t != "" {
-			return t
-		}
-	}
-
-	// Fallback to path basename
-	base := path
-	if idx := strings.LastIndex(base, "/"); idx >= 0 {
-		base = base[idx+1:]
-	}
-	return strings.TrimSuffix(base, ".md")
+// ExtractTitle derives a title from the filename without interpreting the content.
+func ExtractTitle(notePath string) string {
+	base := path.Base(notePath)
+	return strings.TrimSuffix(base, path.Ext(base))
 }
 
-// WordCount computes the number of whitespace-separated words in the normalized note content.
-// Normalization ensures formatting markers, comments, and frontmatter do not inflate the count.
+// WordCount counts whitespace-separated source tokens without stripping markup.
 func WordCount(content string) int {
-	norm := Normalize(content)
-	if norm == "" {
-		return 0
-	}
-	return len(strings.Fields(norm))
+	return len(strings.Fields(content))
 }

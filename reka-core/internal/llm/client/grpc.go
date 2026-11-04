@@ -29,8 +29,8 @@ func (client *GRPCClient) Ping(ctx context.Context) error { return transport.Che
 func taskIdentity(ctx context.Context, model, purpose string) *pb.Identity {
 	return commerce.ToProtoIdentity(llm.TaskIdentity(ctx, model, purpose))
 }
-func (client *GRPCClient) ExtractConcepts(ctx context.Context, model, title string, sections []learning.SectionInput, existing []learning.ExistingConceptRef) (*learning.ExtractionResponse, error) {
-	response, err := client.service.ExtractConcepts(ctx, &pb.ExtractConceptsRequest{Identity: taskIdentity(ctx, model, "extract_note"), TaskVersion: llm.TaskVersion(ctx), NoteTitle: title, Sections: learning.ToProtoSectionInputList(sections), Existing: learning.ToProtoExistingConceptRefList(existing)})
+func (client *GRPCClient) ExtractConcepts(ctx context.Context, model, title string, content string, existing []learning.ExistingConceptRef) (*learning.ExtractionResponse, error) {
+	response, err := client.service.ExtractConcepts(ctx, &pb.ExtractConceptsRequest{Identity: taskIdentity(ctx, model, "extract_note"), TaskVersion: llm.TaskVersion(ctx), NoteTitle: title, Content: content, Existing: learning.ToProtoExistingConceptRefList(existing)})
 	if err != nil {
 		return nil, taskError(err)
 	}

@@ -40,7 +40,7 @@ To eliminate confusion between Obsidian personal knowledge management (PKM) and 
 | Domain name | Storage / algorithm name | Role |
 | :--- | :--- | :--- |
 | **`Vault`** | `vaults` | The learner's knowledge repository directory (e.g. an Obsidian vault). |
-| **`Note`** | `Note` / `notes` | The physical Markdown file (`Physics/Entropy.md`) with title, path, and lifecycle. |
+| **`Note`** | `Note` / `notes` | The source text document (`Physics/Entropy.md` or `.txt`) with title, path, and lifecycle. |
 | **`NoteRevision`** | `NoteRevision` | Immutable historical snapshot of a note's text, semantic hash, and MinHash fingerprints. |
 | **`Concept`** | `Concept` / `concepts` | Atomic, speakable unit of knowledge (<= 150 words) extracted from a note revision. |
 | **`MemorySchedule`** | `ConceptSchedule` | FSRS cognitive parameters: stability ($S$), difficulty ($D$), reps, lapses, and next due date. |

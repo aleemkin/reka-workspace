@@ -39,11 +39,11 @@ func (p *gatedProvider) gate(ctx context.Context) error {
 		return ctx.Err()
 	}
 }
-func (p *gatedProvider) ExtractConcepts(ctx context.Context, model, title string, sections []learning.SectionInput, existing []learning.ExistingConceptRef) (*learning.ExtractionResponse, error) {
+func (p *gatedProvider) ExtractConcepts(ctx context.Context, model, title string, content string, existing []learning.ExistingConceptRef) (*learning.ExtractionResponse, error) {
 	if err := p.gate(ctx); err != nil {
 		return nil, err
 	}
-	return p.provider.ExtractConcepts(ctx, model, title, sections, existing)
+	return p.provider.ExtractConcepts(ctx, model, title, content, existing)
 }
 func (p *gatedProvider) GenerateQuestion(ctx context.Context, model, kind string, primary learning.ConceptContext, related []learning.ConceptContext) (*learning.QuestionResponse, error) {
 	if err := p.gate(ctx); err != nil {

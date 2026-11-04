@@ -26,7 +26,7 @@ type ManifestResponse struct {
 // NoteUploadItem is an individual note file in an upload batch.
 type NoteUploadItem struct {
 	Path     string `json:"path"`               // Relative path within vault
-	Content  string `json:"content"`            // Full markdown content
+	Content  string `json:"content"`            // Original UTF-8 content (plain text or Markdown)
 	RawHash  string `json:"raw_hash,omitempty"` // Client-computed SHA-256 (optional)
 	Mtime    int64  `json:"mtime"`              // Client file modification timestamp
 	Enrolled *bool  `json:"enrolled,omitempty"` // Explicit enrollment override
@@ -34,7 +34,7 @@ type NoteUploadItem struct {
 
 // NoteUploadResult describes the server disposition of an uploaded note.
 type NoteUploadResult struct {
-	Status     string `json:"status"`                // "created", "updated", "unchanged", or "ignored"
+	Status     string `json:"status"`                // "created", "updated", "unchanged", "ignored", or "failed"
 	Path       string `json:"path"`                  // Note path
 	NoteID     string `json:"note_id"`               // Assigned or existing note ID
 	RevisionID string `json:"revision_id,omitempty"` // ID of newly created revision

@@ -49,7 +49,7 @@ func (f *FakeProvider) task(ctx context.Context, model, purpose string, out any)
 	}
 	return json.Unmarshal(raw, out)
 }
-func (f *FakeProvider) ExtractConcepts(ctx context.Context, model, title string, sections []learning.SectionInput, existing []learning.ExistingConceptRef) (*learning.ExtractionResponse, error) {
+func (f *FakeProvider) ExtractConcepts(ctx context.Context, model, title string, content string, existing []learning.ExistingConceptRef) (*learning.ExtractionResponse, error) {
 	var out learning.ExtractionResponse
 	err := f.task(ctx, model, "extract_note", &out)
 	return &out, err

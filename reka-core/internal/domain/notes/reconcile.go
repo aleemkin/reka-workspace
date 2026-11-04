@@ -15,17 +15,14 @@ import (
 //     - If similarity >= StatementSimilarityThreshold (0.35): accepts match.
 //     - If normalized statements are identical: ActionNoChange ("none").
 //     - If similarity >= MinorChangeSimilarityThreshold (0.70): ActionUpdate ("minor"), preserves schedule.
-//     - If similarity < 0.70: ActionUpdate ("major"), resets schedule to new.
+//     - If similarity < 0.70: ActionUpdate ("major"), makes the concept due for review.
 //     - If existing concept was retired, marks it for revival (RevivedIDs).
 //     - Otherwise: treats candidate as new concept (ActionCreateNew, generates unique collision-free slug key).
 //  3. Identifies retired concepts:
-//     - Any active existing concept that resided in a changed section but was NOT matched
-//     in the new extraction is appended to RetiredIDs.
-//     - Unchanged sections are never retired, protecting unaffected concepts from inadvertent deletion.
+//     - Any unmatched active concept is appended to RetiredIDs after a complete extraction.
 func ReconcileConcepts(
 	extracted []ExtractedConceptInfo,
 	existing []ExistingConceptInfo,
-	changedSections []string,
 ) ReconcileResult {
 	existingByKey := make(map[string]ExistingConceptInfo, len(existing))
 	usedKeys := make(map[string]bool, len(existing))
@@ -109,26 +106,14 @@ func ReconcileConcepts(
 		}
 	}
 
-	// Determine retired concepts:
-	// Existing active concepts whose section was modified, but were not matched
-	changedSet := make(map[string]bool, len(changedSections))
-	for _, sec := range changedSections {
-		changedSet[sec] = true
-	}
-
+	// Extraction covers the entire document. Any unmatched active concept was
+	// removed, regardless of where it appeared or whether it had a heading.
 	var retiredIDs []string
 	for _, ex := range existing {
 		if ex.Status == "active" && !matchedExistingIDs[ex.ID] {
-			// If changedSections is empty, concept has no section anchor, or matches the concept's section, retire it
-			if len(changedSections) == 0 || ex.Section == "" || changedSet[ex.Section] {
-				retiredIDs = append(retiredIDs, ex.ID)
-			}
+			retiredIDs = append(retiredIDs, ex.ID)
 		}
 	}
 
-	return ReconcileResult{
-		Items:      items,
-		RetiredIDs: retiredIDs,
-		RevivedIDs: revivedIDs,
-	}
+	return ReconcileResult{Items: items, RetiredIDs: retiredIDs, RevivedIDs: revivedIDs}
 }

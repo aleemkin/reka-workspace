@@ -15,7 +15,10 @@ const (
 	// ExtractionPending: Note synced; waiting in PostgreSQL jobs queue for worker.
 	ExtractionPending ExtractionState = "pending"
 
-	// ExtractionSkipped: Skipped because the note was excluded (`#vr/ignore`) or not enrolled.
+	// ExtractionDone: Complete extraction was successfully reconciled.
+	ExtractionDone ExtractionState = "done"
+
+	// ExtractionSkipped: Equivalent content already has a completed extraction.
 	ExtractionSkipped ExtractionState = "skipped"
 )
 

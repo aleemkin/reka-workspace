@@ -2,6 +2,31 @@
 
 Core serves HTTPS. All protected requests require `Authorization: Bearer rk_live_…`. A Server ID is public discovery metadata and is rejected as a credential. Tokens identify one user/tenant. Missing and inaccessible tenant entities both return `404`; internal error details are omitted.
 
+## Document ingestion
+
+`POST /api/v1/vaults/{id}/sync/notes` accepts batches of up to 50 items with `path`,
+`content`, optional `raw_hash`, `mtime`, and optional `enrolled`. Content is original
+UTF-8 text, whether prose or Markdown; there is no format field or heading requirement.
+Titles use the filename without its extension. Existing opt-out tags and frontmatter
+settings remain sync controls; the extraction pipeline does not parse document structure.
+
+Each document is limited to **32,768 UTF-8 bytes**, measured before normalization.
+The batch response remains HTTP 200 with per-item results. Rejected items have
+`status: "failed"` and an `error` containing actual and maximum byte sizes; they create
+no note, revision, or job. Other items in the batch are processed normally. Inference
+also enforces this limit and returns `InvalidArgument` for oversized RPC content.
+
+Raw hashes detect byte changes. The second (`semantic_hash`) hash collapses Unicode
+whitespace to single spaces and trims the ends, preserving every other character.
+Only whitespace changes to successfully extracted content can skip extraction;
+markup, punctuation and code changes trigger it. Indentation and paragraph-only
+edits deliberately count as unchanged. Stored revisions preserve the original text.
+
+Extraction processes the complete document in one call, with up to 65,536 output
+tokens and bounded repair attempts. Incomplete or invalid extraction never applies
+partial concept changes. Successful whole-document reconciliation retires unmatched
+concepts and retains the existing identity/schedule rules for matched concepts.
+
 ## Authentication
 
 | Method | Route | Behavior |

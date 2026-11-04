@@ -41,7 +41,10 @@ func (server *Learning) ExtractConcepts(ctx context.Context, request *pb.Extract
 	if err != nil {
 		return nil, err
 	}
-	out, err := tasks.ExtractConcepts(ctx, llm.Adapter{Provider: server.Provider}, request.Identity.Model, request.NoteTitle, learning.FromProtoSectionInputList(request.Sections), learning.FromProtoExistingConceptRefList(request.Existing))
+	if err := learning.ValidateContent(request.Content); err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+	out, err := tasks.ExtractConcepts(ctx, llm.Adapter{Provider: server.Provider}, request.Identity.Model, request.NoteTitle, request.Content, learning.FromProtoExistingConceptRefList(request.Existing))
 	if err != nil {
 		return nil, commerce.EncodeError(err)
 	}

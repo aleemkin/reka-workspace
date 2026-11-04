@@ -2,10 +2,10 @@ package sync
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"time"
 
+	"github.com/aleemkin/reka-contracts/learning"
 	"github.com/aleemkin/reka-core/internal/domain/model"
 	"github.com/aleemkin/reka-core/internal/domain/notes"
 	"github.com/aleemkin/reka-core/internal/identity"
@@ -29,6 +29,10 @@ func (s *Service) UploadNotes(ctx context.Context, vaultID string, items []NoteU
 	results := make([]NoteUploadResult, 0, len(items))
 
 	for _, item := range items {
+		if err := learning.ValidateContent(item.Content); err != nil {
+			results = append(results, NoteUploadResult{Status: "failed", Path: item.Path, Error: err.Error()})
+			continue
+		}
 		var res NoteUploadResult
 		err := s.withVaultWrite(ctx, vaultID, func(scoped *Service) error {
 			res = scoped.processNoteUpload(ctx, vaultID, item, now)
@@ -61,12 +65,10 @@ func (s *Service) processNoteUpload(ctx context.Context, vaultID string, item No
 	semanticHash := notes.SemanticHash(item.Content)
 	wordCount := notes.WordCount(item.Content)
 	minhash := notes.MinHash(item.Content)
-	sectionsList := notes.ParseSections(item.Content)
-	sectionsJSON, _ := json.Marshal(sectionsList)
-	title := notes.ExtractTitle(item.Content, item.Path)
+	title := notes.ExtractTitle(item.Path)
 
 	note, isNew, unchangedRes, err := s.resolveUploadNote(
-		ctx, vaultID, item, rawHash, semanticHash, minhash, title, wordCount, sectionsJSON, now,
+		ctx, vaultID, item, rawHash, semanticHash, minhash, title, wordCount, now,
 	)
 	if unchangedRes != nil {
 		return *unchangedRes
@@ -80,7 +82,7 @@ func (s *Service) processNoteUpload(ctx context.Context, vaultID string, item No
 	}
 
 	return s.commitNoteRevisionAndJob(
-		ctx, vaultID, note, isNew, item, rawHash, semanticHash, wordCount, minhash, sectionsJSON, now,
+		ctx, vaultID, note, isNew, item, rawHash, semanticHash, wordCount, minhash, now,
 	)
 }
 
@@ -126,7 +128,6 @@ func (s *Service) resolveUploadNote(
 	minhash []byte,
 	title string,
 	wordCount int,
-	sectionsJSON []byte,
 	now int64,
 ) (*knowledge.Note, bool, *NoteUploadResult, error) {
 	existingNote, _ := s.noteRepo.GetNoteByPath(ctx, vaultID, item.Path)
@@ -143,7 +144,7 @@ func (s *Service) resolveUploadNote(
 				}, nil
 			}
 
-			if latestRev.SemanticHash == semanticHash {
+			if latestRev.SemanticHash == semanticHash && (latestRev.ExtractionState == string(model.ExtractionDone) || latestRev.ExtractionState == string(model.ExtractionSkipped)) {
 				revID := s.idGen.NewID()
 				rev := &knowledge.NoteRevision{
 					ID:              revID,
@@ -152,7 +153,6 @@ func (s *Service) resolveUploadNote(
 					SemanticHash:    semanticHash,
 					WordCount:       wordCount,
 					Minhash:         minhash,
-					Sections:        string(sectionsJSON),
 					Content:         []byte(item.Content),
 					ClientMtime:     item.Mtime,
 					ObservedAt:      now,
@@ -216,7 +216,6 @@ func (s *Service) commitNoteRevisionAndJob(
 	rawHash, semanticHash string,
 	wordCount int,
 	minhash []byte,
-	sectionsJSON []byte,
 	now int64,
 ) NoteUploadResult {
 	if item.Enrolled != nil {
@@ -234,7 +233,6 @@ func (s *Service) commitNoteRevisionAndJob(
 		SemanticHash:    semanticHash,
 		WordCount:       wordCount,
 		Minhash:         minhash,
-		Sections:        string(sectionsJSON),
 		Content:         []byte(item.Content),
 		ClientMtime:     item.Mtime,
 		ObservedAt:      now,

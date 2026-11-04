@@ -1,9 +1,5 @@
-// Package taskmodels defines shared data models and schemas for LLM tasks in services/core.
+// Package learning defines shared data models for versioned learning tasks.
 package learning
-
-import (
-	"encoding/json"
-)
 
 // KeyTerm represents a key terminology phrase and its spoken/written aliases.
 type KeyTerm struct {
@@ -11,44 +7,9 @@ type KeyTerm struct {
 	Aliases []string `json:"aliases"` // Alternative pronunciations or synonyms
 }
 
-// UnmarshalJSON supports unmarshaling from either a scalar string ("ATP") or an object ({"term": "ATP"}).
-func (kt *KeyTerm) UnmarshalJSON(data []byte) error {
-	var s string
-	if err := json.Unmarshal(data, &s); err == nil {
-		kt.Term = s
-		kt.Aliases = nil
-		return nil
-	}
-	type plain KeyTerm
-	var p plain
-	if err := json.Unmarshal(data, &p); err != nil {
-		return err
-	}
-	*kt = KeyTerm(p)
-	return nil
-}
-
-// AnchorQuote represents a verbatim quote anchoring a concept to a source markdown heading.
+// AnchorQuote anchors a concept to the original document using a verbatim quote.
 type AnchorQuote struct {
-	HeadingPath []string `json:"heading_path"` // Hierarchical heading path in the note (e.g. ["Biology", "Cell Energy"])
-	Quote       string   `json:"quote"`        // Verbatim quote (<= 200 chars) appearing in source text
-}
-
-// UnmarshalJSON supports unmarshaling from either a scalar string ("quote text") or an object.
-func (aq *AnchorQuote) UnmarshalJSON(data []byte) error {
-	var s string
-	if err := json.Unmarshal(data, &s); err == nil {
-		aq.Quote = s
-		aq.HeadingPath = nil
-		return nil
-	}
-	type plain AnchorQuote
-	var p plain
-	if err := json.Unmarshal(data, &p); err != nil {
-		return err
-	}
-	*aq = AnchorQuote(p)
-	return nil
+	Quote string `json:"quote"` // Verbatim quote (<= 200 chars) appearing in source text
 }
 
 // ExtractedConcept represents an atomic learning element emitted by LLM extraction.
@@ -56,17 +17,11 @@ type ExtractedConcept struct {
 	MatchKey   *string       `json:"match_key"`  // Matched existing concept key for reconciliation, or null
 	Key        string        `json:"key"`        // Unique slug key for the concept
 	Title      string        `json:"title"`      // Concise title
-	Statement  string        `json:"statement"`  // Standalone fact/rule statement (<= 60 words, no relative refs)
+	Statement  string        `json:"statement"`  // Standalone fact/rule statement (<= 150 words, no relative refs)
 	Kind       string        `json:"kind"`       // "definition", "mechanism", "rule", "fact"
 	Importance string        `json:"importance"` // "core", "supporting", "detail"
 	KeyTerms   []KeyTerm     `json:"key_terms"`  // Significant domain terminology
 	Anchors    []AnchorQuote `json:"anchors"`    // Source text grounding anchors
-}
-
-// SectionInput describes a markdown note section provided for concept extraction.
-type SectionInput struct {
-	HeadingPath []string `json:"heading_path"` // Hierarchical headings (e.g. ["Biology", "Cell Energy"])
-	Content     string   `json:"content"`      // Section body markdown text
 }
 
 // ExistingConceptRef provides context on existing concepts for reconciliation.
@@ -80,7 +35,6 @@ type ExistingConceptRef struct {
 type ExtractionResponse struct {
 	Model         string             `json:"-"` // Actual provider model, supplied as response metadata.
 	Concepts      []ExtractedConcept `json:"concepts"`
-	RetiredKeys   []string           `json:"retired_keys"`
 	SkippedReason *string            `json:"skipped_reason"`
 }
 
@@ -106,7 +60,7 @@ type RubricPoint struct {
 type QuestionResponse struct {
 	Model            string        `json:"-"`                  // Actual provider model, supplied as response metadata.
 	QType            string        `json:"qtype"`              // Pedagogical type: "explain", "apply", "compare", "troubleshoot"
-	QuestionText     string        `json:"question_text"`      // Question text (<= 35 words, speakable, no answer leakage)
+	QuestionText     string        `json:"question_text"`      // Question text (<= 45 words, speakable, no answer leakage)
 	ExpectedAnswer   string        `json:"expected_answer"`    // Canonical reference answer (<= 120 words)
 	Rubric           []RubricPoint `json:"rubric"`             // Grading criteria (2-5 points)
 	EstAnswerSeconds int           `json:"est_answer_seconds"` // Estimated verbal response duration (20-60s)
@@ -146,6 +100,6 @@ type JudgeResponse struct {
 	BeyondSource      []string        `json:"beyond_source,omitempty"`      // Accurate assertions not covered by source note
 	MisconceptionTags []string        `json:"misconception_tags,omitempty"` // Diagnostic misconception category tags
 	JudgeConfidence   float64         `json:"judge_confidence"`             // Evaluator confidence in [0.0, 1.0]
-	FeedbackSpoken    string          `json:"feedback_spoken"`              // Spoken feedback delivered via TTS (<= 60 words)
+	FeedbackSpoken    string          `json:"feedback_spoken"`              // Spoken feedback delivered via TTS (<= 150 words)
 	NoAnswer          bool            `json:"no_answer"`                    // True if learner gave up, said nothing, or said "I don't know"
 }

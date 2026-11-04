@@ -7,9 +7,8 @@ import (
 
 // SemanticHash computes the hex-encoded SHA-256 digest of normalized text content.
 //
-// Notes that differ only in whitespace, markdown formatting markers (bold, italics,
-// bullets), or HTML comments produce the identical SemanticHash. This enables
-// the sync engine to bypass expensive LLM concept extraction if prose hasn't changed.
+// Only whitespace differences produce identical hashes. Markup, code and
+// punctuation changes trigger extraction just like changes to prose.
 func SemanticHash(content string) string {
 	norm := Normalize(content)
 	hash := sha256.Sum256([]byte(norm))
