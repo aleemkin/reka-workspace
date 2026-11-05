@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"os"
@@ -13,6 +14,7 @@ import (
 )
 
 type Config struct {
+	Projects                                                                   []gemini.ProjectKeys
 	APIKeys                                                                    []string
 	Model, StarterModel, BalancedModel, FlagshipModel, Project, CommerceTarget string
 	AllowedModels                                                              []string
@@ -37,6 +39,15 @@ func loadConfig() (Config, error) {
 			c.AllowedModels = append(c.AllowedModels, x)
 		}
 	}
+	if raw := os.Getenv("GEMINI_PROJECT_KEYS_JSON"); raw != "" {
+		if json.Unmarshal([]byte(raw), &c.Projects) != nil {
+			return c, errors.New("invalid GEMINI_PROJECT_KEYS_JSON")
+		}
+		if err := gemini.ValidateProjects(c.Projects); err != nil {
+			return c, err
+		}
+		return c, nil
+	}
 	raw := os.Getenv("GEMINI_API_KEYS")
 	if raw == "" {
 		raw = os.Getenv("GEMINI_API_KEY")
@@ -52,6 +63,11 @@ func loadConfig() (Config, error) {
 	return c, nil
 }
 func initializeProvider(ctx context.Context, c Config) (provider.Provider, error) {
+	if len(c.Projects) > 0 {
+		return gemini.NewProjectRouter(ctx, c.Projects, func(group gemini.ProjectKeys) (provider.Provider, error) {
+			return initializeProvider(ctx, Config{APIKeys: group.APIKeys, Project: group.Project, Model: c.Model, StarterModel: c.StarterModel, BalancedModel: c.BalancedModel, FlagshipModel: c.FlagshipModel, AllowedModels: c.AllowedModels, CommerceTarget: c.CommerceTarget})
+		})
+	}
 	ledger, err := gemini.OpenRemoteLedger(ctx, c.CommerceTarget)
 	if err != nil {
 		return nil, err

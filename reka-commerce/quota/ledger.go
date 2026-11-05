@@ -25,6 +25,7 @@ type Ledger struct {
 
 type Limits struct {
 	RPM, TPM, RPD, TPD int
+	ProjectModels      map[string]map[string]ModelLimits
 	Models             map[string]ModelLimits
 	MaxConnections     int
 }
@@ -49,6 +50,16 @@ func OpenLedger(ctx context.Context, dsn string, limits Limits) (*Ledger, error)
 	for _, x := range limits.Models {
 		if x.RPM <= 0 || x.RPM > 60000 || x.TPM < 0 || x.RPD < 0 || x.TPD < 0 {
 			return nil, errors.New("invalid per-model quota limits")
+		}
+	}
+	for project, models := range limits.ProjectModels {
+		if strings.TrimSpace(project) == "" {
+			return nil, errors.New("invalid quota project")
+		}
+		for _, x := range models {
+			if x.RPM <= 0 || x.RPM > 60000 || x.TPM < 0 || x.RPD < 0 || x.TPD < 0 {
+				return nil, errors.New("invalid project model quota limits")
+			}
 		}
 	}
 	pg := strings.HasPrefix(dsn, "postgres://") || strings.HasPrefix(dsn, "postgresql://")
@@ -122,4 +133,11 @@ func boolInt(b bool) int {
 		return 1
 	}
 	return 0
+}
+
+func (ledger *Ledger) limitsForProject(project, model string) Limits {
+	if x, ok := ledger.limits.ProjectModels[project][model]; ok {
+		return Limits{RPM: x.RPM, TPM: x.TPM, RPD: x.RPD, TPD: x.TPD}
+	}
+	return ledger.limitsFor(model)
 }

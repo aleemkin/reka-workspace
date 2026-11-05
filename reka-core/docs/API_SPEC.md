@@ -92,6 +92,8 @@ Upload example:
 {"notes":[{"path":"Memory.md","content":"# Memory\n\nNotes…","enrolled":true}]}
 ```
 
+Manifest comparisons accept optional `enrolled`: omit it to preserve the note's current practice preference, or send an explicit boolean to change it. Uploads have the same optional-enrollment behavior for existing notes. New notes default to unenrolled unless explicitly enrolled. Manifest responses include `preserves_enrollment: true`; clients can check an empty `{ "full": false, "notes": [] }` request before publishing to detect this contract without changing notes. Partial inventories must use `full: false`; `full: true` archives absent paths and is unsuitable for independent devices with different folder selections.
+
 Each result reports the note's status and `note_id`. Practice responses use `question_text` and `note_title`; history entries use `question_text`. A note revision and its required job commit together. Caller-selected vault IDs cannot update or reveal another user's vault. Ownerless legacy vaults require explicit operator assignment.
 
 ## Practice, audio, and evaluations

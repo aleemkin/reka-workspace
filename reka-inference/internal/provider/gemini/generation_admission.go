@@ -27,6 +27,11 @@ func (providerClient *Provider) reserveGeneration(ctx context.Context, id string
 		if wait > 0 {
 			telemetry.Event(ctx, "llm.quota_wait")
 		}
+		// Long shared cooldowns belong in the durable queue, not inside an
+		// RPC that will expire and consume an ordinary failure attempt.
+		if wait > 5*time.Second {
+			return &QuotaError{At: time.Now().Add(wait)}
+		}
 		if wait <= 0 {
 			break
 		}

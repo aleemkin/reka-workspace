@@ -17,11 +17,12 @@ import (
 type Server struct {
 	Payments *billing.Service
 	pb.UnimplementedCommerceServer
-	Engine  *commerce.Engine
-	Ledger  *quota.Ledger
-	Speech  *speechquota.Budget
-	Project string
-	Models  map[string]bool
+	Engine   *commerce.Engine
+	Ledger   *quota.Ledger
+	Speech   *speechquota.Budget
+	Project  string
+	Projects map[string]bool
+	Models   map[string]bool
 }
 
 func authorize(ctx context.Context, roles ...string) error {
@@ -44,4 +45,11 @@ func (server *Server) PublicConfig(ctx context.Context, request *pb.PublicConfig
 		v0.GatewayKeyID = server.Payments.Gateway.KeyID()
 	}
 	return &pb.PublicConfigResponse{Config: api.ToProtoConfig(v0), Checkpoints: v1}, nil
+}
+
+func (server *Server) permitsProject(project string) bool {
+	if len(server.Projects) > 0 {
+		return server.Projects[project]
+	}
+	return project != "" && project == server.Project
 }

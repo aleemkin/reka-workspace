@@ -40,11 +40,11 @@ func TestFullHTTPAPILifecycle(t *testing.T) {
 	base := "/api/v1/vaults/" + vaultID
 	fixture.json(t, "PATCH", base+"/settings", map[string]any{"desired_retention": 0.85}, nil)
 	var manifest sync.ManifestResponse
-	fixture.json(t, "POST", base+"/sync/manifest", sync.ManifestRequest{Full: true, Notes: []sync.ManifestNote{{Path: "Bio/Plant.md", RawHash: "hash123", Mtime: 1000, Enrolled: true}}}, &manifest)
+	enrolled := true
+	fixture.json(t, "POST", base+"/sync/manifest", sync.ManifestRequest{Full: true, Notes: []sync.ManifestNote{{Path: "Bio/Plant.md", RawHash: "hash123", Mtime: 1000, Enrolled: &enrolled}}}, &manifest)
 	if len(manifest.NeedUpload) != 1 || manifest.NeedUpload[0] != "Bio/Plant.md" {
 		t.Fatalf("manifest: %+v", manifest)
 	}
-	enrolled := true
 	var uploaded struct {
 		Results []sync.NoteUploadResult `json:"results"`
 	}

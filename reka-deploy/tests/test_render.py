@@ -61,6 +61,18 @@ class RenderTests(unittest.TestCase):
         self.assertEqual(env["AUDIO_CONCURRENCY"], "2")
         self.assertEqual(env["AUDIO_PER_TENANT"], "1")
 
+    def test_project_quota_allowlist_and_overrides(self):
+        c = configuration()
+        c["gemini_projects"] = ["one", "two"]
+        c["gemini_project_model_quotas"] = {"one": {"test-model": {"rpm": 10}}}
+        d = next(o for o in render.render(c) if o["kind"] == "Deployment" and o["metadata"]["name"] == "reka-commerce")
+        env = {x["name"]: x.get("value") for x in d["spec"]["template"]["spec"]["containers"][0]["env"]}
+        self.assertEqual(json.loads(env["GEMINI_PROJECTS_JSON"]), ["one", "two"])
+        self.assertEqual(json.loads(env["GEMINI_PROJECT_MODEL_QUOTAS_JSON"]), c["gemini_project_model_quotas"])
+        c["gemini_projects"] = ["one", "one"]
+        with self.assertRaises(ValueError):
+            render.render(c)
+
     def test_connection_budget_includes_rolling_surge(self):
         c = configuration()
         c["max_replicas"]["core"] = 3

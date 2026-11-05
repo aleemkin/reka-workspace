@@ -14,7 +14,7 @@ func (server *Server) QuotaReserve(ctx context.Context, request *pb.QuotaReserve
 	if err := authorize(ctx, "llm", "operator"); err != nil {
 		return nil, err
 	}
-	if server.Ledger == nil || request.Project != server.Project || !server.Models[request.GetRequest().GetIdentity().GetModel()] || request.Attempt < 0 || request.GetRequest().GetExactInputTokens() < 0 || request.GetRequest().GetExactInputTokens() > 1048576 || len(request.GetRequest().GetPrompt()) > 1<<20 || len(request.GetRequest().GetSystemInstruction()) > 1<<20 || len(request.GetRequest().GetJsonSchema()) > 1<<20 {
+	if server.Ledger == nil || !server.permitsProject(request.Project) || !server.Models[request.GetRequest().GetIdentity().GetModel()] || request.Attempt < 0 || request.GetRequest().GetExactInputTokens() < 0 || request.GetRequest().GetExactInputTokens() > 1048576 || len(request.GetRequest().GetPrompt()) > 1<<20 || len(request.GetRequest().GetSystemInstruction()) > 1<<20 || len(request.GetRequest().GetJsonSchema()) > 1<<20 {
 		return nil, status.Error(codes.InvalidArgument, "invalid quota reservation")
 	}
 	waitDuration, err := server.Ledger.Reserve(ctx, request.GetId(), request.GetProject(), api.FromProtoGenerateRequest(request.GetRequest()), int(request.GetAttempt()), time.Now())
@@ -39,7 +39,7 @@ func (server *Server) QuotaCooldown(ctx context.Context, request *pb.QuotaCooldo
 	if err := authorize(ctx, "llm", "operator"); err != nil {
 		return nil, err
 	}
-	if request.Project != server.Project || !server.Models[request.Model] || time.UnixMilli(request.Until).After(time.Now().Add(24*time.Hour)) {
+	if !server.permitsProject(request.Project) || !server.Models[request.Model] || time.UnixMilli(request.Until).After(time.Now().Add(24*time.Hour)) {
 		return nil, status.Error(codes.InvalidArgument, "invalid cooldown")
 	}
 	err := server.Ledger.Cooldown(ctx, request.GetProject(), request.GetModel(), time.UnixMilli(request.GetUntil()))
@@ -53,7 +53,7 @@ func (server *Server) QuotaForgetWaiter(ctx context.Context, request *pb.QuotaFo
 	if err := authorize(ctx, "llm", "operator"); err != nil {
 		return nil, err
 	}
-	if request.Project != server.Project {
+	if !server.permitsProject(request.Project) {
 		return nil, status.Error(codes.InvalidArgument, "invalid project")
 	}
 	server.Ledger.ForgetWaiter(ctx, request.GetProject(), api.FromProtoGenerateRequest(request.GetRequest()))

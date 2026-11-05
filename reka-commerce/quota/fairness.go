@@ -77,7 +77,7 @@ func (ledger *Ledger) ConfigureProjectLimits(ctx context.Context, project string
 	}
 	defer tx.Rollback()
 	for _, model := range models {
-		limits := ledger.limitsFor(model)
+		limits := ledger.limitsForProject(project, model)
 		if _, err = tx.ExecContext(ctx, ledger.bind("INSERT INTO llm_project_limits(project,model,rpm,tpm,rpd,tpd,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(project,model) DO UPDATE SET rpm=excluded.rpm,tpm=excluded.tpm,rpd=excluded.rpd,tpd=excluded.tpd,updated_at=excluded.updated_at"), project, model, limits.RPM, limits.TPM, limits.RPD, limits.TPD, time.Now().UnixMilli()); err != nil {
 			return err
 		}
@@ -85,7 +85,7 @@ func (ledger *Ledger) ConfigureProjectLimits(ctx context.Context, project string
 	return tx.Commit()
 }
 func (ledger *Ledger) persistedLimits(ctx context.Context, tx *sql.Tx, project, model string, now time.Time) (Limits, error) {
-	x := ledger.limitsFor(model)
+	x := ledger.limitsForProject(project, model)
 	if _, err := tx.ExecContext(ctx, ledger.bind("INSERT INTO llm_project_limits(project,model,rpm,tpm,rpd,tpd,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(project,model) DO NOTHING"), project, model, x.RPM, x.TPM, x.RPD, x.TPD, now.UnixMilli()); err != nil {
 		return Limits{}, err
 	}

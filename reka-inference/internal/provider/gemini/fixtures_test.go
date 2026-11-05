@@ -102,7 +102,7 @@ func openTestLedger(t *testing.T, dsn string, limits Limits, cfg commerce.Config
 	if err != nil {
 		t.Fatal(err)
 	}
-	v1.RegisterCommerceServer(server, &rpcserver.Server{Engine: real.Commerce(), Ledger: real, Project: "project", Models: map[string]bool{"model": true, "balanced": true, "flagship": true}})
+	v1.RegisterCommerceServer(server, &rpcserver.Server{Engine: real.Commerce(), Ledger: real, Project: "project", Projects: map[string]bool{"project": true, "other": true}, Models: map[string]bool{"model": true, "balanced": true, "flagship": true}})
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)

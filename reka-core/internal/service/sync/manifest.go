@@ -30,9 +30,10 @@ func (s *Service) syncManifest(ctx context.Context, vaultID string, req Manifest
 	}
 
 	resp := &ManifestResponse{
-		NeedUpload:        make([]string, 0),
-		EnrollmentChanged: make([]string, 0),
-		MissingOnClient:   make([]string, 0),
+		PreservesEnrollment: true,
+		NeedUpload:          make([]string, 0),
+		EnrollmentChanged:   make([]string, 0),
+		MissingOnClient:     make([]string, 0),
 	}
 
 	manifestPaths := make([]string, 0, len(req.Notes))
@@ -54,9 +55,9 @@ func (s *Service) syncManifest(ctx context.Context, vaultID string, req Manifest
 		}
 
 		// Check enrollment difference
-		if note.Enrolled != n.Enrolled {
+		if n.Enrolled != nil && note.Enrolled != *n.Enrolled {
 			resp.EnrollmentChanged = append(resp.EnrollmentChanged, n.Path)
-			note.Enrolled = n.Enrolled
+			note.Enrolled = *n.Enrolled
 			note.UpdatedAt = now
 			if err := s.noteRepo.UpsertNote(ctx, note); err != nil {
 				return nil, fmt.Errorf("updating enrollment: %w", err)

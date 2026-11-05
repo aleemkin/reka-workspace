@@ -91,3 +91,29 @@ func TestLedgerRejectsFutureSchema(t *testing.T) {
 		t.Fatal("future schema accepted")
 	}
 }
+
+func TestIndependentProjectCooldownAndConfiguredLimits(t *testing.T) {
+	ctx := context.Background()
+	l := openLedger(t, testDSN(t), Limits{RPM: 60000, ProjectModels: map[string]map[string]ModelLimits{"one": {"model": {RPM: 60000, RPD: 1}}, "two": {"model": {RPM: 60000, RPD: 2}}}})
+	now := time.Now()
+	req := provider.GenerateRequest{Identity: provider.Identity{Model: "model", TenantID: "owner"}, Prompt: "text", MaxTokens: 20}
+	for _, project := range []string{"one", "two"} {
+		if _, err := l.Reserve(ctx, project+"-first", project, req, 0, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	until := now.Add(24 * time.Hour)
+	if err := l.Cooldown(ctx, "one", "model", until); err != nil {
+		t.Fatal(err)
+	}
+	if wait, err := l.Reserve(ctx, "one-next", "one", req, 1, now.Add(time.Second)); err != nil || wait < 23*time.Hour {
+		t.Fatalf("cooldown not scoped: %v %v", wait, err)
+	}
+	if wait, err := l.Reserve(ctx, "two-next", "two", req, 1, now.Add(time.Second)); err != nil || wait != 0 {
+		t.Fatalf("other project blocked: %v %v", wait, err)
+	}
+	var exhausted *QuotaError
+	if _, err := l.Reserve(ctx, "two-third", "two", req, 2, now.Add(2*time.Second)); !errors.As(err, &exhausted) {
+		t.Fatalf("project-specific daily limit lost: %v", err)
+	}
+}

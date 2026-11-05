@@ -26,6 +26,9 @@ def resource(kind, name, spec=None, **fields):
 
 def validate(c):
     observability.validate(c)
+    projects = c.get("gemini_projects", [c.get("gemini_project", "")])
+    if not isinstance(projects, list) or not projects or any(not isinstance(p, str) or not p.strip() or p != p.strip() for p in projects) or len(set(projects)) != len(projects):
+        raise ValueError("distinct nonempty Gemini project labels required")
     if c.get("autoscaling_enabled",False) and not c.get("scaling_validation_passed",False):
         raise ValueError("autoscaling requires recorded two-replica load/failure validation")
     if not re.fullmatch(r"[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.aleemk\.in", c["hostname"]):
@@ -105,7 +108,7 @@ def render(c, phase="runtime"):
                         "GOOGLE_REDIRECT_URL": "https://" + c["hostname"] + "/api/v1/auth/google/callback", "TLS_CERT_FILE": "/etc/rpc/tls.crt", "TLS_KEY_FILE": "/etc/rpc/tls.key", "TRUSTED_PROXY_CIDRS": "10.42.0.0/16,fd42:42::/56", "CORE_DB_MAX_CONNS": "8", "WORKER_INTERACTIVE": "2", "WORKER_BACKGROUND": "1", "WORKER_MAINTENANCE": "1", "AUDIO_CONCURRENCY": "2", "AUDIO_PER_TENANT": "1"})
             secrets = ("reka-database", "reka-core-config")
         elif role == "commerce":
-            env.update({"RPC_LISTEN": ":9093", "COMMERCE_DB_MAX_CONNECTIONS": "4", "CLOUDFLARE_ACCOUNT_ID":c["cloudflare_account_id"],"CLOUDFLARE_AI_DAILY_AUDIO_MINUTES":str(c.get("cloudflare_daily_audio_minutes",60)), "GEMINI_PROJECT_RPM": str(c.get("gemini_project_rpm", 15)), "GEMINI_MODEL_QUOTAS_JSON": json.dumps(c.get("model_quotas", {}))})
+            env.update({"RPC_LISTEN": ":9093", "COMMERCE_DB_MAX_CONNECTIONS": "4", "CLOUDFLARE_ACCOUNT_ID":c["cloudflare_account_id"],"CLOUDFLARE_AI_DAILY_AUDIO_MINUTES":str(c.get("cloudflare_daily_audio_minutes",60)), "GEMINI_PROJECT_RPM": str(c.get("gemini_project_rpm", 15)), "GEMINI_MODEL_QUOTAS_JSON": json.dumps(c.get("model_quotas", {})), "GEMINI_PROJECTS_JSON": json.dumps(c.get("gemini_projects", [c["gemini_project"]])), "GEMINI_PROJECT_MODEL_QUOTAS_JSON": json.dumps(c.get("gemini_project_model_quotas", {}))})
             secrets = ("reka-database", "reka-commerce-config")
         elif role == "llm":
             env.update({"RPC_LISTEN": ":9091", "GEMINI_PROJECT_RPM": str(c.get("gemini_project_rpm", 15))})

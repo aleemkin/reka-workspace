@@ -7,6 +7,8 @@ import (
 	"net"
 	"syscall"
 	"testing"
+
+	"google.golang.org/genai"
 )
 
 func TestTransientErrors(t *testing.T) {
@@ -28,6 +30,9 @@ func TestTransientErrors(t *testing.T) {
 		{"rate limit", errors.New("429 resource_exhausted"), true},
 		{"server error", errors.New("500 internal error"), true},
 		{"unavailable", errors.New("503 service unavailable"), true},
+		{"typed gateway timeout", fmt.Errorf("upstream: %w", genai.APIError{Code: 504}), true},
+		{"typed bad gateway", genai.APIError{Code: 502}, true},
+		{"typed bad request ignores message", genai.APIError{Code: 400, Message: "503"}, false},
 		{"invalid request", errors.New("400 invalid JSON schema"), false},
 		{"invalid credentials", errors.New("401 api key not valid"), false},
 	} {

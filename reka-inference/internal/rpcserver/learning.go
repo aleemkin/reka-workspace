@@ -3,7 +3,6 @@ package rpcserver
 import (
 	"context"
 
-	"github.com/aleemkin/reka-contracts/commerce"
 	"github.com/aleemkin/reka-contracts/learning"
 	pb "github.com/aleemkin/reka-contracts/rpc/v1"
 	"github.com/aleemkin/reka-inference/internal/provider"
@@ -46,7 +45,7 @@ func (server *Learning) ExtractConcepts(ctx context.Context, request *pb.Extract
 	}
 	out, err := tasks.ExtractConcepts(ctx, llm.Adapter{Provider: server.Provider}, request.Identity.Model, request.NoteTitle, request.Content, learning.FromProtoExistingConceptRefList(request.Existing))
 	if err != nil {
-		return nil, commerce.EncodeError(err)
+		return nil, learningError(ctx, err)
 	}
 	return learning.ToProtoExtractionResponse(*out), nil
 }
@@ -57,7 +56,7 @@ func (server *Learning) GenerateQuestion(ctx context.Context, request *pb.Genera
 	}
 	out, err := tasks.GenerateQuestion(ctx, llm.Adapter{Provider: server.Provider}, request.Identity.Model, request.Qtype, learning.FromProtoConceptContext(request.Primary), learning.FromProtoConceptContextList(request.Related))
 	if err != nil {
-		return nil, commerce.EncodeError(err)
+		return nil, learningError(ctx, err)
 	}
 	return learning.ToProtoQuestionResponse(*out), nil
 }
@@ -68,7 +67,7 @@ func (server *Learning) JudgeAttempt(ctx context.Context, request *pb.JudgeAttem
 	}
 	out, err := tasks.JudgeAnswer(ctx, llm.Adapter{Provider: server.Provider}, request.Identity.Model, learning.FromProtoJudgeInput(request.Input))
 	if err != nil {
-		return nil, commerce.EncodeError(err)
+		return nil, learningError(ctx, err)
 	}
 	return learning.ToProtoJudgeResponse(*out), nil
 }

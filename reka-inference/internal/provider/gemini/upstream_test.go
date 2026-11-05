@@ -72,7 +72,7 @@ func TestCloseReleasesQuotaWait(t *testing.T) {
 	}
 	finished := make(chan error, 1)
 	go func() { _, err := p.GenerateContent(ctx, req); finished <- err }()
-	// The operation blocks on the durable limiter, rather than holding an SDK call.
+	// Closing remains safe after a durable quota deferral.
 	time.Sleep(20 * time.Millisecond)
 	if err := p.Close(); err != nil {
 		t.Fatal(err)
@@ -87,6 +87,55 @@ func TestCloseReleasesQuotaWait(t *testing.T) {
 	}
 	if err := p.Close(); err != nil {
 		t.Fatal("close must be idempotent", err)
+	}
+}
+
+func TestLongCooldownDefersWithoutUpstreamOrRetryBudget(t *testing.T) {
+	ctx := context.Background()
+	ledger := openTestLedger(t, testDSN(t), Limits{RPM: 60000}, commerce.Config{Mode: commerce.ModeOff})
+	calls := 0
+	p := testProvider(t, ledger, Config{}, func(w http.ResponseWriter, r *http.Request) { calls++ })
+	until := time.Now().Add(24 * time.Hour)
+	if err := ledger.Cooldown(ctx, "project", "model", until); err != nil {
+		t.Fatal(err)
+	}
+	// Cooldown updates an existing quota row.
+	if _, err := ledger.db.Exec("INSERT INTO llm_project_quota(project,model,next_at) VALUES('project','model',$1) ON CONFLICT(project,model) DO UPDATE SET next_at=excluded.next_at", until.UnixMilli()); err != nil {
+		t.Fatal(err)
+	}
+	started := time.Now()
+	_, err := p.GenerateContent(ctx, provider.GenerateRequest{Identity: provider.Identity{Model: "model", TenantID: "owner"}, Prompt: "test", MaxTokens: 20})
+	var quota *QuotaError
+	if !errors.As(err, &quota) || quota.RetryAt().Before(until.Add(-time.Second)) {
+		t.Fatalf("lost cooldown: %v", err)
+	}
+	if calls != 0 || time.Since(started) > time.Second {
+		t.Fatal("cooldown held RPC open or called upstream")
+	}
+}
+
+func TestProjectRouterUsesIndependentQuotaThroughCommerce(t *testing.T) {
+	ctx := context.Background()
+	ledger := openTestLedger(t, testDSN(t), Limits{RPM: 60000}, commerce.Config{Mode: commerce.ModeOff})
+	calls := 0
+	handler := func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"{}"}]}}],"usageMetadata":{"promptTokenCount":1,"candidatesTokenCount":1,"totalTokenCount":2}}`))
+	}
+	first := testProvider(t, ledger, Config{}, handler)
+	second := testProvider(t, ledger, Config{}, handler)
+	second.project = "other"
+	if _, err := ledger.db.Exec("INSERT INTO llm_project_quota(project,model,next_at) VALUES('project','model',$1)", time.Now().Add(24*time.Hour).UnixMilli()); err != nil {
+		t.Fatal(err)
+	}
+	router := &ProjectRouter{providers: []provider.Provider{first, second}}
+	if _, err := router.GenerateContent(ctx, provider.GenerateRequest{Identity: provider.Identity{Model: "model", TenantID: "owner"}, Prompt: "test", MaxTokens: 20}); err != nil {
+		t.Fatal(err)
+	}
+	var project string
+	if err := ledger.db.QueryRow("SELECT project FROM llm_upstream_invocations").Scan(&project); err != nil || project != "other" || calls != 1 {
+		t.Fatalf("wrong upstream quota bucket: %s calls=%d error=%v", project, calls, err)
 	}
 }
 

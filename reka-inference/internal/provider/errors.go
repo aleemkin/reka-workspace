@@ -8,6 +8,7 @@ import (
 	"syscall"
 
 	"github.com/aleemkin/reka-contracts/invocation"
+	"google.golang.org/genai"
 )
 
 // IsTransientError inspects an error returned by an external LLM SDK or network call
@@ -26,6 +27,10 @@ func IsTransientError(err error) bool {
 	// Never retry explicitly cancelled contexts.
 	if errors.Is(err, context.Canceled) {
 		return false
+	}
+	var upstream genai.APIError
+	if errors.As(err, &upstream) {
+		return upstream.Code == 429 || upstream.Code == 500 || upstream.Code == 502 || upstream.Code == 503 || upstream.Code == 504
 	}
 
 	// Network timeout or deadline exceeded is retryable.

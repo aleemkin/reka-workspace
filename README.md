@@ -11,6 +11,8 @@ Reka is developed as five Go modules under `go.work`, plus the Python and config
 | [reka-platform](reka-platform/README.md) | mTLS gRPC, telemetry, health checks and schema-version checks |
 | [reka-deploy](reka-deploy/README.md) | Kubernetes manifests, secrets, backup/recovery and release tooling |
 
+Client applications live in [mobile_app](mobile_app/README.md) (Android reading and spoken practice) and [obsidian_plugin](obsidian_plugin/README.md) (account-owned vault registration and note publishing). They have independent build tools and are not Go modules.
+
 Core, LLM, Whisper and Commerce run as four independently scalable processes. Only Core and Commerce access PostgreSQL. Service calls use typed protobuf RPCs over mTLS. Core forwards Razorpay webhook bytes unchanged; Commerce verifies the signature before parsing.
 
 ```mermaid

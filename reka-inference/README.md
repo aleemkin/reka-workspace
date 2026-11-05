@@ -18,3 +18,5 @@ Learning tasks allow 330 seconds in total; extraction generations allow 300 seco
 Whisper accepts canonical PCM16 mono 16kHz WAV up to five minutes, reserves account-wide audio allowance before dispatch, and never invents word timings. Configure `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN_FILE`, `COMMERCE_RPC_TARGET` and mTLS files. Core retains decoding, resampling, VAD and deterministic speech analysis.
 
 Run tests through the root [Makefile](../Makefile). The shared Dockerfile selects `SERVICE=server` or `SERVICE=whisper`.
+
+For keys from multiple projects, configure explicit [project routing](internal/provider/gemini/PROJECT_ROUTING.md). Keys from different projects must not share the legacy single-project pool.

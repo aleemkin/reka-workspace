@@ -1,10 +1,13 @@
 package main
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func cleanConfig(t *testing.T) {
 	t.Helper()
-	for key, value := range map[string]string{"STARTER_MODEL": "starter", "BALANCED_MODEL": "balanced", "FLAGSHIP_MODEL": "flagship", "GEMINI_PROJECT": "project", "COMMERCE_RPC_TARGET": "commerce:9093", "GEMINI_API_KEYS": "one,two", "GEMINI_API_KEY": "", "LLM_ALLOWED_MODELS": ""} {
+	for key, value := range map[string]string{"STARTER_MODEL": "starter", "BALANCED_MODEL": "balanced", "FLAGSHIP_MODEL": "flagship", "GEMINI_PROJECT": "project", "COMMERCE_RPC_TARGET": "commerce:9093", "GEMINI_API_KEYS": "one,two", "GEMINI_API_KEY": "", "GEMINI_PROJECT_KEYS_JSON": "", "LLM_ALLOWED_MODELS": ""} {
 		t.Setenv(key, value)
 	}
 }
@@ -35,5 +38,22 @@ func TestHistoricalAllowlistAndSingleKeyFallback(t *testing.T) {
 	cfg, err = loadConfig()
 	if err != nil || len(cfg.APIKeys) != 2 {
 		t.Fatal("key pool did not override fallback", err)
+	}
+}
+
+func TestProjectGroupsReplaceAmbiguousKeyPool(t *testing.T) {
+	cleanConfig(t)
+	t.Setenv("GEMINI_PROJECT_KEYS_JSON", `[{"project":"project-a","api_keys":["a","b"]},{"project":"project-b","api_keys":["c"]}]`)
+	cfg, err := loadConfig()
+	if err != nil || len(cfg.Projects) != 2 || len(cfg.APIKeys) != 0 || len(cfg.Projects[0].APIKeys) != 2 {
+		t.Fatal("lost project grouping", err)
+	}
+	t.Setenv("GEMINI_PROJECT_KEYS_JSON", `[{"project":"a","api_keys":["same"]},{"project":"b","api_keys":["same"]}]`)
+	if _, err = loadConfig(); err == nil {
+		t.Fatal("accepted key in two project buckets")
+	}
+	t.Setenv("GEMINI_PROJECT_KEYS_JSON", `[{"project":"private-secret`)
+	if _, err = loadConfig(); err == nil || strings.Contains(err.Error(), "private-secret") {
+		t.Fatal("invalid configuration exposed")
 	}
 }

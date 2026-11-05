@@ -56,6 +56,20 @@ func run() error {
 		return err
 	}
 	project := os.Getenv("GEMINI_PROJECT")
+	projects := map[string]bool{project: true}
+	if raw := os.Getenv("GEMINI_PROJECTS_JSON"); raw != "" {
+		var names []string
+		if json.Unmarshal([]byte(raw), &names) != nil || len(names) == 0 {
+			return errors.New("invalid GEMINI_PROJECTS_JSON")
+		}
+		projects = map[string]bool{}
+		for _, name := range names {
+			if strings.TrimSpace(name) == "" || projects[name] {
+				return errors.New("invalid or duplicate Gemini project")
+			}
+			projects[name] = true
+		}
+	}
 	dsn := os.Getenv("DATABASE_URL")
 	if project == "" || (!strings.HasPrefix(dsn, "postgres://") && !strings.HasPrefix(dsn, "postgresql://")) {
 		return errors.New("commerce requires project and PostgreSQL")
@@ -82,6 +96,11 @@ func run() error {
 				return errors.New("invalid quota configuration")
 			}
 			*p = n
+		}
+	}
+	if raw := os.Getenv("GEMINI_PROJECT_MODEL_QUOTAS_JSON"); raw != "" {
+		if json.Unmarshal([]byte(raw), &limits.ProjectModels) != nil {
+			return errors.New("invalid project model quotas")
 		}
 	}
 	if raw := os.Getenv("GEMINI_MODEL_QUOTAS_JSON"); raw != "" {
@@ -119,9 +138,11 @@ func run() error {
 			ledger.Close()
 			return err
 		}
-		if err = ledger.ConfigureProjectLimits(ctx, project, models); err != nil {
-			ledger.Close()
-			return err
+		for project := range projects {
+			if err = ledger.ConfigureProjectLimits(ctx, project, models); err != nil {
+				ledger.Close()
+				return err
+			}
 		}
 		return nil
 	})
@@ -138,7 +159,7 @@ func run() error {
 		return err
 	}
 	payments := &billing.Service{Engine: ledger.Commerce(), Gateway: gateway}
-	v1.RegisterCommerceServer(server, &rpcserver.Server{Engine: ledger.Commerce(), Ledger: ledger, Speech: speech, Project: project, Models: allowed, Payments: payments})
+	v1.RegisterCommerceServer(server, &rpcserver.Server{Engine: ledger.Commerce(), Ledger: ledger, Speech: speech, Project: project, Projects: projects, Models: allowed, Payments: payments})
 	maintenanceCtx, stopMaintenance := context.WithCancel(context.Background())
 	maintenanceDone := make(chan struct{})
 	go func() { defer close(maintenanceDone); payments.Run(maintenanceCtx) }()

@@ -2,11 +2,11 @@ package sync
 
 // ManifestNote describes a client-side note entry in a sync manifest.
 type ManifestNote struct {
-	Path     string `json:"path"`           // Relative file path within the note vault
-	RawHash  string `json:"raw_hash"`       // SHA-256 digest of raw file bytes on disk
-	Mtime    int64  `json:"mtime"`          // File modification timestamp (Unix milliseconds)
-	Size     int64  `json:"size,omitempty"` // Optional file size in bytes
-	Enrolled bool   `json:"enrolled"`       // True if note is enrolled for active spaced repetition
+	Path     string `json:"path"`               // Relative file path within the note vault
+	RawHash  string `json:"raw_hash"`           // SHA-256 digest of raw file bytes on disk
+	Mtime    int64  `json:"mtime"`              // File modification timestamp (Unix milliseconds)
+	Size     int64  `json:"size,omitempty"`     // Optional file size in bytes
+	Enrolled *bool  `json:"enrolled,omitempty"` // Optional explicit practice enrollment change; nil preserves the server choice
 }
 
 // ManifestRequest holds the parameters for client vault manifest synchronization.
@@ -17,10 +17,11 @@ type ManifestRequest struct {
 
 // ManifestResponse is the result of manifest comparison between client and server.
 type ManifestResponse struct {
-	NeedUpload        []string `json:"need_upload"`        // Paths that need to be uploaded
-	Unchanged         int      `json:"unchanged"`          // Count of notes whose raw hash matched
-	EnrollmentChanged []string `json:"enrollment_changed"` // Notes whose enrollment flag differed
-	MissingOnClient   []string `json:"missing_on_client"`  // Notes archived on server due to absence
+	PreservesEnrollment bool     `json:"preserves_enrollment"` // Omitted enrollment leaves existing practice preferences unchanged
+	NeedUpload          []string `json:"need_upload"`          // Paths that need to be uploaded
+	Unchanged           int      `json:"unchanged"`            // Count of notes whose raw hash matched
+	EnrollmentChanged   []string `json:"enrollment_changed"`   // Notes whose enrollment flag differed
+	MissingOnClient     []string `json:"missing_on_client"`    // Notes archived on server due to absence
 }
 
 // NoteUploadItem is an individual note file in an upload batch.
