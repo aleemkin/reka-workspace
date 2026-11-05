@@ -25,7 +25,7 @@ func (r *ReviewLogRepo) GetPracticeHistory(ctx context.Context, filter PracticeH
 		LEFT JOIN attempts a ON a.id = rl.attempt_id
 		LEFT JOIN question_versions qv ON qv.id = a.question_version_id
 		LEFT JOIN questions q ON q.id = qv.question_id
-		WHERE note.vault_id = ?
+		WHERE note.vault_id = ? AND rl.voided_at IS NULL
 	`
 	args := []any{filter.VaultID}
 

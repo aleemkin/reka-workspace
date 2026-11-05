@@ -23,7 +23,7 @@ class StandaloneTests(unittest.TestCase):
     def test_source_copy_excludes_operator_and_runtime_files(self):
         spec = importlib.util.spec_from_file_location("standalone_copy", WORKSPACE / "scripts/check-standalone.py")
         checker = importlib.util.module_from_spec(spec);spec.loader.exec_module(checker)
-        names = [".env", ".env.production", ".secrets", "dist", "bin", "audio.wav", "main.go", "go.mod"]
+        names = [".env", ".env.production", ".secrets", "dist", "bin", "audio.wav", "key.properties", "upload.jks", "upload.keystore", "local.properties", ".dart_tool", ".gradle", "build", "main.go", "go.mod"]
         ignored = checker.ignored("unused", names)
         self.assertEqual(set(ignored), set(names) - {"main.go", "go.mod"})
 

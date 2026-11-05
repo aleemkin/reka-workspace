@@ -137,3 +137,12 @@ func HashToken(rawToken string) string {
 	sum := sha256.Sum256([]byte(rawToken))
 	return hex.EncodeToString(sum[:])
 }
+
+// RevokeBearerToken signs out this client without affecting another device's tokens.
+func (s *Service) RevokeBearerToken(ctx context.Context, raw string) error {
+	user, token, err := s.authRepo.ValidateTokenHash(ctx, HashToken(raw), s.clock.Now().UnixMilli())
+	if err != nil {
+		return err
+	}
+	return s.RevokeToken(ctx, user.ID, token.ID)
+}

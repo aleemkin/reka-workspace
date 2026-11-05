@@ -40,7 +40,9 @@ editor; do not put tokens in command arguments or chat. Set:
 - `workers-ai-token`: an account-scoped token with Workers AI run permission.
 - `llm.json`: Gemini key(s) for the configured project.
 - `core.json`: Google OAuth client and exact callback
-  `https://reka.aleemk.in/api/v1/auth/google/callback`.
+  `https://reka.aleemk.in/api/v1/auth/google/callback`. Include `NATIVE_CLIENTS` as a JSON string registering
+  `android` → `in.aleemk.reka://oauth/callback` and `obsidian` → `obsidian://reka/auth`.
+  Restart Core after updating this Secret; the registry is loaded at startup.
 - `commerce.json`: Razorpay credentials and immutable published rate cards before paid rollout. Never protect the webhook route with interactive Cloudflare challenges or Access authentication. Its
   checkpoint key is generated locally and must survive recovery.
 - `r2-backup.json`: private bucket-scoped R2 S3 credentials, encrypted repository

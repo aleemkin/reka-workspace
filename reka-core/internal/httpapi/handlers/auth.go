@@ -117,3 +117,15 @@ func RevokeTokenHandler(authSvc *auth.Service) http.HandlerFunc {
 		})
 	}
 }
+
+func LogoutHandler(s *auth.Service) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		authResponseHeaders(w)
+		raw := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
+		if err := s.RevokeBearerToken(r.Context(), raw); err != nil {
+			httputil.WriteServiceError(w, err, "session not found")
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}

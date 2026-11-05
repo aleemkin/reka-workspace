@@ -61,7 +61,7 @@ func (fixture *httpFixture) assertTenantIsolation(t *testing.T, vaultID, noteID,
 		t.Fatal(err)
 	}
 	vaultRoutes := []struct{ method, suffix string }{
-		{"GET", ""}, {"PATCH", "/settings"}, {"POST", "/sync/manifest"}, {"POST", "/sync/notes"}, {"POST", "/notes/rename"}, {"DELETE", "/notes?path=Bio/Plant.md"}, {"GET", "/notes"}, {"POST", "/practice/start"}, {"GET", "/practice/next"}, {"GET", "/practice/summary"}, {"GET", "/practice/history"}, {"GET", "/analytics"}, {"POST", "/practice/finish"},
+		{"GET", ""}, {"PATCH", "/settings"}, {"POST", "/sync/manifest"}, {"POST", "/sync/notes"}, {"POST", "/notes/rename"}, {"DELETE", "/notes?path=Bio/Plant.md"}, {"GET", "/notes"}, {"GET", "/concepts"}, {"POST", "/practice/start"}, {"GET", "/practice/next"}, {"GET", "/practice/summary"}, {"GET", "/practice/history"}, {"GET", "/analytics"}, {"POST", "/practice/finish"},
 	}
 	for _, route := range vaultRoutes {
 		for _, vaultID := range []string{vaultID, "missing", "legacy"} {
@@ -87,6 +87,13 @@ func (fixture *httpFixture) assertTenantIsolation(t *testing.T, vaultID, noteID,
 			}
 		}
 	}
+	for _, id := range []string{noteID, "missing", legacyNote.ID} {
+		response := requestWithToken(router, "GET", "/api/v1/notes/"+id+"/content", nil, otherToken)
+		if response.Code != http.StatusNotFound {
+			t.Errorf("foreign/missing content: %d %s", response.Code, response.Body.String())
+		}
+	}
+
 	for _, suffix := range []string{"/audio", "/status", "/evaluation"} {
 		for _, id := range []string{attemptID, "missing", legacyAttempt.ID} {
 			method := "GET"
@@ -159,6 +166,13 @@ func (fixture *httpFixture) assertTenantIsolation(t *testing.T, vaultID, noteID,
 	}
 	fixture.json(t, "DELETE", "/api/v1/vaults/"+vaultID+"/notes?path=Bio/Renamed.md", nil, nil)
 	archived, err := noteRepo.GetNoteByID(ctx, noteID)
+	var allNotes struct {
+		Notes []knowledge.Note `json:"notes"`
+	}
+	fixture.json(t, "GET", "/api/v1/vaults/"+vaultID+"/notes?lifecycle=all", nil, &allNotes)
+	if len(allNotes.Notes) != 1 || allNotes.Notes[0].Lifecycle != "archived" {
+		t.Fatalf("archived library: %+v", allNotes)
+	}
 	if err != nil || archived == nil || archived.Lifecycle != "archived" {
 		t.Fatalf("archived note: %+v %v", archived, err)
 	}

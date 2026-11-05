@@ -10,6 +10,7 @@ import (
 	"github.com/aleemkin/reka-core/internal/identity"
 	"github.com/aleemkin/reka-core/internal/jobs"
 	"github.com/aleemkin/reka-core/internal/speech"
+	"github.com/aleemkin/reka-core/internal/store/curriculum"
 	"github.com/aleemkin/reka-core/internal/store/knowledge"
 	"github.com/aleemkin/reka-core/internal/store/practice"
 	"github.com/aleemkin/reka-core/internal/store/system"
@@ -24,6 +25,8 @@ type AudioSubmitResult struct {
 
 // AttemptStatusResult represents the current evaluation status of an attempt.
 type AttemptStatusResult struct {
+	PipelineState string `json:"pipeline_state,omitempty"`
+	Transcript    string `json:"transcript,omitempty"`
 	Status        string `json:"status"`
 	BlockedReason string `json:"blocked_reason,omitempty"`
 	EvaluationID  string `json:"evaluation_id,omitempty"`
@@ -36,6 +39,8 @@ type AttemptStatusResult struct {
 type Service struct {
 	speechService *speech.Service
 	attemptRepo   *practice.AttemptRepo
+	questionRepo  *curriculum.QuestionRepo
+	reviewRepo    *practice.ReviewLogRepo
 	evalRepo      *practice.EvaluationRepo
 	flagRepo      *system.FlagRepo
 	broadcaster   *Broadcaster
@@ -88,7 +93,7 @@ func NewService(
 	if broadcaster == nil {
 		broadcaster = NewBroadcaster()
 	}
-	return &Service{
+	service := &Service{
 		speechService: speechService,
 		attemptRepo:   attemptRepo,
 		evalRepo:      evalRepo,
@@ -98,6 +103,11 @@ func NewService(
 		idGen:         idGen,
 		clock:         clock,
 	}
+	if attemptRepo != nil {
+		service.questionRepo = curriculum.NewQuestionRepo(attemptRepo.DB())
+		service.reviewRepo = practice.NewReviewLogRepo(attemptRepo.DB())
+	}
+	return service
 }
 
 // SubmitAudio processes an uploaded audio take, performs Whisper ASR transcription,

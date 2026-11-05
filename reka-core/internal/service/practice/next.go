@@ -12,7 +12,7 @@ import (
 )
 
 // GetNextItem queries and provisions the single next active practice question for a vault on demand.
-func (s *Service) GetNextItem(ctx context.Context, vaultID string) (result *NextPracticeItemResponse, err error) {
+func (s *Service) GetNextItem(ctx context.Context, vaultID string, noteIDs ...string) (result *NextPracticeItemResponse, err error) {
 	if err = identity.AuthorizeVault(ctx, s.vaultRepo, vaultID); err != nil {
 		return nil, err
 	}
@@ -27,12 +27,12 @@ func (s *Service) GetNextItem(ctx context.Context, vaultID string) (result *Next
 		scoped.vaultRepo = tx.Vaults()
 		scoped.reviewRepo = tx.ReviewLogs()
 		var inner error
-		result, inner = scoped.nextInTx(ctx, vaultID)
+		result, inner = scoped.nextInTx(ctx, vaultID, noteIDs...)
 		return inner
 	})
 	return
 }
-func (s *Service) nextInTx(ctx context.Context, vaultID string) (*NextPracticeItemResponse, error) {
+func (s *Service) nextInTx(ctx context.Context, vaultID string, noteIDs ...string) (*NextPracticeItemResponse, error) {
 	if err := identity.AuthorizeVault(ctx, s.vaultRepo, vaultID); err != nil {
 		return nil, err
 	}
@@ -40,6 +40,7 @@ func (s *Service) nextInTx(ctx context.Context, vaultID string) (*NextPracticeIt
 	nowMS := time.Now().UnixMilli()
 	filter := storepractice.CandidateFilter{
 		VaultID:    vaultID,
+		NoteIDs:    noteIDs,
 		NowMS:      nowMS,
 		CooldownMS: 30 * 60 * 1000, // 30-minute cooldown
 	}

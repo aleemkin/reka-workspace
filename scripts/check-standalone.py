@@ -9,11 +9,11 @@ import tempfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-EXCLUDED = {".git", ".secrets", ".generated", ".env", "bin", "dist", "__pycache__", ".pytest_cache"}
+EXCLUDED = {".git", ".secrets", ".generated", ".env", "bin", "dist", "__pycache__", ".pytest_cache", ".dart_tool", ".gradle", "build", "key.properties", "local.properties", ".flutter-plugins-dependencies"}
 
 
 def ignored(directory, names):
-    return [n for n in names if n in EXCLUDED or n.startswith(".env.") or n.endswith((".pyc", ".db", ".db-shm", ".db-wal", ".sqlite", ".key", ".pem", ".gguf", ".bin", ".wav"))]
+    return [n for n in names if n in EXCLUDED or n.startswith(".env.") or n.endswith((".pyc", ".db", ".db-shm", ".db-wal", ".sqlite", ".key", ".pem", ".gguf", ".bin", ".wav", ".jks", ".keystore"))]
 
 
 def main():

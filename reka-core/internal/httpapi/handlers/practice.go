@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/aleemkin/reka-core/internal/httpapi/httputil"
 	"github.com/aleemkin/reka-core/internal/service/practice"
@@ -31,7 +32,15 @@ func StartPracticeHandler(ps *practice.Service) http.HandlerFunc {
 func GetNextPracticeHandler(ps *practice.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		vaultID := r.PathValue("id")
-		next, err := ps.GetNextItem(r.Context(), vaultID)
+		var noteIDs []string
+		if raw := r.URL.Query().Get("note_ids"); raw != "" {
+			noteIDs = strings.Split(raw, ",")
+			if len(noteIDs) > 100 {
+				httputil.WriteJSONError(w, 400, "too many note IDs", "")
+				return
+			}
+		}
+		next, err := ps.GetNextItem(r.Context(), vaultID, noteIDs...)
 		if err != nil {
 			httputil.WriteJSONError(w, http.StatusInternalServerError, "failed to get next practice item", err.Error())
 			return

@@ -35,6 +35,7 @@ concepts and retains the existing identity/schedule rules for matched concepts.
 | GET | `/api/v1/auth/google/callback` | Validates browser state, consumes upstream state, completes Google login. |
 | POST | `/api/v1/auth/exchange` | Exchanges a native single-use code and PKCE verifier for a 24-hour bearer token. |
 | GET | `/api/v1/auth/me` | Authenticated user profile. |
+| POST | `/api/v1/auth/logout` | Revoke the bearer token used by this request; other sessions remain active. |
 | GET / POST | `/api/v1/auth/tokens` | List or create named API tokens for the current user. |
 | DELETE | `/api/v1/auth/tokens/{id}` | Revoke the current user's token. |
 
@@ -56,7 +57,7 @@ code_challenge_method=S256
 POST /api/v1/auth/exchange
 Content-Type: application/json
 
-{"code":"…","client_id":"obsidian","redirect_uri":"obsidian://reka/auth","code_verifier":"…"}
+{"code":"…","client_id":"obsidian","redirect_uri":"obsidian://reka/auth","verifier":"…"}
 ```
 
 Success returns `{token, token_type:"Bearer", expires_in:86400, user}`. Invalid bindings, wrong verifier, expiry, and replay return `400 invalid_grant`. Code consumption and token persistence are atomic. The endpoint accepts at most 8 KiB and is subject to public authentication admission limits. Legacy `client_redirect` and `redirect_to` parameters are rejected.
@@ -70,7 +71,9 @@ Success returns `{token, token_type:"Bearer", expires_in:86400, user}`. Invalid 
 | PATCH | `/api/v1/vaults/{id}/settings` | Patch settings, including `model_mode`. |
 | POST | `/api/v1/vaults/{id}/sync/manifest` | Compare vault-relative paths and hashes. |
 | POST | `/api/v1/vaults/{id}/sync/notes` | Ingest note content and atomically enqueue extraction. |
-| GET | `/api/v1/vaults/{id}/notes` | List active notes. |
+| GET | `/api/v1/vaults/{id}/notes` | Cursor-paginated notes; `lifecycle=active` by default, or `archived`, `excluded`, `all`; maximum 200 per page. |
+| GET | `/api/v1/notes/{id}/content` | Current original UTF-8 content and revision metadata; ownership required, no-store. |
+| GET | `/api/v1/vaults/{id}/concepts` | Current active concept definitions, source paths/anchors/terms and learning schedules; `limit` up to 200, `cursor`, `next_cursor`. |
 | PATCH | `/api/v1/notes/{id}` | Patch owned note metadata. |
 | POST | `/api/v1/vaults/{id}/notes/rename` | Rename a note using `old_path` and `new_path`. |
 | DELETE | `/api/v1/vaults/{id}/notes?path=…` | Archive a vault-relative note path. |
@@ -96,7 +99,7 @@ Each result reports the note's status and `note_id`. Practice responses use `que
 | Method | Route | Behavior |
 | --- | --- | --- |
 | POST | `/api/v1/vaults/{id}/practice/start` | Start a session; optional `note_ids` stay vault-scoped. |
-| GET | `/api/v1/vaults/{id}/practice/next` | Transactionally select a question and create an attempt. |
+| GET | `/api/v1/vaults/{id}/practice/next` | Transactionally select a question and create an attempt; optional comma-separated `note_ids` (maximum 100), constrained to this vault. |
 | GET | `/api/v1/vaults/{id}/practice/summary` | Current queue counts. |
 | GET | `/api/v1/vaults/{id}/practice/history` | Review history, with limit/time filters. |
 | GET | `/api/v1/vaults/{id}/analytics` | Learning analytics. |
@@ -109,9 +112,13 @@ Each result reports the note's status and `note_id`. Practice responses use `que
 
 Audio defaults: 32 MiB request cap, five-minute decoded duration, two concurrent operations per process, one per tenant. `AUDIO_MAX_BYTES` can lower the cap; values above 32 MiB are rejected. Multipart limits apply to the whole envelope. Oversized payloads return `413`; capacity rejection returns `429` and `Retry-After`. Missing/foreign attempts return `404` before body consumption or processing. A conflicting/already-submitted attempt returns `409`.
 
-Accepted audio submissions return `202` with `{attempt_id, transcript, status:"processing"}` only after durable writes succeed. Status returns `processing` or `completed`; completed results include evaluation ID, overall result, and rating. Raw audio is discarded after transcription.
+Accepted audio submissions return `202` with `{attempt_id, transcript, status:"processing"}` only after durable writes succeed. Status returns `processing`, `completed`, or `failed`; `?wait=0` returns immediately. Status includes `pipeline_state`, the submitted transcript when available, and any billing `blocked_reason`. A terminal evaluation job is reported as failed without exposing its private diagnostic. Completed results include evaluation ID, overall result, and rating. The evaluation endpoint also returns the submitted transcript, question rubric, and active review schedule after grading. Raw audio is discarded after transcription.
 
 A flag body contains `reason` and optional `note`. Reasons are `bad_question`, `wrong_evaluation`, `bad_asr`, `concept_incorrect`, or `other`.
+
+The native Android client uses `client_id=android` and `redirect_uri=in.aleemk.reka://oauth/callback` in Core's registry. Google continues to use Core's web-client HTTPS callback; the Google Android client ID is a separate registration and is not this identifier.
+
+Content responses contain `{note_id,revision_id,content,word_count,extraction_state,updated_at}`. Concepts return `{concepts:[],next_cursor:""}`; each concept includes its current version and source revision, source note ID/title/path, terms/anchors as JSON arrays, and a `schedule` object. Suspended/retired concepts are excluded. Notes may be active, archived, or excluded; lifecycle remains a note-level preference.
 
 ## Health and internal RPC
 

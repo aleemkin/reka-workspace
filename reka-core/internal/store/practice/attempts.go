@@ -245,3 +245,13 @@ func scanAttempt(row *sql.Row) (*Attempt, error) {
 	}
 	return &a, nil
 }
+
+// EvaluationJobState reads the job associated with the accepted audio revision.
+// The exact deduplication key avoids scanning payloads or exposing another job.
+func (r *AttemptRepo) EvaluationJobState(ctx context.Context, id string, submittedRev int) (state, blocked string, err error) {
+	err = r.Reader().QueryRowContext(ctx, `SELECT status, blocked_reason FROM jobs WHERE kind='evaluate_attempt' AND dedupe_key=? ORDER BY created_at DESC, id DESC LIMIT 1`, fmt.Sprintf("eval:%s:%d", id, submittedRev)).Scan(&state, &blocked)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", "", nil
+	}
+	return
+}

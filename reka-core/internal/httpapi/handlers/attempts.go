@@ -13,6 +13,7 @@ import (
 // UploadAudioHandler handles POST /api/v1/attempts/{id}/audio via AttemptService.
 func UploadAudioHandler(svc *attempt.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
 		attemptID := r.PathValue("id")
 		if _, err := svc.AuthorizeAttempt(r.Context(), attemptID); err != nil {
 			httputil.WriteServiceError(w, err, "attempt not found")
@@ -47,8 +48,13 @@ func UploadAudioHandler(svc *attempt.Service) http.HandlerFunc {
 // GetAttemptStatusHandler handles GET /api/v1/attempts/{id}/status via AttemptService.
 func GetAttemptStatusHandler(svc *attempt.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
 		attemptID := r.PathValue("id")
-		res, err := svc.GetStatus(r.Context(), attemptID, 15*time.Second)
+		timeout := 15 * time.Second
+		if r.URL.Query().Get("wait") == "0" {
+			timeout = -1
+		}
+		res, err := svc.GetStatus(r.Context(), attemptID, timeout)
 		if err != nil {
 			httputil.WriteServiceError(w, err, "attempt not found")
 			return
@@ -60,8 +66,9 @@ func GetAttemptStatusHandler(svc *attempt.Service) http.HandlerFunc {
 // GetEvaluationHandler handles GET /api/v1/attempts/{id}/evaluation via AttemptService.
 func GetEvaluationHandler(svc *attempt.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
 		attemptID := r.PathValue("id")
-		ev, err := svc.GetEvaluation(r.Context(), attemptID)
+		ev, err := svc.GetEvaluationDetails(r.Context(), attemptID)
 		if err != nil || ev == nil {
 			if err == nil {
 				httputil.WriteJSONError(w, http.StatusNotFound, "evaluation not found", "")

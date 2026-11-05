@@ -9,6 +9,7 @@ import (
 
 	"github.com/aleemkin/reka-core/internal/domain/model"
 	"github.com/aleemkin/reka-core/internal/identity"
+	"github.com/aleemkin/reka-core/internal/store/cognitive"
 	"github.com/aleemkin/reka-core/internal/store/knowledge"
 )
 
@@ -17,15 +18,19 @@ var ErrInvalidSettings = errors.New("invalid vault settings")
 // Service manages knowledge vault registration, settings initialization,
 // and parameter configuration (FSRS parameters, retention goals, study pacing).
 type Service struct {
-	vaultRepo *knowledge.VaultRepo
-	clock     model.Clock
+	vaultRepo   *knowledge.VaultRepo
+	noteRepo    *knowledge.NoteRepo
+	conceptRepo *cognitive.ConceptRepo
+	clock       model.Clock
 }
 
 // NewService creates a new Service instance.
 func NewService(vaultRepo *knowledge.VaultRepo, clock model.Clock) *Service {
 	return &Service{
-		vaultRepo: vaultRepo,
-		clock:     clock,
+		vaultRepo:   vaultRepo,
+		noteRepo:    knowledge.NewNoteRepo(vaultRepo.DB()),
+		conceptRepo: cognitive.NewConceptRepo(vaultRepo.DB()),
+		clock:       clock,
 	}
 }
 

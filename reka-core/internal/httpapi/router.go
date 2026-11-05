@@ -103,6 +103,7 @@ func registerAuthRoutes(mux *http.ServeMux, svc *auth.Service) {
 		mux.Handle("GET /api/v1/auth/google/callback", handlers.GoogleCallbackHandler(svc))
 		mux.Handle("POST /api/v1/auth/exchange", handlers.NativeExchangeHandler(svc))
 		mux.Handle("GET /api/v1/auth/me", handlers.MeHandler())
+		mux.Handle("POST /api/v1/auth/logout", handlers.LogoutHandler(svc))
 		mux.Handle("GET /api/v1/auth/tokens", handlers.ListTokensHandler(svc))
 		mux.Handle("POST /api/v1/auth/tokens", handlers.CreateTokenHandler(svc))
 		mux.Handle("DELETE /api/v1/auth/tokens/{id}", handlers.RevokeTokenHandler(svc))
@@ -125,6 +126,8 @@ func registerAudioRoutes(mux *http.ServeMux, cfg RouterConfig, audioLimits func(
 func registerVaultRoutes(mux *http.ServeMux, svc *vault.Service) {
 	if svc != nil {
 		mux.Handle("GET /api/v1/vaults", handlers.ListVaultsHandler(svc))
+		mux.Handle("GET /api/v1/notes/{id}/content", handlers.NoteContentHandler(svc))
+		mux.Handle("GET /api/v1/vaults/{id}/concepts", middleware.RequireVaultAccess(svc, handlers.ListConceptsHandler(svc)))
 		mux.Handle("POST /api/v1/vaults", handlers.CreateVaultHandler(svc))
 		mux.Handle("GET /api/v1/vaults/{id}", middleware.RequireVaultAccess(svc, handlers.GetVaultHandler(svc)))
 		mux.Handle("PATCH /api/v1/vaults/{id}/settings", middleware.RequireVaultAccess(svc, handlers.UpdateVaultSettingsHandler(svc)))

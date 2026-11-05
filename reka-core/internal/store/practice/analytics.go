@@ -11,7 +11,7 @@ import (
 // GetVaultAnalytics aggregates review performance, retention rate, streaks, stability distribution,
 // and 7-day due forecast for a vault.
 func (r *ReviewLogRepo) GetVaultAnalytics(ctx context.Context, vaultID string) (*VaultAnalytics, error) {
-	now := time.Now()
+	now := time.Now().UTC()
 	startOfDay := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()).UnixMilli()
 
 	res := &VaultAnalytics{
@@ -55,16 +55,27 @@ func (r *ReviewLogRepo) GetVaultAnalytics(ctx context.Context, vaultID string) (
 		LIMIT 365
 	`
 	dateRows, err := r.Reader().QueryContext(ctx, queryDates, vaultID)
-	if err == nil {
-		defer dateRows.Close()
+	if err != nil {
+		return nil, fmt.Errorf("loading review dates: %w", err)
+	}
+	{
 		var dates []string
 		for dateRows.Next() {
 			var d string
-			if err := dateRows.Scan(&d); err == nil {
-				dates = append(dates, d)
+			if err := dateRows.Scan(&d); err != nil {
+				dateRows.Close()
+				return nil, fmt.Errorf("reading review date: %w", err)
 			}
+			dates = append(dates, d)
 		}
 
+		if err := dateRows.Err(); err != nil {
+			dateRows.Close()
+			return nil, err
+		}
+		if err := dateRows.Close(); err != nil {
+			return nil, err
+		}
 		todayStr := now.Format("2006-01-02")
 		yesterdayStr := now.AddDate(0, 0, -1).Format("2006-01-02")
 
@@ -107,12 +118,12 @@ func (r *ReviewLogRepo) GetVaultAnalytics(ctx context.Context, vaultID string) (
 			COALESCE(SUM(CASE WHEN cs.stability >= 3.0 AND cs.stability <= 30.0 THEN 1 ELSE 0 END), 0),
 			COALESCE(SUM(CASE WHEN cs.stability > 30.0 THEN 1 ELSE 0 END), 0),
 			COALESCE(SUM(CASE WHEN cs.active_misconception = 1 THEN 1 ELSE 0 END), 0)
-		FROM concept_schedules cs
+		FROM concept_schedule cs
 		JOIN concepts c ON c.id = cs.concept_id
 		JOIN notes note ON note.id = c.note_id
-		WHERE note.vault_id = ?
+		WHERE note.vault_id = ? AND note.lifecycle='active' AND c.status='active'
 	`
-	_ = r.Reader().QueryRowContext(ctx, queryStability, vaultID).Scan(
+	err = r.Reader().QueryRowContext(ctx, queryStability, vaultID).Scan(
 		&res.AvgStabilityDays,
 		&res.VolatileCount,
 		&res.ConsolidatingCount,
@@ -120,6 +131,9 @@ func (r *ReviewLogRepo) GetVaultAnalytics(ctx context.Context, vaultID string) (
 		&res.MisconceptionsCount,
 	)
 
+	if err != nil {
+		return nil, fmt.Errorf("aggregating stability: %w", err)
+	}
 	// 4. 7-Day Due Forecast
 	for i := 0; i < 7; i++ {
 		targetDay := now.AddDate(0, 0, i)
@@ -129,12 +143,14 @@ func (r *ReviewLogRepo) GetVaultAnalytics(ctx context.Context, vaultID string) (
 		var count int
 		queryForecast := `
 			SELECT COUNT(*)
-			FROM concept_schedules cs
+			FROM concept_schedule cs
 			JOIN concepts c ON c.id = cs.concept_id
 			JOIN notes note ON note.id = c.note_id
-			WHERE note.vault_id = ? AND cs.due_at >= ? AND cs.due_at <= ?
+			WHERE note.vault_id = ? AND note.lifecycle='active' AND note.enrolled=1 AND c.status='active' AND cs.reps>0 AND cs.due_at >= ? AND cs.due_at <= ?
 		`
-		_ = r.Reader().QueryRowContext(ctx, queryForecast, vaultID, dayStart, dayEnd).Scan(&count)
+		if err := r.Reader().QueryRowContext(ctx, queryForecast, vaultID, dayStart, dayEnd).Scan(&count); err != nil {
+			return nil, fmt.Errorf("loading review forecast: %w", err)
+		}
 		res.Forecast7D = append(res.Forecast7D, DailyForecast{
 			Date:     targetDay.Format("2006-01-02"),
 			DueCount: count,
@@ -144,24 +160,28 @@ func (r *ReviewLogRepo) GetVaultAnalytics(ctx context.Context, vaultID string) (
 	// 5. Top Struggling Concepts
 	queryStruggling := `
 		SELECT c.id, COALESCE(cv.title, ''), note.title, cs.lapses, cs.stability
-		FROM concept_schedules cs
+		FROM concept_schedule cs
 		JOIN concepts c ON c.id = cs.concept_id
 		JOIN notes note ON note.id = c.note_id
 		LEFT JOIN concept_versions cv ON cv.id = c.current_version_id
-		WHERE note.vault_id = ? AND (cs.lapses > 0 OR cs.active_misconception = 1)
+		WHERE note.vault_id = ? AND note.lifecycle='active' AND note.enrolled=1 AND c.status='active' AND (cs.lapses > 0 OR cs.active_misconception = 1)
 		ORDER BY cs.lapses DESC, cs.stability ASC
 		LIMIT 5
 	`
 	strugRows, err := r.Reader().QueryContext(ctx, queryStruggling, vaultID)
-	if err == nil {
-		defer strugRows.Close()
-		for strugRows.Next() {
-			var sc StrugglingConcept
-			if err := strugRows.Scan(&sc.ConceptID, &sc.ConceptTitle, &sc.NoteTitle, &sc.Lapses, &sc.Stability); err == nil {
-				res.TopStrugglingConcepts = append(res.TopStrugglingConcepts, sc)
-			}
-		}
+	if err != nil {
+		return nil, fmt.Errorf("loading struggling concepts: %w", err)
 	}
-
+	defer strugRows.Close()
+	for strugRows.Next() {
+		var sc StrugglingConcept
+		if err := strugRows.Scan(&sc.ConceptID, &sc.ConceptTitle, &sc.NoteTitle, &sc.Lapses, &sc.Stability); err != nil {
+			return nil, err
+		}
+		res.TopStrugglingConcepts = append(res.TopStrugglingConcepts, sc)
+	}
+	if err := strugRows.Err(); err != nil {
+		return nil, err
+	}
 	return res, nil
 }

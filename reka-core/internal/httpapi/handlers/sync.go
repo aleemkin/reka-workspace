@@ -106,7 +106,20 @@ func ListNotesHandler(ss *sync.Service) http.HandlerFunc {
 		limit := httputil.QueryInt(r, "limit", 50)
 		cursor := r.URL.Query().Get("cursor")
 
-		notes, nextCursor, err := ss.ListNotes(r.Context(), vaultID, "active", nil, limit, cursor)
+		lifecycle := r.URL.Query().Get("lifecycle")
+		if lifecycle == "" {
+			lifecycle = "active"
+		}
+		if lifecycle == "all" {
+			lifecycle = ""
+		} else if lifecycle != "active" && lifecycle != "archived" && lifecycle != "excluded" {
+			httputil.WriteJSONError(w, 400, "invalid lifecycle", "")
+			return
+		}
+		if limit > 200 {
+			limit = 200
+		}
+		notes, nextCursor, err := ss.ListNotes(r.Context(), vaultID, lifecycle, nil, limit, cursor)
 		if err != nil {
 			httputil.WriteJSONError(w, http.StatusInternalServerError, "failed to list notes", "")
 			return

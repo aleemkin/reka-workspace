@@ -38,7 +38,7 @@ The tenant-scoped API accepts bearer authentication or the restricted billing se
 
 | Method | Path | Behavior |
 |---|---|---|
-| GET | `/api/v1/billing/prices` | Published immutable rates |
+| GET | `/api/v1/billing/prices` | Published rates, model modes, public gateway key ID, payment availability, environment, merchant name and top-up bounds; no gateway secrets |
 | GET | `/api/v1/billing/balance` | Available/reserved balance and suspension |
 | GET | `/api/v1/billing/usage` | Paginated invocation statement |
 | GET | `/api/v1/billing/payments` | Paginated checkout/payment history |

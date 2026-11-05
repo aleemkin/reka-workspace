@@ -71,7 +71,14 @@ func BillingAPI(s *billing.Service, authSvc *auth.Service, origin string, kind s
 		case "prices":
 			var rates []commerce.RateCard
 			rates, e = s.Engine.ListRates(r.Context())
-			result = map[string]any{"currency": "INR", "modes": s.ModelModes, "rates": rates, "billing_policy": "Every successful measured generation call is charged, including repairs and calls preceding an overall operation failure. Practice speech recognition is included."}
+			config := s.Engine.Config()
+			result = map[string]any{
+				"currency": "INR", "modes": s.ModelModes, "rates": rates,
+				"gateway_key_id": config.GatewayKeyID, "payments_enabled": config.PaymentsEnabled,
+				"merchant_name": config.MerchantName, "environment": config.Environment,
+				"min_topup_paise": config.MinTopupPaise, "max_topup_paise": config.MaxTopupPaise,
+				"billing_policy": "Every successful measured generation call is charged, including repairs and calls preceding an overall operation failure. Practice speech recognition is included.",
+			}
 		case "balance":
 			result, e = s.Engine.Balance(r.Context(), user)
 		case "usage":

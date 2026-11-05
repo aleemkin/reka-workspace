@@ -26,8 +26,13 @@ def cloud_authorization(directory):
     path = directory / "telemetry-cloud-authorization"
     if not path.exists() and not path.is_symlink():
         return None
-    value = read(path).strip()
-    if not value or any(character < 32 or character > 126 for character in value):
+    value = read(path)
+    # Accept one conventional file line ending, never trim arbitrary controls.
+    if value.endswith(b"\r\n"):
+        value = value[:-2]
+    elif value.endswith(b"\n"):
+        value = value[:-1]
+    if not value.strip(b" ") or any(character < 32 or character > 126 for character in value):
         raise ValueError("cloud telemetry authorization must be a nonempty printable single-line header")
     return obj("reka-telemetry-cloud", {"authorization": value})
 

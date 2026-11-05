@@ -4,8 +4,11 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/aleemkin/reka-core/internal/service/attempt"
 	"github.com/aleemkin/reka-core/internal/service/practice"
 	"github.com/aleemkin/reka-core/internal/service/sync"
+	"github.com/aleemkin/reka-core/internal/service/vault"
+	"github.com/aleemkin/reka-core/internal/store/cognitive"
 	"github.com/aleemkin/reka-core/internal/store/knowledge"
 	storepractice "github.com/aleemkin/reka-core/internal/store/practice"
 )
@@ -58,13 +61,35 @@ func TestFullHTTPAPILifecycle(t *testing.T) {
 	}
 	noteID := listed.Notes[0].ID
 	fixture.seedPractice(t, noteID)
+	var content vault.NoteContent
+	fixture.json(t, "GET", "/api/v1/notes/"+noteID+"/content", nil, &content)
+	if content.NoteID != noteID || content.RevisionID == "" || content.Content != "# Plant Biology\nPhotosynthesis converts light into chemical energy." || content.WordCount == 0 {
+		t.Fatalf("note content contract: %+v", content)
+	}
+	var concepts struct {
+		Concepts []cognitive.LibraryConcept `json:"concepts"`
+		Next     string                     `json:"next_cursor"`
+	}
+	fixture.json(t, "GET", base+"/concepts?limit=1", nil, &concepts)
+	if len(concepts.Concepts) != 1 || concepts.Concepts[0].NoteID != noteID || concepts.Concepts[0].NotePath != "Bio/Plant.md" || concepts.Concepts[0].Schedule.ConceptID != "c_test" || concepts.Next != "" {
+		t.Fatalf("library concept/source contract: %+v", concepts)
+	}
+	fixture.json(t, "GET", base+"/concepts?cursor=c_test", nil, &concepts)
+	if len(concepts.Concepts) != 0 {
+		t.Fatalf("cursor repeated concept: %+v", concepts)
+	}
+	var filtered practice.NextPracticeItemResponse
+	fixture.json(t, "GET", base+"/practice/next?note_ids=missing-note", nil, &filtered)
+	if !filtered.Done {
+		t.Fatalf("note filter escaped its scope: %+v", filtered)
+	}
 
 	var started practice.StartPracticeResponse
 	fixture.json(t, "POST", base+"/practice/start", practice.StartPracticeRequest{}, &started)
 	var summary practice.QueueLimits
 	fixture.json(t, "GET", base+"/practice/summary", nil, &summary)
 	var next practice.NextPracticeItemResponse
-	fixture.json(t, "GET", base+"/practice/next", nil, &next)
+	fixture.json(t, "GET", base+"/practice/next?note_ids="+noteID, nil, &next)
 	if started.Limits.TotalAvailable != 1 || summary.TotalAvailable != 1 || next.Done || next.Limits.TotalAvailable != 1 {
 		t.Fatalf("practice start=%+v summary=%+v next=%+v", started, summary, next)
 	}
@@ -72,7 +97,23 @@ func TestFullHTTPAPILifecycle(t *testing.T) {
 	if rec.Code != http.StatusAccepted {
 		t.Fatalf("audio upload: %d %s", rec.Code, rec.Body.String())
 	}
+	var status attempt.AttemptStatusResult
+	fixture.json(t, "GET", "/api/v1/attempts/"+next.AttemptID+"/status?wait=0", nil, &status)
+	if status.Transcript == "" || status.PipelineState != "transcribed" || status.Status != "processing" {
+		t.Fatalf("accepted audio recovery: %+v", status)
+	}
 	evaluation := fixture.evaluate(t, next.AttemptID)
+	var details attempt.EvaluationDetails
+	fixture.json(t, "GET", "/api/v1/attempts/"+next.AttemptID+"/evaluation", nil, &details)
+	if details.Evaluation == nil || details.ID != evaluation.ID || details.Transcript == "" || len(details.Rubric) == 0 || details.Review == nil || details.Review.IntervalDays <= 0 {
+		t.Fatalf("feedback evidence/schedule: %+v", details)
+	}
+	var analytics storepractice.VaultAnalytics
+	fixture.json(t, "GET", base+"/analytics", nil, &analytics)
+	if analytics.TotalReviews != 1 || analytics.AvgStabilityDays <= 0 || len(analytics.Forecast7D) != 7 {
+		t.Fatalf("analytics aggregates: %+v", analytics)
+	}
+
 	rec = fixture.doRequest("POST", "/api/v1/evaluations/"+evaluation.ID+"/flag", []byte(`{"reason":"wrong_evaluation","note":"Answer was correct"}`), true)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("flag evaluation: %d %s", rec.Code, rec.Body.String())
