@@ -7,9 +7,9 @@ type KeyTerm struct {
 	Aliases []string `json:"aliases"` // Alternative pronunciations or synonyms
 }
 
-// AnchorQuote anchors a concept to the original document using a verbatim quote.
+// AnchorQuote provides optional supporting text from the original document.
 type AnchorQuote struct {
-	Quote string `json:"quote"` // Verbatim quote (<= 200 chars) appearing in source text
+	Quote string `json:"quote"` // Supporting excerpt; optional and not used to gate extraction
 }
 
 // ExtractedConcept represents an atomic learning element emitted by LLM extraction.

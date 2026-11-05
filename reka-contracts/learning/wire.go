@@ -2,7 +2,7 @@ package learning
 
 import pb "github.com/aleemkin/reka-contracts/rpc/v1"
 
-const TaskVersion = "learning-v4"
+const TaskVersion = "learning-v5"
 
 func ToProtoKeyTerm(value KeyTerm) *pb.KeyTerm {
 	return &pb.KeyTerm{Term: value.Term, Aliases: value.Aliases}

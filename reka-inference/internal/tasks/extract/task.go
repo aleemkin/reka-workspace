@@ -34,7 +34,7 @@ Extraction requirements:
    - kind: exactly "definition", "mechanism", "rule", or "fact".
    - importance: exactly "core" (central ideas), "supporting" (explanations and applications), or "detail" (specifics and exceptions).
    - key_terms: objects with term and aliases; include terminology that matters for understanding, without requiring rote wording for ordinary paraphrases.
-   - anchors: at least one object with quote, copied EXACTLY from the original document, nonempty and at most 200 Unicode characters. Use multiple quotes when needed to ground the statement. Never use the title or existing concepts as evidence.
+   - anchors: optional supporting excerpts from the note. Use an empty array when they are not useful. Anchor length or Markdown formatting must not limit extraction.
 4. Identity:
    - Existing concepts are identity references only; the current document is the factual source.
    - When the same idea remains despite rewording, relocation, or formatting changes, use its supplied key as match_key; otherwise use null.

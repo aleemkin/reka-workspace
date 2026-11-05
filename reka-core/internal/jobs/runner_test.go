@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aleemkin/reka-contracts/learning"
 	"github.com/aleemkin/reka-core/internal/store/system"
 )
 
@@ -307,7 +308,7 @@ func TestDrainFinishesActiveWorkBeforeStopping(t *testing.T) {
 		t.Fatal("active task cancelled", err)
 	}
 	var state, version string
-	if err := database.Reader().QueryRow("SELECT status,task_version FROM jobs WHERE kind='drain_fixture'").Scan(&state, &version); err != nil || state != "done" || version != "learning-v4" {
+	if err := database.Reader().QueryRow("SELECT status,task_version FROM jobs WHERE kind='drain_fixture'").Scan(&state, &version); err != nil || state != "done" || version != learning.TaskVersion {
 		t.Fatal("drained task did not commit its versioned result", state, version, err)
 	}
 }

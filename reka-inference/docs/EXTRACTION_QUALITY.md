@@ -20,8 +20,10 @@ Review gates:
 - Concepts are independently reviewable, with related mechanism steps together and no
   unrelated topics merged. Equivalent formats provide comparable coverage and depth;
   identical concept counts or wording are not required.
-- Every quote is exact, meaningful evidence. Dates, negation, conditions and exceptions
-  survive extraction; code behavior and invariants retain their depth.
+- Extracted statements stay supported by the complete note. Supporting excerpts are
+  optional context; their length or Markdown formatting does not gate extraction.
+  Dates, negation, conditions and exceptions survive extraction; code behavior and
+  invariants retain their depth.
 - Question scenarios require no untaught facts, are speakable without viewing the source,
   and use subject-appropriate reasoning. Rubrics distinguish correct, partial and false
   answers. Judging accepts paraphrases and clear ASR slips without forgiving real errors.

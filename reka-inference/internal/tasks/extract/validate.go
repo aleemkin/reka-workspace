@@ -3,14 +3,13 @@ package extract
 import (
 	"fmt"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/aleemkin/reka-contracts/learning"
 )
 
 // Validate checks extraction invariants without silently rewriting model output.
-// Exact quotes establish traceability; semantic coverage is evaluated separately.
-func Validate(response *learning.ExtractionResponse, content string, existing []learning.ExistingConceptRef) []string {
+// Anchors are optional context, not a condition for accepting a text extraction.
+func Validate(response *learning.ExtractionResponse, _ string, existing []learning.ExistingConceptRef) []string {
 	var errs []string
 	skipped := response.SkippedReason != nil && strings.TrimSpace(*response.SkippedReason) != ""
 	if len(response.Concepts) == 0 {
@@ -67,14 +66,6 @@ func Validate(response *learning.ExtractionResponse, content string, existing []
 		for _, term := range concept.KeyTerms {
 			if strings.TrimSpace(term.Term) == "" {
 				errs = append(errs, prefix+": key term is empty")
-			}
-		}
-		if len(concept.Anchors) == 0 {
-			errs = append(errs, prefix+": at least one source quote is required")
-		}
-		for _, anchor := range concept.Anchors {
-			if strings.TrimSpace(anchor.Quote) == "" || utf8.RuneCountInString(anchor.Quote) > 200 || !strings.Contains(content, anchor.Quote) {
-				errs = append(errs, prefix+": quote must be 1-200 characters copied exactly from the original document")
 			}
 		}
 	}

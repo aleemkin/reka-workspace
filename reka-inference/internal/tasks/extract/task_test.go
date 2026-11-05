@@ -19,10 +19,6 @@ func TestExtractionValidationRepairs(t *testing.T) {
 		name   string
 		change func(*learning.ExtractionResponse)
 	}{
-		{"invented quote", func(r *learning.ExtractionResponse) { r.Concepts[0].Anchors[0].Quote = "Cells produce DNA." }},
-		{"missing anchors", func(r *learning.ExtractionResponse) { r.Concepts[0].Anchors = nil }},
-		{"oversized Unicode quote", func(r *learning.ExtractionResponse) { r.Concepts[0].Anchors[0].Quote = strings.Repeat("界", 201) }},
-		{"empty quote", func(r *learning.ExtractionResponse) { r.Concepts[0].Anchors[0].Quote = "" }},
 		{"missing title", func(r *learning.ExtractionResponse) { r.Concepts[0].Title = "" }},
 		{"missing key", func(r *learning.ExtractionResponse) { r.Concepts[0].Key = "" }},
 		{"invalid kind", func(r *learning.ExtractionResponse) { r.Concepts[0].Kind = "invariant" }},
@@ -101,5 +97,37 @@ func TestExtractionRejectsOversizedInputBeforeProvider(t *testing.T) {
 	}
 	if len(provider.Requests()) != 0 {
 		t.Fatal("oversized document reached provider")
+	}
+}
+
+func TestTextExtractionDoesNotGateOnAnchorRules(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		anchors []learning.AnchorQuote
+	}{
+		{"no anchors", nil},
+		{"long excerpt", []learning.AnchorQuote{{Quote: strings.Repeat("界", 500)}}},
+		{"plain text from Markdown", []learning.AnchorQuote{{Quote: "Cells produce ATP."}}},
+		{"empty optional quote", []learning.AnchorQuote{{Quote: ""}}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			result := learning.ExtractionResponse{Concepts: []learning.ExtractedConcept{{Key: "energy", Title: "Energy", Statement: "Cells produce ATP.", Kind: "fact", Importance: "core", Anchors: test.anchors}}}
+			raw, err := json.Marshal(result)
+			if err != nil {
+				t.Fatal(err)
+			}
+			upstream := testkit.NewFakeProvider()
+			upstream.SetResponse("extract_note", raw)
+			out, err := extract.Run(context.Background(), upstream, "model", "Biology", "Cells produce **ATP**.", nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(upstream.Requests()) != 1 || len(out.Concepts) != 1 || len(out.Concepts[0].Anchors) != len(test.anchors) {
+				t.Fatal("anchor rules caused a repair or changed output")
+			}
+			if len(test.anchors) > 0 && out.Concepts[0].Anchors[0].Quote != test.anchors[0].Quote {
+				t.Fatal("optional context was rewritten")
+			}
+		})
 	}
 }
