@@ -1,0 +1,64 @@
+# A private CA issues one SPIFFE identity per service (spiffe://reka/<role>).
+# cert-manager renews every certificate before it expires.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: reka-bootstrap
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: reka-ca
+spec:
+  isCA: true
+  commonName: reka-ca
+  secretName: reka-ca
+  duration: 87600h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: reka-bootstrap
+    kind: Issuer
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: reka-ca
+spec:
+  ca:
+    secretName: reka-ca
+{{- $root := . }}
+{{- $identities := dict "core" (list "api") "inference" (list "inference") "commerce" (list "commerce") "telemetry" (list "telemetry") }}
+{{- range $identity, $services := $identities }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: reka-{{ $identity }}
+spec:
+  secretName: reka-{{ $identity }}-tls
+  duration: {{ $root.Values.certManager.duration }}
+  renewBefore: {{ $root.Values.certManager.renewBefore }}
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: {{ ternary "Never" "Always" (eq $identity "core") }}
+  usages: ["digital signature", "server auth", "client auth"]
+  uris:
+    - spiffe://reka/{{ $identity }}
+  dnsNames:
+    - localhost
+    {{- range $services }}
+    - reka-{{ . }}
+    - reka-{{ . }}.{{ $root.Release.Namespace }}.svc
+    - {{ include "reka.host" (dict "root" $root "component" .) }}
+    {{- end }}
+  ipAddresses:
+    - 127.0.0.1
+  issuerRef:
+    name: reka-ca
+    kind: Issuer
+{{- end }}

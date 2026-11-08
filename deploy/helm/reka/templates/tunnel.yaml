@@ -1,0 +1,65 @@
+{{- $c := dict "root" . "component" "tunnel" -}}
+{{- $api := include "reka.host" (dict "root" . "component" "api") -}}
+# Public traffic arrives only through an outbound Cloudflare Tunnel, with
+# verified TLS to the API. No Service in the chart is exposed publicly.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: reka-tunnel
+  labels: {{- include "reka.labels" $c | nindent 4 }}
+data:
+  config.json: |
+    {{- dict
+      "tunnel" .Values.tunnelId
+      "credentials-file" "/etc/tunnel/credentials.json"
+      "metrics" "0.0.0.0:2000"
+      "edge-ip-version" "auto"
+      "protocol" "http2"
+      "loglevel" "fatal"
+      "ingress" (list
+        (dict "hostname" .Values.hostname "service" (printf "https://%s:8443" $api) "originRequest" (dict "caPool" "/etc/origin-ca/ca.crt" "originServerName" $api "httpHostHeader" .Values.hostname))
+        (dict "service" "http_status:404"))
+      | toJson | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reka-tunnel
+  labels: {{- include "reka.labels" $c | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicas.cloudflared }}
+  selector:
+    matchLabels: {{- include "reka.selector" $c | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "reka.labels" $c | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/secrets.yaml") . | sha256sum }}
+    spec:
+      {{- include "reka.podSecurity" $c | nindent 6 }}
+      {{- include "reka.spread" $c | nindent 6 }}
+      containers:
+        - name: cloudflared
+          image: {{ .Values.images.cloudflared }}
+          args: ["tunnel", "--no-autoupdate", "--config", "/etc/cloudflared/config.json", "run"]
+          {{- include "reka.containerSecurity" $c | nindent 10 }}
+          resources:
+            requests: { cpu: 20m, memory: 48Mi }
+            limits: { cpu: 500m, memory: 128Mi }
+          readinessProbe:
+            httpGet: { path: /ready, port: 2000 }
+            periodSeconds: 10
+          volumeMounts:
+            - { name: credentials, mountPath: /etc/tunnel, readOnly: true }
+            - { name: config, mountPath: /etc/cloudflared, readOnly: true }
+            - { name: origin-ca, mountPath: /etc/origin-ca, readOnly: true }
+      volumes:
+        - name: credentials
+          secret: { secretName: reka-tunnel, defaultMode: 0440 }
+        - name: config
+          configMap: { name: reka-tunnel }
+        - name: origin-ca
+          secret:
+            secretName: reka-ca
+            defaultMode: 0440
+            items: [{ key: tls.crt, path: ca.crt }]

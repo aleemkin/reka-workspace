@@ -1,0 +1,10 @@
+observability:
+  mode: cloud
+  images:
+    collector: ghcr.io/example/reka-collector@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  cloud:
+    endpoint: https://otlp.example.com/otlp
+autoscaling:
+  enabled: true
+replicas:
+  api: 2

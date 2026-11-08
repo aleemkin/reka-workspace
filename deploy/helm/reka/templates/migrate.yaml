@@ -1,0 +1,56 @@
+{{- $c := dict "root" . "component" "migrate" -}}
+# Applies the Core and Commerce schemas, then activates the database, before
+# any new release starts. Services refuse to run against an unactivated or
+# incompatible database.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: reka-migrate
+  labels: {{- include "reka.labels" $c | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels: {{- include "reka.labels" $c | nindent 8 }}
+    spec:
+      {{- include "reka.podSecurity" $c | nindent 6 }}
+      # The normal Service/EndpointSlice does not exist during pre-install.
+      # Resolve its TLS name directly to the external database for this hook.
+      hostAliases:
+        - ip: {{ .Values.database.host | quote }}
+          hostnames: [{{ printf "reka-postgres.%s.svc.cluster.local" .Release.Namespace | quote }}]
+      restartPolicy: Never
+      initContainers:
+        - name: core
+          image: {{ .Values.images.core }}
+          args: ["migrate"]
+          env: [{ name: PGSSLROOTCERT, value: /etc/postgres-ca/ca.crt }]
+          envFrom: [{ secretRef: { name: reka-database } }]
+          {{- include "reka.containerSecurity" $c | nindent 10 }}
+          volumeMounts: [{ name: postgres-ca, mountPath: /etc/postgres-ca, readOnly: true }]
+        - name: commerce
+          image: {{ .Values.images.commerce }}
+          args: ["migrate"]
+          env: [{ name: PGSSLROOTCERT, value: /etc/postgres-ca/ca.crt }]
+          envFrom: [{ secretRef: { name: reka-database } }]
+          {{- include "reka.containerSecurity" $c | nindent 10 }}
+          volumeMounts: [{ name: postgres-ca, mountPath: /etc/postgres-ca, readOnly: true }]
+      containers:
+        - name: activate
+          image: {{ .Values.images.commerce }}
+          args: ["activate"]
+          env: [{ name: PGSSLROOTCERT, value: /etc/postgres-ca/ca.crt }]
+          envFrom: [{ secretRef: { name: reka-database } }]
+          {{- include "reka.containerSecurity" $c | nindent 10 }}
+          volumeMounts: [{ name: postgres-ca, mountPath: /etc/postgres-ca, readOnly: true }]
+      volumes:
+        - name: postgres-ca
+          secret:
+            secretName: reka-database
+            defaultMode: 0440
+            items: [{ key: ca.crt, path: ca.crt }]

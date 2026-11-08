@@ -1,0 +1,84 @@
+{{- $c := dict "root" . "component" "backup" -}}
+{{- $b := .Values.backup -}}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: reka-backup-status
+  labels: {{- include "reka.labels" $c | nindent 4 }}
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 16Mi
+{{- /* init is suspended: run it once with kubectl create job --from=cronjob/reka-backup-init. */}}
+{{- range $action, $schedule := dict "backup" $b.schedule "restore-check" $b.restoreCheckSchedule "watchdog" $b.watchdogSchedule "init" "0 0 1 1 *" }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: reka-{{ $action }}
+  labels: {{- include "reka.labels" $c | nindent 4 }}
+spec:
+  schedule: {{ $schedule | quote }}
+  suspend: {{ eq $action "init" }}
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 14400
+      template:
+        metadata:
+          labels: {{- include "reka.labels" $c | nindent 12 }}
+        spec:
+          {{- include "reka.podSecurity" $c | nindent 10 }}
+          restartPolicy: Never
+          containers:
+            - name: backup
+              image: {{ $.Values.images.backup }}
+              args: [{{ $action | quote }}]
+              env:
+                - { name: SERVICE_INSTANCE_ID, value: {{ $b.instanceId | quote }} }
+                - { name: BACKUP_STATUS_DIR, value: /status }
+                - { name: BACKUP_PROVIDER, value: cloudflare-r2 }
+                - { name: AWS_DEFAULT_REGION, value: auto }
+                - { name: RESTIC_CACHE_DIR, value: /work/cache }
+                - { name: PGSSLROOTCERT, value: /etc/postgres-ca/ca.crt }
+                - { name: BACKUP_ALERT_WEBHOOK_FILE, value: /etc/backup/alert-url }
+              {{- if ne $action "watchdog" }}
+              envFrom:
+                - secretRef: { name: reka-database }
+                - secretRef: { name: reka-backup }
+              {{- end }}
+              {{- include "reka.containerSecurity" $c | nindent 14 }}
+              resources:
+                requests: { cpu: 50m, memory: 128Mi }
+                limits: { cpu: 500m, memory: 768Mi }
+              volumeMounts:
+                - { name: tmp, mountPath: /tmp }
+                - { name: work, mountPath: /work }
+                - { name: status, mountPath: /status }
+                - { name: postgres-ca, mountPath: /etc/postgres-ca, readOnly: true }
+                - { name: alert, mountPath: /etc/backup, readOnly: true }
+          volumes:
+            - name: tmp
+              emptyDir: { medium: Memory, sizeLimit: 32Mi }
+            - name: work
+              emptyDir: { sizeLimit: {{ $b.workSpace }} }
+            - name: status
+              persistentVolumeClaim: { claimName: reka-backup-status }
+            - name: postgres-ca
+              secret:
+                secretName: reka-database
+                defaultMode: 0440
+                items: [{ key: ca.crt, path: ca.crt }]
+            - name: alert
+              secret:
+                secretName: reka-backup
+                defaultMode: 0440
+                optional: true
+                items: [{ key: alert-url, path: alert-url }]
+{{- end }}

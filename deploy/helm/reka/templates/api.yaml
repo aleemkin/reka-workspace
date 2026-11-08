@@ -1,0 +1,77 @@
+{{- $c := dict "root" . "component" "api" "identity" "core" "service" "reka-core" -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reka-api
+  labels: {{- include "reka.labels" $c | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicas.api }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels: {{- include "reka.selector" $c | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "reka.labels" $c | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/secrets.yaml") . | sha256sum }}
+        checksum/database: {{ include (print $.Template.BasePath "/database.yaml") . | sha256sum }}
+    spec:
+      {{- include "reka.podSecurity" $c | nindent 6 }}
+      {{- include "reka.spread" $c | nindent 6 }}
+      terminationGracePeriodSeconds: 360
+      {{- include "reka.telemetrySidecar" $c | nindent 6 }}
+      containers:
+        - name: api
+          image: {{ .Values.images.core }}
+          args: ["api", "--data", "/data", "--https-addr", ":8443"]
+          ports:
+            - { name: https, containerPort: 8443 }
+            - { name: probes, containerPort: 8081 }
+          env:
+            {{- include "reka.identityEnv" $c | nindent 12 }}
+            {{- include "reka.coreEnv" . | nindent 12 }}
+            - { name: HTTPS_ADDR, value: ":8443" }
+            - { name: DATA_DIR, value: /data }
+            - { name: PUBLIC_BASE_URL, value: {{ printf "https://%s" .Values.hostname | quote }} }
+            - { name: GOOGLE_REDIRECT_URL, value: {{ printf "https://%s/api/v1/auth/google/callback" .Values.hostname | quote }} }
+            - { name: TLS_CERT_FILE, value: /etc/rpc/tls.crt }
+            - { name: TLS_KEY_FILE, value: /etc/rpc/tls.key }
+            - { name: TRUSTED_PROXY_CIDRS, value: {{ .Values.core.trustedProxyCIDRs | quote }} }
+            - { name: AUDIO_CONCURRENCY, value: {{ .Values.core.audioConcurrency | quote }} }
+            - { name: AUDIO_PER_TENANT, value: {{ .Values.core.audioPerTenant | quote }} }
+            - { name: GOMEMLIMIT, value: {{ include "reka.gomemlimit" $c | quote }} }
+            {{- include "reka.telemetryEnv" . | nindent 12 }}
+          envFrom:
+            - secretRef: { name: reka-database }
+            - secretRef: { name: reka-core-config }
+          {{- include "reka.resources" $c | nindent 10 }}
+          {{- include "reka.containerSecurity" $c | nindent 10 }}
+          {{- include "reka.probes" $c | nindent 10 }}
+          volumeMounts:
+            {{- include "reka.identityMounts" $c | nindent 12 }}
+            - { name: data, mountPath: /data }
+            - { name: postgres-ca, mountPath: /etc/postgres-ca, readOnly: true }
+            {{- include "reka.telemetryMounts" . | nindent 12 }}
+      volumes:
+        {{- include "reka.identityVolumes" $c | nindent 8 }}
+        - name: data
+          emptyDir: { sizeLimit: 512Mi }
+        - name: postgres-ca
+          secret:
+            secretName: reka-database
+            defaultMode: 0440
+            items: [{ key: ca.crt, path: ca.crt }]
+        {{- include "reka.telemetryVolumes" . | nindent 8 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: reka-api
+  labels: {{- include "reka.labels" $c | nindent 4 }}
+spec:
+  selector: {{- include "reka.selector" $c | nindent 4 }}
+  ports:
+    - { name: https, port: 8443, targetPort: 8443 }
+{{- include "reka.availability" $c }}

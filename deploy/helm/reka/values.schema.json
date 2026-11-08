@@ -1,0 +1,762 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "hostname",
+    "tunnelId",
+    "images",
+    "database",
+    "secrets"
+  ],
+  "properties": {
+    "global": {
+      "type": "object"
+    },
+    "hostname": {
+      "type": "string",
+      "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$"
+    },
+    "tunnelId": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$"
+    },
+    "images": {
+      "type": "object",
+      "properties": {
+        "core": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}$"
+        },
+        "inference": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}$"
+        },
+        "commerce": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}$"
+        },
+        "backup": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}$"
+        },
+        "cloudflared": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}$"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "core",
+        "inference",
+        "commerce",
+        "backup",
+        "cloudflared"
+      ]
+    },
+    "replicas": {
+      "type": "object",
+      "properties": {
+        "api": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "worker": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "inference": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "commerce": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "cloudflared": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        }
+      },
+      "additionalProperties": false
+    },
+    "autoscaling": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "targetCPUUtilization": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 95
+        },
+        "maxReplicas": {
+          "type": "object",
+          "properties": {
+            "api": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            },
+            "worker": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            },
+            "inference": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            },
+            "commerce": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "memory": {
+      "type": "object",
+      "properties": {
+        "api": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "integer",
+              "minimum": 16,
+              "maximum": 65536
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 16,
+              "maximum": 65536
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "request",
+            "limit"
+          ]
+        },
+        "worker": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "integer",
+              "minimum": 16,
+              "maximum": 65536
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 16,
+              "maximum": 65536
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "request",
+            "limit"
+          ]
+        },
+        "inference": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "integer",
+              "minimum": 16,
+              "maximum": 65536
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 16,
+              "maximum": 65536
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "request",
+            "limit"
+          ]
+        },
+        "commerce": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "integer",
+              "minimum": 16,
+              "maximum": 65536
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 16,
+              "maximum": 65536
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "request",
+            "limit"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "database": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "type": "string",
+          "format": "ipv4",
+          "pattern": "^\\d+\\.\\d+\\.\\d+\\.\\d+$"
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z_][a-z0-9_]{0,62}$"
+        },
+        "user": {
+          "type": "string",
+          "pattern": "^[a-z_][a-z0-9_]{0,62}$"
+        },
+        "maxConnections": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 10000
+        },
+        "reservedConnections": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "host"
+      ]
+    },
+    "core": {
+      "type": "object",
+      "properties": {
+        "databaseConnections": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "workers": {
+          "type": "object",
+          "properties": {
+            "interactive": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 64
+            },
+            "background": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 64
+            },
+            "maintenance": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 16
+            }
+          },
+          "additionalProperties": false
+        },
+        "audioConcurrency": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "audioPerTenant": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "trustedProxyCIDRs": {
+          "type": "string"
+        },
+        "nativeClients": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "client_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "redirect_uris": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "client_id",
+              "redirect_uris"
+            ]
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "commerce": {
+      "type": "object",
+      "properties": {
+        "databaseConnections": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "additionalProperties": false
+    },
+    "billing": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "enum": [
+            "off",
+            "shadow",
+            "enforced"
+          ]
+        },
+        "merchantName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "maxCallNeurons": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000000
+        },
+        "topupMinPaise": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000000000
+        },
+        "topupMaxPaise": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000000000
+        },
+        "rates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "paisePerMillionNeurons": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000000000
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "version",
+              "paisePerMillionNeurons"
+            ]
+          }
+        },
+        "taskNeuronCeilings": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "extract",
+            "question",
+            "judge"
+          ],
+          "properties": {
+            "extract": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000000
+            },
+            "question": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000000
+            },
+            "judge": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000000
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "workersAI": {
+      "type": "object",
+      "properties": {
+        "models": {
+          "type": "object",
+          "properties": {
+            "extract": {
+              "type": "string",
+              "pattern": "^@cf/[a-z0-9._/-]+$"
+            },
+            "question": {
+              "type": "string",
+              "pattern": "^@cf/[a-z0-9._/-]+$"
+            },
+            "judge": {
+              "type": "string",
+              "pattern": "^@cf/[a-z0-9._/-]+$"
+            },
+            "speech": {
+              "type": "string",
+              "pattern": "^@cf/[a-z0-9._/-]+$"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "extract",
+            "question",
+            "judge",
+            "speech"
+          ]
+        },
+        "estimateNeuronsPer1kTokens": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "speechNeuronsPerMinute": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "speechConcurrency": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        }
+      },
+      "additionalProperties": false
+    },
+    "backup": {
+      "type": "object",
+      "properties": {
+        "instanceId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.-]{1,80}$"
+        },
+        "schedule": {
+          "type": "string"
+        },
+        "restoreCheckSchedule": {
+          "type": "string"
+        },
+        "watchdogSchedule": {
+          "type": "string"
+        },
+        "workSpace": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "certManager": {
+      "type": "object",
+      "properties": {
+        "duration": {
+          "type": "string"
+        },
+        "renewBefore": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "networkPolicies": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "podCIDR": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "observability": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "enum": [
+            "none",
+            "local",
+            "cloud"
+          ]
+        },
+        "images": {
+          "type": "object",
+          "properties": {
+            "collector": {
+              "type": "string",
+              "anyOf": [
+                {
+                  "pattern": "^[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}$"
+                },
+                {
+                  "maxLength": 0
+                }
+              ]
+            },
+            "grafana": {
+              "type": "string",
+              "anyOf": [
+                {
+                  "pattern": "^[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}$"
+                },
+                {
+                  "maxLength": 0
+                }
+              ]
+            },
+            "tempo": {
+              "type": "string",
+              "anyOf": [
+                {
+                  "pattern": "^[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}$"
+                },
+                {
+                  "maxLength": 0
+                }
+              ]
+            },
+            "loki": {
+              "type": "string",
+              "anyOf": [
+                {
+                  "pattern": "^[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}$"
+                },
+                {
+                  "maxLength": 0
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "cloud": {
+          "type": "object",
+          "properties": {
+            "endpoint": {
+              "type": "string",
+              "anyOf": [
+                {
+                  "maxLength": 0
+                },
+                {
+                  "pattern": "^https://[a-zA-Z0-9.-]+(:443)?(/[a-zA-Z0-9._~/-]*)?$"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "storage": {
+          "type": "object",
+          "properties": {
+            "tempo": {
+              "type": "string"
+            },
+            "loki": {
+              "type": "string"
+            },
+            "grafana": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "secrets": {
+      "type": "object",
+      "properties": {
+        "databasePassword": {
+          "type": "string",
+          "minLength": 32
+        },
+        "databaseCA": {
+          "type": "string",
+          "pattern": "-----BEGIN CERTIFICATE-----"
+        },
+        "google": {
+          "type": "object",
+          "properties": {
+            "clientId": {
+              "type": "string"
+            },
+            "clientSecret": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "razorpay": {
+          "type": "object",
+          "properties": {
+            "environment": {
+              "enum": [
+                "test",
+                "live"
+              ]
+            },
+            "keyId": {
+              "type": "string"
+            },
+            "keySecret": {
+              "type": "string"
+            },
+            "webhookSecret": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "billingCheckpointKey": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9+/]{43}=$"
+        },
+        "backup": {
+          "type": "object",
+          "properties": {
+            "resticRepository": {
+              "type": "string",
+              "pattern": "^s3:https://"
+            },
+            "resticPassword": {
+              "type": "string",
+              "minLength": 16
+            },
+            "accessKeyId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "secretAccessKey": {
+              "type": "string",
+              "minLength": 1
+            },
+            "alertUrl": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "resticRepository",
+            "resticPassword",
+            "accessKeyId",
+            "secretAccessKey"
+          ]
+        },
+        "tunnelCredentials": {
+          "type": "object",
+          "properties": {
+            "AccountTag": {
+              "type": "string",
+              "minLength": 1
+            },
+            "TunnelID": {
+              "type": "string",
+              "minLength": 1
+            },
+            "TunnelSecret": {
+              "type": "string",
+              "minLength": 1
+            },
+            "Endpoint": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "AccountTag",
+            "TunnelID",
+            "TunnelSecret"
+          ]
+        },
+        "telemetryCloudAuthorization": {
+          "type": "string",
+          "pattern": "^[ -~]*$"
+        },
+        "grafanaAdminPassword": {
+          "type": "string"
+        },
+        "workersAIAccounts": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+              },
+              "accountId": {
+                "type": "string",
+                "pattern": "^[a-fA-F0-9]{32}$"
+              },
+              "apiToken": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^\\S+$"
+              },
+              "weight": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000
+              },
+              "dailyNeuronLimit": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "accountId",
+              "apiToken"
+            ]
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "databasePassword",
+        "databaseCA",
+        "billingCheckpointKey",
+        "backup",
+        "tunnelCredentials",
+        "workersAIAccounts"
+      ]
+    }
+  }
+}

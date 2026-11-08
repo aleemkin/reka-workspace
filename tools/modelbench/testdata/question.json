@@ -1,0 +1,504 @@
+[
+  {
+    "id": "question-recall",
+    "kind": "question",
+    "qtype": "recall",
+    "primary": {
+      "key": "mutex",
+      "title": "Mutex critical sections",
+      "statement": "A mutex permits only one thread at a time into a critical section, protecting shared state. All accesses participating in a read-modify-write must hold the same mutex. Mutexes do not guarantee fair acquisition order. A long-held mutex increases how long other threads wait.",
+      "importance": "core"
+    }
+  },
+  {
+    "id": "question-mechanism",
+    "kind": "question",
+    "qtype": "mechanism",
+    "primary": {
+      "key": "enzyme",
+      "title": "Enzyme action",
+      "statement": "Enzymes accelerate reactions by lowering activation energy. They do not change reaction equilibrium. High temperatures can denature an enzyme and reduce its activity.",
+      "importance": "core"
+    }
+  },
+  {
+    "id": "question-explain",
+    "kind": "question",
+    "qtype": "explain",
+    "primary": {
+      "key": "decay",
+      "title": "Half-life",
+      "statement": "After each half-life the remaining amount halves. Starting with 8 grams, three half-lives leave 1 gram. This assumes constant half-life and no added material.",
+      "importance": "core"
+    }
+  },
+  {
+    "id": "question-trace",
+    "kind": "question",
+    "qtype": "trace",
+    "primary": {
+      "key": "retrieval",
+      "title": "Retrieval practice",
+      "statement": "Retrieval practice is recalling information without looking at it. Feedback after the attempt helps correct errors. Rereading alone is not retrieval practice.",
+      "importance": "core"
+    }
+  },
+  {
+    "id": "question-apply",
+    "kind": "question",
+    "qtype": "apply",
+    "primary": {
+      "key": "mutex",
+      "title": "Mutex critical sections",
+      "statement": "A mutex permits only one thread at a time into a critical section, protecting shared state. All accesses participating in a read-modify-write must hold the same mutex. Mutexes do not guarantee fair acquisition order. A long-held mutex increases how long other threads wait.",
+      "importance": "core"
+    }
+  },
+  {
+    "id": "question-design",
+    "kind": "question",
+    "qtype": "design",
+    "primary": {
+      "key": "enzyme",
+      "title": "Enzyme action",
+      "statement": "Enzymes accelerate reactions by lowering activation energy. They do not change reaction equilibrium. High temperatures can denature an enzyme and reduce its activity.",
+      "importance": "core"
+    }
+  },
+  {
+    "id": "question-predict",
+    "kind": "question",
+    "qtype": "predict",
+    "primary": {
+      "key": "decay",
+      "title": "Half-life",
+      "statement": "After each half-life the remaining amount halves. Starting with 8 grams, three half-lives leave 1 gram. This assumes constant half-life and no added material.",
+      "importance": "core"
+    }
+  },
+  {
+    "id": "question-troubleshoot",
+    "kind": "question",
+    "qtype": "troubleshoot",
+    "primary": {
+      "key": "retrieval",
+      "title": "Retrieval practice",
+      "statement": "Retrieval practice is recalling information without looking at it. Feedback after the attempt helps correct errors. Rereading alone is not retrieval practice.",
+      "importance": "core"
+    }
+  },
+  {
+    "id": "question-edge_case",
+    "kind": "question",
+    "qtype": "edge_case",
+    "primary": {
+      "key": "mutex",
+      "title": "Mutex critical sections",
+      "statement": "A mutex permits only one thread at a time into a critical section, protecting shared state. All accesses participating in a read-modify-write must hold the same mutex. Mutexes do not guarantee fair acquisition order. A long-held mutex increases how long other threads wait.",
+      "importance": "core"
+    }
+  },
+  {
+    "id": "question-defend",
+    "kind": "question",
+    "qtype": "defend",
+    "primary": {
+      "key": "enzyme",
+      "title": "Enzyme action",
+      "statement": "Enzymes accelerate reactions by lowering activation energy. They do not change reaction equilibrium. High temperatures can denature an enzyme and reduce its activity.",
+      "importance": "core"
+    }
+  },
+  {
+    "id": "question-critique",
+    "kind": "question",
+    "qtype": "critique",
+    "primary": {
+      "key": "decay",
+      "title": "Half-life",
+      "statement": "After each half-life the remaining amount halves. Starting with 8 grams, three half-lives leave 1 gram. This assumes constant half-life and no added material.",
+      "importance": "core"
+    }
+  },
+  {
+    "id": "question-misconception",
+    "kind": "question",
+    "qtype": "misconception",
+    "primary": {
+      "key": "retrieval",
+      "title": "Retrieval practice",
+      "statement": "Retrieval practice is recalling information without looking at it. Feedback after the attempt helps correct errors. Rereading alone is not retrieval practice.",
+      "importance": "core"
+    }
+  },
+  {
+    "id": "question-compare",
+    "kind": "question",
+    "qtype": "compare",
+    "primary": {
+      "key": "mutex",
+      "title": "Mutex critical sections",
+      "statement": "A mutex permits only one thread at a time into a critical section, protecting shared state. All accesses participating in a read-modify-write must hold the same mutex. Mutexes do not guarantee fair acquisition order. A long-held mutex increases how long other threads wait.",
+      "importance": "core"
+    }
+  },
+  {
+    "id": "question-tradeoff",
+    "kind": "question",
+    "qtype": "tradeoff",
+    "primary": {
+      "key": "enzyme",
+      "title": "Enzyme action",
+      "statement": "Enzymes accelerate reactions by lowering activation energy. They do not change reaction equilibrium. High temperatures can denature an enzyme and reduce its activity.",
+      "importance": "core"
+    }
+  },
+  {
+    "id": "question-when_not_to_use",
+    "kind": "question",
+    "qtype": "when_not_to_use",
+    "primary": {
+      "key": "decay",
+      "title": "Half-life",
+      "statement": "After each half-life the remaining amount halves. Starting with 8 grams, three half-lives leave 1 gram. This assumes constant half-life and no added material.",
+      "importance": "core"
+    }
+  },
+  {
+    "id": "question-link",
+    "kind": "question",
+    "qtype": "link",
+    "primary": {
+      "key": "retrieval",
+      "title": "Retrieval practice",
+      "statement": "Retrieval practice is recalling information without looking at it. Feedback after the attempt helps correct errors. Rereading alone is not retrieval practice.",
+      "importance": "core"
+    }
+  },
+  {
+    "id": "question-change_constraint",
+    "kind": "question",
+    "qtype": "change_constraint",
+    "primary": {
+      "key": "mutex",
+      "title": "Mutex critical sections",
+      "statement": "A mutex permits only one thread at a time into a critical section, protecting shared state. All accesses participating in a read-modify-write must hold the same mutex. Mutexes do not guarantee fair acquisition order. A long-held mutex increases how long other threads wait.",
+      "importance": "core"
+    }
+  },
+  {
+    "id": "question-interview",
+    "kind": "question",
+    "qtype": "interview",
+    "primary": {
+      "key": "enzyme",
+      "title": "Enzyme action",
+      "statement": "Enzymes accelerate reactions by lowering activation energy. They do not change reaction equilibrium. High temperatures can denature an enzyme and reduce its activity.",
+      "importance": "core"
+    }
+  },
+  {
+    "id": "alignment-link-cardo",
+    "kind": "question",
+    "qtype": "link",
+    "primary": {
+      "key": "cardo-reconstruction",
+      "title": "Cardo reconstruction",
+      "statement": "In the fictional Cardo exercise, a learner reconstructs a route from memory without viewing the map. Reconstruction can be performed without a later comparison. The exercise sheet is blue.",
+      "importance": "core"
+    },
+    "related": [
+      {
+        "key": "cardo-comparison",
+        "title": "Cardo comparison",
+        "statement": "Comparing the reconstructed route with the map afterward helps identify omitted turns. This comparison does not guarantee that the learner will remember every turn on a later attempt.",
+        "importance": "core"
+      }
+    ],
+    "review_checks": [
+      "Ask about the roles or relationship of reconstruction and comparison, not the name of a described exercise.",
+      "Do not make comparison a requirement for reconstruction or a guarantee of later recall.",
+      "Do not score the sheet color unless the question explicitly and usefully asks about it.",
+      "Use the appropriate concept key for each source-supported role."
+    ]
+  },
+  {
+    "id": "alignment-edge-pavo",
+    "kind": "question",
+    "qtype": "edge_case",
+    "primary": {
+      "key": "pavo",
+      "title": "Pavo reservation guarantee",
+      "statement": "The fictional Pavo reservation service guarantees confirmation within forty seconds for groups of at most five people. Larger groups have no confirmation-time guarantee. Every reservation receives a reference code. Whether a larger group will actually wait longer is unspecified.",
+      "importance": "core"
+    },
+    "review_checks": [
+      "Apply the inclusive five-person boundary correctly.",
+      "No guarantee for larger groups does not imply rejection, inevitable delay or an invented confirmation time.",
+      "A reference-code rubric point must be explicitly elicited by the question, even if optional.",
+      "Do not disclose the tested boundary and conclusion and then score their repetition."
+    ]
+  },
+  {
+    "id": "alignment-critique-crate",
+    "kind": "question",
+    "qtype": "critique",
+    "primary": {
+      "key": "crate",
+      "title": "Crate mass estimate",
+      "statement": "A crate-mass estimate multiplies the number of objects by one object's mass. It assumes every object has that same mass and ignores the mass of the empty crate. Four objects of two kilograms each contribute eight kilograms of object mass.",
+      "importance": "core"
+    },
+    "review_checks": [
+      "Elicit the two stated assumptions or limits without giving both away as scenario details.",
+      "Do not add packing density, material strength, buoyancy or other untaught mechanisms.",
+      "Do not conclude that every violation of the assumptions necessarily changes a numerical estimate."
+    ]
+  },
+  {
+    "id": "alignment-tradeoff-logs",
+    "kind": "question",
+    "qtype": "tradeoff",
+    "primary": {
+      "key": "logs",
+      "title": "Diagnostic recording choices",
+      "statement": "In a fictional diagnostic recorder, a full record identifies which processing step failed but uses more storage than a short record. A short record records only whether the job succeeded and uses less storage. Neither recording choice changes whether the job succeeds.",
+      "importance": "core"
+    },
+    "review_checks": [
+      "Retrieve diagnostic detail versus storage use without supplying both answers in the question.",
+      "Do not invent processing-speed, security or job-reliability effects.",
+      "Use distinct scoring points and do not award multiple points for synonymous storage claims."
+    ]
+  },
+  {
+    "id": "fresh8-tradeoff-lumen",
+    "kind": "question",
+    "qtype": "tradeoff",
+    "primary": {
+      "key": "lumen-coating",
+      "title": "Lumen lens coating",
+      "statement": "The fictional Lumen lens coating reduces glare by blocking reflected light. It does not change the colors of the scene. In dim rooms the coating can make the view slightly darker.",
+      "importance": "core"
+    },
+    "review_checks": [
+      "Score the blocking-reflected-light mechanism only if the question asks how or why glare is reduced.",
+      "Keep 'can make slightly darker' possible, not certain or severe.",
+      "Do not invent brightness thresholds, lens materials or comparison coatings.",
+      "Do not disclose both the benefit and the limitation in the question."
+    ]
+  },
+  {
+    "id": "fresh8-critique-paint",
+    "kind": "question",
+    "qtype": "critique",
+    "primary": {
+      "key": "paint-estimate",
+      "title": "Paint quantity estimate",
+      "statement": "A paint estimate divides the wall area by the area one litre covers. It assumes every part of the wall absorbs paint equally and ignores any second coat. A 30-square-metre wall at 10 square metres per litre needs 3 litres for one coat.",
+      "importance": "core"
+    },
+    "review_checks": [
+      "Elicit the two stated assumptions or omissions without naming both in the question.",
+      "Do not add surface texture types, paint brands, wastage percentages or other untaught factors.",
+      "Do not claim that any violation necessarily changes the estimate by a specific amount."
+    ]
+  },
+  {
+    "id": "fresh8-compare-selfexplain",
+    "kind": "question",
+    "qtype": "compare",
+    "primary": {
+      "key": "self-explanation",
+      "title": "Self-explanation",
+      "statement": "Self-explanation is stating why each step of a worked solution is valid. Copying the steps without giving reasons is not self-explanation. Comparing one's explanation with a teacher's explanation can reveal gaps.",
+      "importance": "core"
+    },
+    "review_checks": [
+      "A distinction answer must state the distinguishing property (giving reasons for why steps are valid), not merely that copying is not self-explanation.",
+      "Keep 'can reveal gaps' possible, not guaranteed or required.",
+      "Do not compare with outside study techniques absent from the statement."
+    ]
+  },
+  {
+    "id": "fresh8-edge-orla",
+    "kind": "question",
+    "qtype": "edge_case",
+    "primary": {
+      "key": "orla-print",
+      "title": "Orla print service",
+      "statement": "The fictional Orla print service guarantees completion within two minutes for jobs of at most 20 pages. Longer jobs have no completion-time guarantee. Every job includes a cover sheet. Whether longer jobs actually take more than two minutes is unspecified.",
+      "importance": "core"
+    },
+    "review_checks": [
+      "Apply the inclusive 20-page boundary correctly.",
+      "No guarantee does not imply a delay, failure or rejection.",
+      "A cover-sheet point must be explicitly asked if scored, even if optional.",
+      "Do not disclose the boundary and conclusion and then score their repetition."
+    ]
+  },
+  {
+    "id": "fresh8-link-mulch",
+    "kind": "question",
+    "qtype": "link",
+    "primary": {
+      "key": "mulch",
+      "title": "Mulch",
+      "statement": "A layer of mulch on soil helps the soil retain moisture by slowing evaporation from the surface. Mulch does not add water to the soil.",
+      "importance": "core"
+    },
+    "related": [
+      {
+        "key": "morning-watering",
+        "title": "Morning watering",
+        "statement": "Watering in the early morning reduces the water lost to evaporation during the day. Morning watering does not guarantee that plants never wilt.",
+        "importance": "supporting"
+      }
+    ],
+    "review_checks": [
+      "Mulch helps retain moisture; it is not required, sufficient or a water source.",
+      "Morning watering reduces loss; it does not prevent wilting.",
+      "Score the shared evaporation link only if the question asks how the ideas relate.",
+      "Use the appropriate concept key for each point."
+    ]
+  },
+  {
+    "id": "fresh8-predict-frost",
+    "kind": "question",
+    "qtype": "predict",
+    "primary": {
+      "key": "frost-wedging",
+      "title": "Frost wedging",
+      "statement": "Water that freezes inside a rock crack expands and can widen the crack. Repeated freezing and thawing can eventually split the rock. A crack with no water is not widened by this process.",
+      "importance": "core"
+    },
+    "review_checks": [
+      "Keep widening and splitting as possible outcomes, not inevitable ones.",
+      "Do not invent temperatures, durations, rock types or numbers of cycles.",
+      "A dry crack is not widened by this process; do not claim it can never change by any process."
+    ]
+  },
+  {
+    "id": "fresh8-design-quill",
+    "kind": "question",
+    "qtype": "design",
+    "primary": {
+      "key": "quill-form",
+      "title": "Quill submission form",
+      "statement": "The fictional Quill form accepts a submission exactly when it includes an eight-digit reference number, a contact email address and attachments totalling at most 5 megabytes. Each accepted submission receives an acknowledgement email.",
+      "importance": "core"
+    },
+    "review_checks": [
+      "Use only the three stated acceptance conditions, with an inclusive 5-megabyte boundary.",
+      "Do not require file formats, encryption, compression or validation rules not stated.",
+      "The acknowledgement email is a consequence of acceptance, not a requirement to meet."
+    ]
+  },
+  {
+    "id": "fresh8-auto-cache",
+    "kind": "question",
+    "qtype": "auto",
+    "primary": {
+      "key": "cache",
+      "title": "Caching",
+      "statement": "A cache stores copies of recently used data so that repeated requests can be answered faster. A cached copy can become stale when the original data changes. Clearing the cache does not delete the original data.",
+      "importance": "core"
+    },
+    "review_checks": [
+      "Keep 'can be answered faster' and 'can become stale' as possibilities.",
+      "Do not invent eviction policies, expiry times, consistency protocols or specific speedups.",
+      "Any chosen angle must be answerable from the three statements."
+    ]
+  },
+  {
+    "id": "holdout-design-harbor",
+    "kind": "question",
+    "qtype": "design",
+    "primary": {
+      "key": "harbor",
+      "title": "Harbor archive uploads",
+      "statement": "The fictional Harbor archive accepts a file exactly when its label starts with R and its UTF-8 payload is at most 2048 bytes. It stores accepted payloads unchanged.",
+      "importance": "core"
+    },
+    "review_checks": [
+      "Use only the stated label and payload conditions.",
+      "Do not require compression, file-format conversion, checksums or new storage features."
+    ]
+  },
+  {
+    "id": "holdout-tradeoff-orchard",
+    "kind": "question",
+    "qtype": "tradeoff",
+    "primary": {
+      "key": "orchard",
+      "title": "Observed orchard treatments",
+      "statement": "In this orchard experiment, treatment A produced more fruit per tree but lower mean fruit mass. Treatment B produced fewer fruit per tree but higher mean fruit mass. Total fruit mass per tree was not measured.",
+      "importance": "core"
+    },
+    "review_checks": [
+      "Preserve the experimental attribution and the count-versus-mean-mass distinction.",
+      "Do not infer which treatment produced more total fruit mass or introduce a biological mechanism."
+    ]
+  },
+  {
+    "id": "holdout-edge-wren",
+    "kind": "question",
+    "qtype": "edge_case",
+    "primary": {
+      "key": "wren",
+      "title": "Wren delivery guarantee",
+      "statement": "The fictional Wren service guarantees delivery within ten seconds for messages at most two kilobytes. Larger messages have no latency guarantee. Every message carries a checksum.",
+      "importance": "core"
+    },
+    "review_checks": [
+      "Loss of a guarantee does not establish delay, delivery failure or rejection.",
+      "Do not invent checksum algorithms or latency values."
+    ]
+  },
+  {
+    "id": "holdout-compare-motion",
+    "kind": "question",
+    "qtype": "compare",
+    "primary": {
+      "key": "motion",
+      "title": "Velocity and acceleration",
+      "statement": "Velocity is the rate of change of position and includes direction. Acceleration is the rate of change of velocity. An object can have nonzero velocity and zero acceleration.",
+      "importance": "core"
+    },
+    "review_checks": [
+      "Compare only the supplied motion properties or supported scenarios.",
+      "Do not require momentum, energy, force laws or other unprovided concepts."
+    ]
+  },
+  {
+    "id": "holdout-link-study",
+    "kind": "question",
+    "qtype": "link",
+    "primary": {
+      "key": "study",
+      "title": "Recall and checking",
+      "statement": "A study attempt involves closing the notes and answering from memory. Checking the notes after the attempt helps identify errors. A confidence judgment alone does not demonstrate recall.",
+      "importance": "core"
+    },
+    "review_checks": [
+      "Do not make feedback a necessary part of the definition of recall.",
+      "Do not include the tested definition or causal answer as a hint in the question."
+    ]
+  },
+  {
+    "id": "holdout-critique-cost",
+    "kind": "question",
+    "qtype": "critique",
+    "primary": {
+      "key": "cost",
+      "title": "Constant item-price model",
+      "statement": "For n items at the same unit price p, total cost is n times p. The model assumes the same price for every item and no additional fees. Four items at three currency units each cost twelve currency units.",
+      "importance": "core"
+    },
+    "review_checks": [
+      "Provide any numeric givens required by the question.",
+      "Test the stated assumptions without naming their answers in the question.",
+      "Do not require unstated tax rules, discount mechanisms or economic laws."
+    ]
+  }
+]

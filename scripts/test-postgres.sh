@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Run integration checks with an isolated PostgreSQL server, or a supplied test DSN.
+# Runs a command (default: go test ./...) against a disposable PostgreSQL server,
+# or against REKA_TEST_POSTGRES_DSN when it is set.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [[ -z "${REKA_TEST_POSTGRES_DSN:-}" ]]; then
@@ -20,9 +21,7 @@ if [[ -z "${REKA_TEST_POSTGRES_DSN:-}" ]]; then
   "$postgres_bin/createdb" -h 127.0.0.1 -p "$postgres_port" -U reka reka_test
   export REKA_TEST_POSTGRES_DSN="postgres://reka@127.0.0.1:$postgres_port/reka_test?sslmode=disable"
 fi
-export COMMERCE_TEST_DATABASE_URL="$REKA_TEST_POSTGRES_DSN"
-export LLM_TEST_DATABASE_URL="$REKA_TEST_POSTGRES_DSN"
 if [[ $# -eq 0 ]]; then
-  set -- make test vet deployment-test
+  set -- go test ./...
 fi
 "$@"

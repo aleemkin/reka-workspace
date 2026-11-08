@@ -1,0 +1,40 @@
+# Placeholder values for chart tests. Not real credentials.
+hostname: reka.example.com
+tunnelId: 00000000-0000-0000-0000-000000000000
+images:
+  core: ghcr.io/example/reka-core@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  inference: ghcr.io/example/reka-inference@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  commerce: ghcr.io/example/reka-commerce@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  backup: ghcr.io/example/reka-backup@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+billing:
+  mode: enforced
+  rates:
+    - version: test
+      paisePerMillionNeurons: 110000
+secrets:
+  databasePassword: test-password-test-password-test-password
+  databaseCA: |
+    -----BEGIN CERTIFICATE-----
+    test
+    -----END CERTIFICATE-----
+  billingCheckpointKey: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+  backup:
+    resticRepository: s3:https://example.r2.cloudflarestorage.com/bucket/reka
+    resticPassword: test-restic-password
+    accessKeyId: test
+    secretAccessKey: test
+  tunnelCredentials:
+    AccountTag: test
+    TunnelID: 00000000-0000-0000-0000-000000000000
+    TunnelSecret: test
+  grafanaAdminPassword: test
+  telemetryCloudAuthorization: Basic dGVzdA==
+  workersAIAccounts:
+    - name: primary
+      accountId: 0123456789abcdef0123456789abcdef
+      apiToken: test-token
+    - name: secondary
+      accountId: fedcba9876543210fedcba9876543210
+      apiToken: test-token
+      weight: 2
+      dailyNeuronLimit: 100000

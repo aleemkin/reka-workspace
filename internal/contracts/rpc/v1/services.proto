@@ -1,0 +1,21 @@
+syntax = "proto3";
+package reka.internal.v1;
+option go_package = "github.com/aleemkin/reka/internal/contracts/rpc/v1;v1";
+
+service Whisper { rpc Transcribe(TranscriptionRequest) returns (Transcript); }
+message TranscriptionRequest {
+  bytes wav = 1; string language = 2; string initial_prompt = 3;
+  bool vad_filter = 4; int32 beam_size = 5;
+  string tenant_id = 6; string invocation_id = 7; string operation_id = 8;
+}
+message Transcript {
+  string text = 1; string language = 2; repeated Segment segments = 3;
+  repeated Word words = 4; bool word_timing_available = 5;
+}
+message Segment {
+  int32 start_ms = 1; int32 end_ms = 2; string text = 3;
+  double avg_logprob = 4; double no_speech_prob = 5; double compression_ratio = 6;
+}
+message Word {
+  string word = 1; int32 start_ms = 2; int32 end_ms = 3; double probability = 4;
+}

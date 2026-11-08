@@ -1,0 +1,108 @@
+syntax = "proto3";
+package reka.internal.v1;
+option go_package = "github.com/aleemkin/reka/internal/contracts/rpc/v1;v1";
+import "rpc/v1/commerce.proto";
+service LanguageModel {
+ rpc ExtractConcepts(ExtractConceptsRequest) returns (ExtractionResponse);
+ rpc GenerateQuestion(GenerateQuestionRequest) returns (QuestionResponse);
+ rpc JudgeAttempt(JudgeAttemptRequest) returns (JudgeResponse);
+}
+// The original UTF-8 document is passed without structural preprocessing.
+message ExtractConceptsRequest {
+ Identity identity=1;
+ string task_version=2;
+ string note_title=3;
+ reserved 4;
+ reserved "sections";
+ repeated ExistingConceptRef existing=5;
+ string content=6;
+}
+message GenerateQuestionRequest {Identity identity=1; string task_version=2; string qtype=3; ConceptContext primary=4; repeated ConceptContext related=5;}
+message JudgeAttemptRequest {Identity identity=1; string task_version=2; JudgeInput input=3;}
+message KeyTerm {
+ string term=1;
+ repeated string aliases=2;
+}
+message AnchorQuote {
+ reserved 1;
+ reserved "heading_path";
+ string quote=2;
+}
+message ExtractedConcept {
+ optional string match_key=1;
+ string key=2;
+ string title=3;
+ string statement=4;
+ string kind=5;
+ string importance=6;
+ repeated KeyTerm key_terms=7;
+ repeated AnchorQuote anchors=8;
+}
+message ExistingConceptRef {
+ string key=1;
+ string title=2;
+ string statement=3;
+}
+message ExtractionResponse {
+ string model=1;
+ repeated ExtractedConcept concepts=2;
+ reserved 3;
+ reserved "retired_keys";
+ optional string skipped_reason=4;
+}
+message ConceptContext {
+ string key=1;
+ string title=2;
+ string statement=3;
+ repeated KeyTerm key_terms=4;
+ string importance=5;
+}
+message RubricPoint {
+ string id=1;
+ string text=2;
+ reserved 3, 4;
+ reserved "criterion", "description";
+ int64 weight=5;
+ bool required=6;
+ string concept_key=7;
+}
+message QuestionResponse {
+ string model=1;
+ string q_type=2;
+ string question_text=3;
+ string expected_answer=5;
+ repeated RubricPoint rubric=6;
+ int64 est_answer_seconds=7;
+}
+message JudgeInput {
+ string question_text=1;
+ string expected_answer=2;
+ repeated RubricPoint rubric=3;
+ map<string,string> source_excerpts=4;
+ string transcript=5;
+ repeated string key_term_hints=6;
+}
+message PointVerdict {
+ string id=1;
+ string verdict=2;
+ string evidence=3;
+ string note=4;
+}
+message Contradiction {
+ string kind=1;
+ string rubric_id=2;
+ string quote=3;
+ string explanation=4;
+}
+message JudgeResponse {
+ string model=1;
+ repeated PointVerdict points=2;
+ reserved 3, 9;
+ reserved "evaluations", "spoken_feedback";
+ repeated Contradiction contradictions=4;
+ repeated string beyond_source=5;
+ repeated string misconception_tags=6;
+ double judge_confidence=7;
+ string feedback_spoken=8;
+ bool no_answer=10;
+}

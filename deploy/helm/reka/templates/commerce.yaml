@@ -1,0 +1,86 @@
+{{- $c := dict "root" . "component" "commerce" "identity" "commerce" "service" "reka-commerce" -}}
+{{- $b := .Values.billing -}}
+{{- $rates := list -}}
+{{- range $b.rates -}}
+{{- $rates = append $rates (dict "version" .version "paise_per_million_neurons" .paisePerMillionNeurons) -}}
+{{- end -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reka-commerce
+  labels: {{- include "reka.labels" $c | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicas.commerce }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels: {{- include "reka.selector" $c | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "reka.labels" $c | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/secrets.yaml") . | sha256sum }}
+        checksum/database: {{ include (print $.Template.BasePath "/database.yaml") . | sha256sum }}
+    spec:
+      {{- include "reka.podSecurity" $c | nindent 6 }}
+      {{- include "reka.spread" $c | nindent 6 }}
+      terminationGracePeriodSeconds: 60
+      {{- include "reka.telemetrySidecar" $c | nindent 6 }}
+      containers:
+        - name: commerce
+          image: {{ .Values.images.commerce }}
+          args: ["serve"]
+          ports:
+            - { name: grpc, containerPort: 9093 }
+          env:
+            {{- include "reka.identityEnv" $c | nindent 12 }}
+            - { name: RPC_LISTEN, value: ":9093" }
+            - { name: PGSSLROOTCERT, value: /etc/postgres-ca/ca.crt }
+            - { name: COMMERCE_DB_MAX_CONNECTIONS, value: {{ .Values.commerce.databaseConnections | quote }} }
+            - { name: WORKERS_AI_ACCOUNTS_FILE, value: /etc/workers-ai/accounts.json }
+            - { name: BILLING_MODE, value: {{ $b.mode | quote }} }
+            - { name: BILLING_MERCHANT_STATUS, value: non_gst_registered }
+            - { name: BILLING_MERCHANT_NAME, value: {{ $b.merchantName | quote }} }
+            - { name: BILLING_TASK_NEURON_CEILINGS, value: {{ $b.taskNeuronCeilings | toJson | quote }} }
+            - { name: BILLING_MAX_CALL_NEURONS, value: {{ $b.maxCallNeurons | quote }} }
+            - { name: BILLING_TOPUP_MIN_PAISE, value: {{ $b.topupMinPaise | quote }} }
+            - { name: BILLING_TOPUP_MAX_PAISE, value: {{ $b.topupMaxPaise | quote }} }
+            - { name: BILLING_RATES_JSON, value: {{ $rates | toJson | quote }} }
+            - { name: GOMAXPROCS, value: "1" }
+            - { name: GOMEMLIMIT, value: {{ include "reka.gomemlimit" $c | quote }} }
+            {{- include "reka.telemetryEnv" . | nindent 12 }}
+          envFrom:
+            - secretRef: { name: reka-database }
+            - secretRef: { name: reka-commerce-config }
+          {{- include "reka.resources" $c | nindent 10 }}
+          {{- include "reka.containerSecurity" $c | nindent 10 }}
+          {{- include "reka.probes" $c | nindent 10 }}
+          volumeMounts:
+            {{- include "reka.identityMounts" $c | nindent 12 }}
+            - { name: workers-ai-pool, mountPath: /etc/workers-ai, readOnly: true }
+            - { name: postgres-ca, mountPath: /etc/postgres-ca, readOnly: true }
+            {{- include "reka.telemetryMounts" . | nindent 12 }}
+      volumes:
+        {{- include "reka.identityVolumes" $c | nindent 8 }}
+        - name: workers-ai-pool
+          configMap:
+            name: reka-workers-ai-pool
+        - name: postgres-ca
+          secret:
+            secretName: reka-database
+            defaultMode: 0440
+            items: [{ key: ca.crt, path: ca.crt }]
+        {{- include "reka.telemetryVolumes" . | nindent 8 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: reka-commerce
+  labels: {{- include "reka.labels" $c | nindent 4 }}
+spec:
+  clusterIP: None
+  selector: {{- include "reka.selector" $c | nindent 4 }}
+  ports:
+    - { name: grpc, port: 9093, targetPort: 9093 }
+{{- include "reka.availability" $c }}

@@ -1,31 +1,47 @@
 # Contributing
 
-Start with [developer onboarding](docs/ONBOARDING.md) and the [domain glossary](docs/GLOSSARY.md). Work from the root so `go.work` resolves all five modules together.
+Start with [Architecture](docs/ARCHITECTURE.md), [Development](docs/DEVELOPMENT.md),
+and the [glossary](docs/GLOSSARY.md). Run Go commands from the repository root;
+the server is one module.
 
-## Names and boundaries
+## Boundaries and changes
 
-- Use **Note** for a synchronized text document, **Concept** for atomic knowledge and **Question** for learner-facing retrieval content. Use **prompt** for LLM instructions. `fsrs.Card` names algorithmic memory state; `RateCard` names prices.
-- Use descriptive business variables such as `invocation`, `usage`, `balance`, `hold`, `questionVersion` and `request`. Conventional `ctx`, `err` and short loop indices are appropriate when their scope and meaning are obvious.
-- Name files after the responsibility they own: reservation, settlement, checkpoint replay, reconciliation or lifecycle. Keep production files cohesive and split at responsibility boundaries. Line counts are a review signal; do not split a coherent workflow or its test simply to meet a limit. Keep a transaction together when its atomicity matters.
-- Separate orchestration, persistence and provider adapters. Keep network calls outside domain transactions. Preserve vault locks, job fencing, tariff snapshots, settlement independence and accounting invariants when moving code.
-- Put Core workflow tests in `reka-core/tests/integration/<feature>` and shared persisted setup in `reka-core/internal/testkit`. Keep focused algorithm, SQL invariant, and private concurrency tests beside the implementation. Go packages are dependency boundaries, so use subpackages for independent responsibilities rather than arbitrary file buckets.
-- Follow the [testing guide](docs/TESTING.md): prefer service/API scenarios over repeating CRUD assertions at each layer. Keep money, security, concurrency, migration, numerical precision and reference-vector regressions. Share entity setup, keep scenario inputs/assertions explicit, and measure fixture code with test code when comparing maintenance cost.
-- Use named table tests for repeated actions with varying inputs and expectations. Keep stateful workflows sequential, and keep worker start/stop operations explicit. Merging filenames alone does not reduce test maintenance.
-- Remove obsolete aliases and routes when making a deliberate breaking change. Update callers, documentation, schemas and fixtures together. Preserve historical SQL migrations and introduce a new numbered migration for schema changes.
-- Edit protobuf sources and run `make generate` with the pinned tools described in [getting started](docs/GETTING_STARTED.md). Commit generated files with the schema change. Change the learning task version when its prompt/JSON/validation contract changes; never silently relabel persisted task snapshots.
+Core owns learning workflows, grading, scheduling, and HTTP. Inference owns model
+prompts, validation, speech, and upstream dispatch. Commerce owns money, payments,
+checkpoints, and account balancing. Contracts and Platform provide shared APIs
+and runtime support. Architecture tests enforce production dependencies.
+
+Preserve tenant checks, vault serialization, claim fencing, tariff/ceiling
+snapshots, checkpoint replay, and accounting invariants when changing a workflow.
+Keep external calls outside domain transactions and commit related state together.
+Use explicit model/provider fakes at external boundaries in tests.
+
+Prefer descriptive business names and cohesive responsibilities. Note, Concept,
+Question, Attempt, and Evaluation have distinct meanings. An LLM prompt is not a
+learner-facing question. Avoid aliases, historical migration comments, duplicate
+configuration, and abstractions without a concrete caller.
+
+Edit protobuf sources and regenerate with `make generate`; commit generated code
+with the schema. Change the learning contract version only for an incompatible
+task contract, and never relabel persisted snapshots. The current database uses
+fresh baselines; see [Database](docs/DATABASE.md). Finalized prompt instructions
+must remain unchanged during provider and infrastructure maintenance.
 
 ## Validation
 
 ```sh
-make test-fast       # quick deterministic feedback, no database
-make postgres-test
+make test-unit
+make test
+make race
+make lint
 make build
+make chart-test
+make images
 ```
 
-`postgres-test` runs all Go tests, architecture checks, vet and deployment tests against disposable PostgreSQL. For concurrency, worker, quota or accounting changes, also run:
-
-```sh
-./scripts/test-postgres.sh make race
-```
-
-Use fake provider/payment responses for local validation. Describe externally visible changes and required database/deployment steps in the review. Runtime startup must remain migration-free.
+Run focused checks while developing, then the relevant full checks before
+submitting. `make test` and `make race` create disposable PostgreSQL unless
+`REKA_TEST_POSTGRES_DSN` is set. Tests use no paid providers. Helm validation
+requires Helm and kubeconform; container validation requires local Docker.
+Report any unavailable checks explicitly. Describe the behavior change, test
+coverage, and operational consequences in the review.

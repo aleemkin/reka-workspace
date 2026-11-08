@@ -1,4 +1,4 @@
-name: Standalone release
+name: Release
 on:
   release: {types: [published]}
 permissions: {contents: read}
@@ -11,20 +11,15 @@ jobs:
     permissions: {contents: write, packages: write}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - uses: actions/setup-go@0a12ed9d6a96ab950c8f026ed9f722fe0da7ef32
-        with: {go-version: '1.26.0', cache-dependency-path: '**/go.sum'}
       - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
-      - name: Publish versioned multi-platform images and source
+      - name: Publish multi-platform images
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
-          REGISTRY_OWNER: ${{ github.repository_owner }}
-          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY: ghcr.io/${{ github.repository_owner }}
+          TAG: ${{ github.event.release.tag_name }}
         run: |
-          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$REGISTRY_USER" --password-stdin
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
           mkdir -p dist
-          python3 scripts/build-release.py --version "$RELEASE_TAG"
-          python3 reka-deploy/scripts/build-images.py --registry "ghcr.io/$REGISTRY_OWNER" --platform linux/amd64,linux/arm64 --tag "$RELEASE_TAG" --push --output dist/images.json
-          python3 scripts/package-source.py --output dist --version "$RELEASE_TAG"
-          gh release upload "$RELEASE_TAG" dist/* --clobber
+          docker buildx bake --push --set "*.platform=linux/amd64,linux/arm64" --metadata-file dist/images.json
+          gh release upload "$TAG" dist/images.json --clobber

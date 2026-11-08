@@ -1,0 +1,219 @@
+{{- $mode := .Values.observability.mode -}}
+{{- if ne $mode "none" }}
+{{- $o := .Values.observability -}}
+{{- $c := dict "root" . "component" "telemetry" -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: reka-telemetry-agent
+  labels: {{- include "reka.labels" $c | nindent 4 }}
+data:
+  agent.json: {{ .Files.Get "files/observability/agent.json" | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: reka-telemetry
+  labels: {{- include "reka.labels" $c | nindent 4 }}
+data:
+  {{- if eq $mode "cloud" }}
+  gateway.json: {{ tpl (.Files.Get "files/observability/gateway-cloud.json") . | quote }}
+  {{- else }}
+  gateway.json: {{ .Files.Get "files/observability/gateway-local.json" | quote }}
+  {{- end }}
+---
+# Gateway: receives scrubbed telemetry from sidecars over mTLS.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reka-telemetry
+  labels: {{- include "reka.labels" $c | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {{- include "reka.selector" $c | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "reka.labels" $c | nindent 8 }}
+    spec:
+      {{- include "reka.podSecurity" $c | nindent 6 }}
+      containers:
+        - name: collector
+          image: {{ $o.images.collector }}
+          command: ["/otelcol-contrib"]
+          args: ["--config=/etc/config/gateway.json"]
+          env:
+            - { name: GOMEMLIMIT, value: 192MiB }
+            {{- if eq $mode "cloud" }}
+            - name: OTEL_CLOUD_AUTHORIZATION
+              valueFrom:
+                secretKeyRef: { name: reka-telemetry-cloud, key: authorization }
+            {{- end }}
+          {{- include "reka.containerSecurity" $c | nindent 10 }}
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          ports:
+            - { name: otlp, containerPort: 4318 }
+          volumeMounts:
+            - { name: config, mountPath: /etc/config, readOnly: true }
+            - { name: rpc, mountPath: /etc/rpc, readOnly: true }
+      volumes:
+        - name: config
+          configMap: { name: reka-telemetry }
+        - name: rpc
+          secret: { secretName: reka-telemetry-tls, defaultMode: 0440 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: reka-telemetry
+  labels: {{- include "reka.labels" $c | nindent 4 }}
+spec:
+  selector: {{- include "reka.selector" $c | nindent 4 }}
+  ports:
+    - { name: otlp, port: 4318, targetPort: 4318 }
+{{- if eq $mode "local" }}
+{{- $backends := list
+  (dict "name" "tempo" "port" 3200 "memory" 512 "storage" $o.storage.tempo "path" "/var/tempo" "config" "tempo.yaml" "ready" "/ready")
+  (dict "name" "loki" "port" 3100 "memory" 512 "storage" $o.storage.loki "path" "/var/loki" "config" "loki.yaml" "ready" "/ready")
+  (dict "name" "grafana" "port" 3000 "memory" 256 "storage" $o.storage.grafana "path" "/var/lib/grafana" "ready" "/api/health")
+}}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: reka-observability
+  labels: {{- include "reka.labels" $c | nindent 4 }}
+data:
+  tempo.yaml: {{ .Files.Get "files/observability/tempo.yaml" | quote }}
+  loki.yaml: {{ .Files.Get "files/observability/loki.yaml" | quote }}
+  datasources.yaml: {{ .Files.Get "files/observability/datasources.json" | quote }}
+  dashboards.yaml: {{ .Files.Get "files/observability/dashboards.yaml" | quote }}
+  operations.json: {{ .Files.Get "files/observability/operations.json" | quote }}
+  rules.yaml: {{ .Files.Get "files/observability/rules.json" | quote }}
+{{- range $backends }}
+{{- $b := dict "root" $ "component" .name }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: reka-{{ .name }}-data
+  labels: {{- include "reka.labels" $b | nindent 4 }}
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: {{ .storage }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reka-{{ .name }}
+  labels: {{- include "reka.labels" $b | nindent 4 }}
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: {{- include "reka.selector" $b | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "reka.labels" $b | nindent 8 }}
+    spec:
+      {{- include "reka.podSecurity" $b | nindent 6 }}
+      containers:
+        - name: {{ .name }}
+          image: {{ index $o.images .name }}
+          {{- if .config }}
+          args: [{{ printf "-config.file=/etc/config/%s" .config | quote }}]
+          {{- end }}
+          env:
+            - { name: GOMEMLIMIT, value: {{ printf "%dMiB" (div (mul .memory 3) 4) | quote }} }
+            {{- if eq .name "grafana" }}
+            - { name: GF_PATHS_DATA, value: /var/lib/grafana }
+            - { name: GF_PATHS_LOGS, value: /tmp }
+            - { name: GF_PATHS_PLUGINS, value: /var/lib/grafana/plugins }
+            - { name: GF_SECURITY_ADMIN_USER, value: admin }
+            - { name: GF_SECURITY_ADMIN_PASSWORD__FILE, value: /etc/grafana-secret/admin-password }
+            - { name: GF_USERS_ALLOW_SIGN_UP, value: "false" }
+            - { name: GF_AUTH_ANONYMOUS_ENABLED, value: "false" }
+            - { name: GF_ANALYTICS_REPORTING_ENABLED, value: "false" }
+            - { name: GF_ANALYTICS_CHECK_FOR_UPDATES, value: "false" }
+            - { name: GF_PLUGINS_PREINSTALL_DISABLED, value: "true" }
+            {{- end }}
+          {{- include "reka.containerSecurity" $b | nindent 10 }}
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 500m, memory: {{ .memory }}Mi }
+          readinessProbe:
+            httpGet: { path: {{ .ready }}, port: {{ .port }} }
+            periodSeconds: 10
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: storage, mountPath: {{ .path }} }
+            {{- if .config }}
+            - { name: config, mountPath: /etc/config, readOnly: true }
+            {{- end }}
+            {{- if eq .name "grafana" }}
+            - { name: password, mountPath: /etc/grafana-secret, readOnly: true }
+            - { name: config, mountPath: /etc/grafana/provisioning/datasources/datasources.yaml, subPath: datasources.yaml, readOnly: true }
+            - { name: config, mountPath: /etc/grafana/provisioning/dashboards/dashboards.yaml, subPath: dashboards.yaml, readOnly: true }
+            - { name: config, mountPath: /etc/grafana/provisioning/alerting/rules.yaml, subPath: rules.yaml, readOnly: true }
+            - { name: config, mountPath: /var/lib/grafana/dashboards/operations.json, subPath: operations.json, readOnly: true }
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 64Mi }
+        - name: storage
+          persistentVolumeClaim: { claimName: reka-{{ .name }}-data }
+        - name: config
+          configMap: { name: reka-observability }
+        {{- if eq .name "grafana" }}
+        - name: password
+          secret: { secretName: reka-grafana, defaultMode: 0440 }
+        {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: reka-{{ .name }}
+  labels: {{- include "reka.labels" $b | nindent 4 }}
+spec:
+  selector: {{- include "reka.selector" $b | nindent 4 }}
+  ports:
+    - { name: http, port: {{ .port }}, targetPort: {{ .port }} }
+    {{- if eq .name "tempo" }}
+    - { name: otlp, port: 4318, targetPort: 4318 }
+    {{- end }}
+{{- end }}
+{{- end }}
+{{- if $.Values.networkPolicies.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: reka-observability
+spec:
+  podSelector:
+    matchExpressions:
+      - { key: app.kubernetes.io/component, operator: In, values: [telemetry, tempo, loki, grafana] }
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: reka }
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { k8s-app: kube-dns }
+      ports: [{ protocol: UDP, port: 53 }, { protocol: TCP, port: 53 }]
+    - to:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: reka }
+    {{- if eq $mode "cloud" }}
+    - ports: [{ protocol: TCP, port: 443 }]
+    {{- end }}
+{{- end }}
+{{- end }}

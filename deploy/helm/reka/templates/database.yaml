@@ -1,0 +1,42 @@
+{{- $db := .Values.database -}}
+{{- $host := printf "reka-postgres.%s.svc.cluster.local" .Release.Namespace -}}
+# The connection secret and CA are created before the migration hook runs.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: reka-database
+  labels: {{- include "reka.labels" (dict "root" . "component" "database") | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-10"
+    helm.sh/hook-delete-policy: before-hook-creation
+type: Opaque
+stringData:
+  DATABASE_URL: {{ printf "postgres://%s:%s@%s:%d/%s?sslmode=verify-full&connect_timeout=5" $db.user (urlquery .Values.secrets.databasePassword) $host (int $db.port) $db.name | quote }}
+  ca.crt: {{ .Values.secrets.databaseCA | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: reka-postgres
+  labels: {{- include "reka.labels" (dict "root" . "component" "database") | nindent 4 }}
+spec:
+  ports:
+    - port: {{ $db.port }}
+      targetPort: {{ $db.port }}
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: reka-postgres
+  labels:
+    kubernetes.io/service-name: reka-postgres
+    {{- include "reka.labels" (dict "root" . "component" "database") | nindent 4 }}
+addressType: IPv4
+endpoints:
+  - addresses: [{{ $db.host | quote }}]
+    conditions:
+      ready: true
+ports:
+  - port: {{ $db.port }}
+    protocol: TCP

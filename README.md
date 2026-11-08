@@ -1,62 +1,69 @@
-# Reka workspace
+# Reka
 
-Reka is developed as five Go modules under `go.work`, plus the Python and configuration deployment directory. These are six source boundaries; deployment does not need an artificial Go module. Independent repository publication and versioning are deferred while the interfaces evolve.
+Reka turns your notes into spoken retrieval practice. It reads notes from
+your vault, extracts the ideas worth remembering, asks you questions out loud,
+grades your spoken answers against the source, and schedules each idea with the
+FSRS spaced-repetition algorithm.
 
-| Directory | Owns |
-| --- | --- |
-| [reka-core](reka-core/README.md) | HTTPS API, identity, learning domain, FSRS, deterministic grading and durable jobs |
-| [reka-inference](reka-inference/README.md) | Learning prompts, validation and repair; Gemini and Workers AI adapters |
-| [reka-commerce](reka-commerce/README.md) | PostgreSQL accounting, provider quotas, Razorpay, reconciliation and refunds |
-| [reka-contracts](reka-contracts/README.md) | Versioned protobuf APIs, transport DTOs and typed Commerce client |
-| [reka-platform](reka-platform/README.md) | mTLS gRPC, telemetry, health checks and schema-version checks |
-| [reka-deploy](reka-deploy/README.md) | Kubernetes manifests, secrets, backup/recovery and release tooling |
+Clients are an [Android app](mobile_app/README.md) and an
+[Obsidian plugin](obsidian_plugin/README.md); each has its own build. This
+repository contains the server.
 
-Client applications live in [mobile_app](mobile_app/README.md) (Android reading and spoken practice) and [obsidian_plugin](obsidian_plugin/README.md) (account-owned vault registration and note publishing). They have independent build tools and are not Go modules.
+## Components
 
-Core, LLM, Whisper and Commerce run as four independently scalable processes. Only Core and Commerce access PostgreSQL. Service calls use typed protobuf RPCs over mTLS. Core forwards Razorpay webhook bytes unchanged; Commerce verifies the signature before parsing.
+The server consists of four independently scalable components, built from three binaries:
+
+| Component | Binary | Role |
+|---|---|---|
+| **api** | `reka-core api` | Public HTTPS API, sign-in, note sync, practice and audio upload |
+| **worker** | `reka-core worker` | Durable jobs: concept extraction, question generation and answer grading |
+| **inference** | `reka-inference` | Runs language model and speech tasks on Cloudflare Workers AI |
+| **commerce** | `reka-commerce` | Prepaid billing, payments, and the Workers AI account balancer |
 
 ```mermaid
 flowchart LR
-  User -->|HTTPS| Core
-  Core -->|learning tasks| LLM
-  Core -->|audio| Whisper
-  Core -->|billing / raw webhook| Commerce
-  LLM -->|admission and settlement| Commerce
-  Whisper -->|speech allowance| Commerce
-  LLM --> Gemini
-  Whisper --> WorkersAI
-  Commerce --> Razorpay
-  Core --> PostgreSQL
-  Commerce --> PostgreSQL
+  Client -->|HTTPS via Cloudflare Tunnel| api
+  api -->|speech| inference
+  worker -->|learning tasks| inference
+  api -->|billing| commerce
+  worker -->|billing| commerce
+  inference -->|admission and usage| commerce
+  inference --> WorkersAI[Workers AI]
+  commerce --> Razorpay
+  api --> PostgreSQL
+  worker --> PostgreSQL
+  commerce --> PostgreSQL
 ```
 
-Start with [developer onboarding](docs/ONBOARDING.md), the [domain glossary](docs/GLOSSARY.md), and [contribution guidelines](CONTRIBUTING.md).
+Services talk over gRPC with mutual TLS. Only api, worker and commerce use the
+database. Inference holds the Workers AI credentials and spreads calls across
+several Cloudflare accounts by neuron usage.
 
-Use Go 1.26, Python 3, PostgreSQL server/client tools and FFmpeg for the full suite:
+## Quick start
+
+Requirements: Go 1.26, PostgreSQL 16 server tools, FFmpeg, and Docker.
 
 ```sh
-make test-fast                     # deterministic checks without PostgreSQL
-make postgres-test                 # disposable PostgreSQL: Go tests, vet, deployment tests
-./scripts/test-postgres.sh make race
-make build
+make test          # all tests against a disposable PostgreSQL
+make build         # bin/reka-core, bin/reka-inference, bin/reka-commerce
+make images        # container images
 ```
 
-An existing isolated test server can be supplied through `REKA_TEST_POSTGRES_DSN`. Integration tests fail when PostgreSQL is unavailable; they do not silently fall back to SQLite. No tests require paid provider calls.
+No test makes a paid provider call.
 
-Runtime constructors never migrate schemas. Initialize a fresh database explicitly:
+## Documentation
 
-```sh
-bin/reka-server db migrate
-bin/reka-commerce db migrate
-bin/reka-commerce db activate
-```
+| Topic | Document |
+|---|---|
+| How the system fits together | [Architecture](docs/ARCHITECTURE.md) |
+| Local setup and testing | [Development](docs/DEVELOPMENT.md) |
+| Running it on Kubernetes | [Deployment](docs/DEPLOYMENT.md) |
+| Every setting | [Configuration](docs/CONFIGURATION.md) |
+| HTTP endpoints | [API](docs/API.md) |
+| Extraction, questions, grading and FSRS | [Learning](docs/LEARNING.md) |
+| Prices, payments and refunds | [Billing](docs/BILLING.md) |
+| Schema and migrations | [Database](docs/DATABASE.md) |
+| Traces, logs and dashboards | [Observability](docs/OBSERVABILITY.md) |
+| Terms | [Glossary](docs/GLOSSARY.md) |
 
-All commands read `DATABASE_URL`. Startup rejects absent or incompatible schema versions. The Kubernetes initialization Job runs the same sequence before runtime Deployments. SQLite, legacy database import, native Whisper, inference Unix sockets, LAN signaling and automatic public certificate generation are retired. Telemetry still uses its Unix socket, and Core retains bounded FFmpeg/audio preprocessing.
-
-Read [architecture](reka-deploy/docs/ARCHITECTURE.md) for transaction boundaries, task versioning and timeout policy, and [deployment](reka-deploy/README.md) for operator instructions. Billing defaults to shadow mode and automatic scaling remains opt-in. `make standalone-check` checks a copied workspace; `make release-artifacts` builds local archives without publishing them.
-
-Deployment observability uses `observability.mode`: `none` (default, 4 GiB),
-`local` (8 GiB, self-hosted Tempo/Loki/Grafana), or `cloud` (4 GiB, Collector
-sidecars and gateway exporting scrubbed traces/logs to an external SaaS).
-See [telemetry setup](reka-deploy/observability/README.md) for endpoint and secret
-configuration.
+See [CONTRIBUTING](CONTRIBUTING.md) before opening a change.

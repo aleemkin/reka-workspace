@@ -1,0 +1,174 @@
+# Non-secret deployment settings. Secrets go in a separate private values file
+# (see deploy/secrets.example.yaml) passed with a second -f.
+
+# Public hostname served through the Cloudflare Tunnel.
+hostname: reka.example.com
+# UUID of a locally managed Cloudflare Tunnel.
+tunnelId: ""
+
+# Images must be pinned by digest: registry/name@sha256:<64 hex>.
+images:
+  core: ""
+  inference: ""
+  commerce: ""
+  backup: ""
+  cloudflared: cloudflare/cloudflared@sha256:4955524aeaa379e154023d5a027c250f7b35041a2e7e950cf13f144bc9b9c5ba
+
+# Replicas per component. With autoscaling enabled these are the minimums.
+replicas:
+  api: 1
+  worker: 1
+  inference: 1
+  commerce: 1
+  cloudflared: 1
+
+autoscaling:
+  enabled: false
+  targetCPUUtilization: 70
+  maxReplicas:
+    api: 3
+    worker: 3
+    inference: 3
+    commerce: 2
+
+# Memory requests and limits in MiB.
+memory:
+  api: { request: 128, limit: 384 }
+  worker: { request: 128, limit: 384 }
+  inference: { request: 64, limit: 256 }
+  commerce: { request: 96, limit: 256 }
+
+# PostgreSQL runs outside the chart. The chart creates a reka-postgres Service
+# pointing at this IPv4 address; the server certificate must name
+# reka-postgres.<namespace>.svc.cluster.local.
+database:
+  host: 10.10.0.1
+  port: 5432
+  name: reka
+  user: reka
+  # Server max_connections. The chart refuses replica settings that could exceed it.
+  maxConnections: 100
+  # Connections reserved for migrations, backups and administration.
+  reservedConnections: 20
+
+core:
+  # Query connections per api or worker pod; one LISTEN connection is additional.
+  databaseConnections: 7
+  workers:
+    interactive: 2
+    background: 1
+    maintenance: 1
+  # Fleet-wide audio uploads processed at once, and per user.
+  audioConcurrency: 2
+  audioPerTenant: 1
+  # Proxies whose X-Forwarded-For is trusted (the pod network).
+  trustedProxyCIDRs: "10.42.0.0/16,fd42:42::/56"
+  # OAuth redirect targets for native clients.
+  nativeClients:
+    - client_id: obsidian
+      redirect_uris: ["obsidian://reka/auth"]
+    - client_id: android
+      redirect_uris: ["in.aleemk.reka://oauth/callback"]
+
+commerce:
+  databaseConnections: 4
+
+billing:
+  # off, shadow (measure without charging) or enforced.
+  mode: shadow
+  merchantName: ""
+  # Upper bound for one paid Workers AI call; also sizes queued-work holds.
+  maxCallNeurons: 20000
+  # Per-task ceilings snapshotted on jobs; judge also sizes audio admission.
+  taskNeuronCeilings:
+    extract: 20000
+    question: 20000
+    judge: 20000
+  topupMinPaise: 10000
+  topupMaxPaise: 500000
+  # Immutable rate cards. New work uses the most recent one.
+  rates: []
+  #  - version: "2026-01"
+  #    paisePerMillionNeurons: 110000
+
+# Workers AI models per task. Accounts and tokens are secrets.
+workersAI:
+  models:
+    extract: "@cf/qwen/qwen3.8-27b"
+    question: "@cf/qwen/qwen3.8-27b"
+    judge: "@cf/google/gemma-4-26b-a4b-it"
+    speech: "@cf/openai/whisper-large-v3-turbo"
+  # Upper bound used to reserve neurons before a language model call;
+  # settlement uses the neurons Cloudflare reports.
+  estimateNeuronsPer1kTokens: 400
+  # Neurons charged by Cloudflare per audio minute of Whisper.
+  speechNeuronsPerMinute: 47
+  # Concurrent transcriptions per inference pod.
+  speechConcurrency: 2
+
+backup:
+  instanceId: reka-01
+  schedule: "0 */12 * * *"
+  restoreCheckSchedule: "0 3 * * 0"
+  watchdogSchedule: "15 * * * *"
+  workSpace: 4Gi
+
+# Issue service certificates with cert-manager (must be installed).
+certManager:
+  # Validity and renewal of workload certificates.
+  duration: 2160h
+  renewBefore: 360h
+
+networkPolicies:
+  enabled: true
+  podCIDR: 10.42.0.0/16
+
+# OpenTelemetry: none, local (Tempo, Loki and Grafana in the cluster) or
+# cloud (forward to an external OTLP/HTTP endpoint).
+observability:
+  mode: none
+  images:
+    collector: ""
+    grafana: grafana/grafana@sha256:dbbc38ea21103cefb50396340cd88afec779c7e070b0a7bf5a75b4ce46651d3f
+    tempo: grafana/tempo@sha256:12b0820f13ffa10ce956b6e9acc3b03f3cffded99109be6cc09d106fe56e5d38
+    loki: grafana/loki@sha256:0f9cbc340cbe33ee498e654075034336962057db072f57b37f253e14d476443a
+  cloud:
+    # HTTPS base URL of the OTLP/HTTP endpoint, port 443.
+    endpoint: ""
+  storage:
+    tempo: 4Gi
+    loki: 8Gi
+    grafana: 1Gi
+
+# Secrets. Supply these from a private values file; never commit them.
+secrets:
+  databasePassword: ""
+  # PEM CA that signed the PostgreSQL server certificate.
+  databaseCA: ""
+  google:
+    clientId: ""
+    clientSecret: ""
+  razorpay:
+    environment: test
+    keyId: ""
+    keySecret: ""
+    webhookSecret: ""
+  # base64 of 32 random bytes; encrypts stored call checkpoints.
+  billingCheckpointKey: ""
+  backup:
+    resticRepository: ""
+    resticPassword: ""
+    accessKeyId: ""
+    secretAccessKey: ""
+    alertUrl: ""
+  # Locally managed tunnel credentials: AccountTag, TunnelID, TunnelSecret.
+  tunnelCredentials: {}
+  telemetryCloudAuthorization: ""
+  grafanaAdminPassword: ""
+  # Workers AI account pool shared by language model and speech calls.
+  workersAIAccounts: []
+  #  - name: primary
+  #    accountId: 0123456789abcdef0123456789abcdef
+  #    apiToken: ...
+  #    weight: 1
+  #    dailyNeuronLimit: 0

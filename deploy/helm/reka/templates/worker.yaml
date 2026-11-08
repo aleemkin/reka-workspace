@@ -1,0 +1,60 @@
+{{- $c := dict "root" . "component" "worker" "identity" "core" "service" "reka-core" -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reka-worker
+  labels: {{- include "reka.labels" $c | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicas.worker }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels: {{- include "reka.selector" $c | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "reka.labels" $c | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/secrets.yaml") . | sha256sum }}
+        checksum/database: {{ include (print $.Template.BasePath "/database.yaml") . | sha256sum }}
+    spec:
+      {{- include "reka.podSecurity" $c | nindent 6 }}
+      {{- include "reka.spread" $c | nindent 6 }}
+      # Running jobs finish or hand back their lease before the pod stops.
+      terminationGracePeriodSeconds: 360
+      {{- include "reka.telemetrySidecar" $c | nindent 6 }}
+      containers:
+        - name: worker
+          image: {{ .Values.images.core }}
+          args: ["worker"]
+          env:
+            {{- include "reka.identityEnv" $c | nindent 12 }}
+            {{- include "reka.coreEnv" . | nindent 12 }}
+            - { name: DATA_DIR, value: /data }
+            - { name: WORKER_INTERACTIVE, value: {{ .Values.core.workers.interactive | quote }} }
+            - { name: WORKER_BACKGROUND, value: {{ .Values.core.workers.background | quote }} }
+            - { name: WORKER_MAINTENANCE, value: {{ .Values.core.workers.maintenance | quote }} }
+            - { name: AUDIO_CONCURRENCY, value: {{ .Values.core.audioConcurrency | quote }} }
+            - { name: GOMEMLIMIT, value: {{ include "reka.gomemlimit" $c | quote }} }
+            {{- include "reka.telemetryEnv" . | nindent 12 }}
+          envFrom:
+            - secretRef: { name: reka-database }
+          {{- include "reka.resources" $c | nindent 10 }}
+          {{- include "reka.containerSecurity" $c | nindent 10 }}
+          {{- include "reka.probes" $c | nindent 10 }}
+          volumeMounts:
+            {{- include "reka.identityMounts" $c | nindent 12 }}
+            - { name: data, mountPath: /data }
+            - { name: postgres-ca, mountPath: /etc/postgres-ca, readOnly: true }
+            {{- include "reka.telemetryMounts" . | nindent 12 }}
+      volumes:
+        {{- include "reka.identityVolumes" $c | nindent 8 }}
+        - name: data
+          emptyDir: { sizeLimit: 512Mi }
+        - name: postgres-ca
+          secret:
+            secretName: reka-database
+            defaultMode: 0440
+            items: [{ key: ca.crt, path: ca.crt }]
+        {{- include "reka.telemetryVolumes" . | nindent 8 }}
+{{- include "reka.availability" $c }}

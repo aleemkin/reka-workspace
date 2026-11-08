@@ -1,0 +1,4 @@
+observability:
+  mode: local
+  images:
+    collector: ghcr.io/example/reka-collector@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
