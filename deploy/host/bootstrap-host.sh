@@ -34,7 +34,8 @@ apt-get install -y ca-certificates curl openssl postgresql postgresql-client nft
 install -d -m 0700 /etc/rancher/k3s
 install -d -m 0755 /etc/reka
 
-# A stable private address for PostgreSQL and the K3s API, even on IPv6-only hosts.
+# A stable private address for PostgreSQL. K3s uses the routable node address
+# because its network-policy controller must resolve the real node subnet.
 cat >/etc/systemd/system/reka-node-address.service <<'EOF'
 [Unit]
 Description=Reka private node address
@@ -48,9 +49,13 @@ ExecStart=/bin/sh -c '/usr/sbin/ip link show reka-node >/dev/null 2>&1 || /usr/s
 WantedBy=multi-user.target
 EOF
 systemctl daemon-reload
-systemctl enable --now reka-node-address
+systemctl enable reka-node-address
+# Reapply the address even if a previous oneshot unit is still marked active.
+systemctl restart reka-node-address
 
-node_ip="10.10.0.1"
+node_ipv4=$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([^ ]*\).*/\1/p' | head -1)
+[ -n "$node_ipv4" ] || { echo 'A routable node IPv4 address is required.' >&2; exit 1; }
+node_ip="$node_ipv4"
 cluster_cidr="10.42.0.0/16"
 service_cidr="10.43.0.0/16"
 extra=""
@@ -69,7 +74,7 @@ resolv-conf: "/etc/reka/resolv.conf"
 write-kubeconfig-mode: "0600"
 secrets-encryption: true
 node-ip: "$node_ip"
-advertise-address: "10.10.0.1"
+advertise-address: "$node_ipv4"
 disable:
   - traefik
   - servicelb

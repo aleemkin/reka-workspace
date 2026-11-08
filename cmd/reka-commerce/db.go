@@ -10,6 +10,7 @@ import (
 
 	"github.com/aleemkin/reka/internal/commerce/bootstrap"
 	"github.com/aleemkin/reka/internal/commerce/migrations"
+	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 func runDBCommand(command string) error {

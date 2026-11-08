@@ -43,10 +43,12 @@ func (client *Client) Close() error {
 	return nil
 }
 
+// PublicConfig waits for commerce to become reachable, so dependent services
+// can start in any order; the caller's context bounds the wait.
 func (client *Client) PublicConfig(ctx context.Context) (Config, bool, error) {
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	reply, err := client.rpc.PublicConfig(ctx, &pb.PublicConfigRequest{})
+	reply, err := client.rpc.PublicConfig(ctx, &pb.PublicConfigRequest{}, grpc.WaitForReady(true))
 	var v0 Config
 	var v1 bool
 	if err != nil {
