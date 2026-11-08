@@ -31,6 +31,7 @@ flowchart TB
     Commerce --> DB
     Inference --> WAI[Workers AI accounts]
     Commerce --> Razorpay
+    API --> Google[Google sign-in]
 ```
 
 ## Source layout

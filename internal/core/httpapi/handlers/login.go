@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
@@ -52,6 +53,7 @@ func GoogleCallbackHandler(authSvc *auth.Service) http.HandlerFunc {
 		}
 		result, err := authSvc.CompleteGoogleLogin(r.Context(), code, state)
 		if err != nil {
+			slog.WarnContext(r.Context(), "google sign-in failed", "error", err)
 			httputil.WriteJSONError(w, http.StatusBadRequest, "authentication failed", "")
 			return
 		}
