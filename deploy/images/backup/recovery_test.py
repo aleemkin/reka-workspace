@@ -13,6 +13,14 @@ spec = importlib.util.spec_from_file_location("backup", "/usr/local/lib/reka-bac
 backup = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(backup)
 
+# The chart supplies the CA file through PGSSLROOTCERT; stray connection fields
+# from the environment must still be ignored in favor of the URL.
+os.environ.update({"PGSSLROOTCERT": "/etc/postgres-ca/ca.crt", "PGPASSWORD": "stray"})
+checked = backup.database_env("postgres://reka:secret@db.example/reka?sslmode=verify-full")
+assert checked["PGSSLROOTCERT"] == "/etc/postgres-ca/ca.crt", "CA file location dropped"
+assert checked["PGPASSWORD"] == "secret" and checked["PGSSLMODE"] == "verify-full", "URL fields not applied"
+del os.environ["PGSSLROOTCERT"], os.environ["PGPASSWORD"]
+
 with tempfile.TemporaryDirectory(prefix="reka-recovery-test-", dir="/work") as directory:
     base = Path(directory)
     pg = base / "source"

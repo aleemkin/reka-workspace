@@ -28,7 +28,10 @@ def database_env(dsn):
     parsed = urlparse(dsn)
     if parsed.scheme not in ("postgres", "postgresql"):
         raise ValueError("PostgreSQL connection URL required")
-    env = {key: value for key, value in os.environ.items() if not key.startswith("PG")}
+    # Connection fields come only from the URL. Certificate file locations are
+    # deployment settings (mounted secrets), so they may come from the environment.
+    inherited = ("PGSSLROOTCERT", "PGSSLCERT", "PGSSLKEY", "PGSSLCRL", "PGSSLCRLDIR")
+    env = {key: value for key, value in os.environ.items() if not key.startswith("PG") or key in inherited}
     fields = {"PGHOST": parsed.hostname or "", "PGDATABASE": unquote(parsed.path.lstrip("/")),
               "PGUSER": unquote(parsed.username or ""), "PGPASSWORD": unquote(parsed.password or "")}
     if parsed.port:
