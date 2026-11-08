@@ -177,7 +177,5 @@ func (r *VaultRepo) LockVault(ctx context.Context, id string) error {
 	if r.Tx() == nil {
 		return fmt.Errorf("vault lock requires a transaction")
 	}
-	query := `SELECT id FROM vaults WHERE id = ? FOR UPDATE`
-	var found string
-	return r.Writer().QueryRowContext(ctx, query, id).Scan(&found)
+	return db.LockVault(ctx, r.Tx(), id)
 }

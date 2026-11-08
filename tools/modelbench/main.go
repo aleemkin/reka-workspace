@@ -20,6 +20,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/aleemkin/reka/internal/contracts/invocation"
 	learning "github.com/aleemkin/reka/internal/contracts/learning"
 	"github.com/aleemkin/reka/internal/inference/tasks/extract"
 	"github.com/aleemkin/reka/internal/inference/tasks/generate"
@@ -246,7 +247,7 @@ func score(tc testCase, output any) map[string]any {
 	return s
 }
 func main() {
-	accountsFile := flag.String("accounts", ".secrets/workers-ai-accounts.json", "Workers AI accounts file (JSON array with apiToken)")
+	accountsFile := flag.String("accounts", ".secrets/secrets.yaml", "Workers AI secrets YAML or mounted accounts JSON")
 	accountName := flag.String("account", "", "Account name to use; defaults to the first account")
 	corpus := flag.String("cases", "tools/modelbench/testdata/extract.json", "Case file: extract.json, extract_large.json, question.json or judge.json")
 	out := flag.String("out", ".generated/modelbench/results.jsonl", "Resumable results file (JSON lines)")
@@ -356,7 +357,7 @@ func main() {
 					r := result{Model: model, Thinking: *thinking, CaseID: tc.ID, Kind: tc.Kind, Repeat: rep, Started: time.Now().UTC()}
 					c.calls = nil
 					ctx, cancel := context.WithTimeout(context.Background(), 3*(*requestTimeout)+time.Minute)
-					ctx = llm.WithInvocation(ctx, "benchmark", "benchmark", tc.ID)
+					ctx = invocation.WithIdentity(ctx, invocation.Identity{TenantID: "benchmark", OperationID: "benchmark", JobID: tc.ID})
 					var output any
 					var err error
 					switch tc.Kind {

@@ -11,13 +11,11 @@ import (
 
 func TestConfigRejectsMalformedLimitsAndUnknownRoles(t *testing.T) {
 	hostedEnv(t)
-	t.Setenv("DEPLOYMENT_MODE", "local")
 	t.Setenv("AUDIO_CONCURRENCY", "invalid")
 	if err := app.DefaultConfig().Validate(); err == nil {
 		t.Fatal("silently defaulted invalid concurrency")
 	}
 	t.Setenv("AUDIO_CONCURRENCY", "2")
-	t.Setenv("DEPLOYMENT_MODE", "hosted")
 	t.Setenv("DATABASE_URL", "postgres://example.invalid/reka")
 	t.Setenv("CORE_ROLE", "scheduler")
 	if err := app.DefaultConfig().Validate(); err == nil {

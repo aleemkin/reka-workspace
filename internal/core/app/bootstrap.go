@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"os"
 	"time"
 
 	"github.com/aleemkin/reka/internal/commerce/bootstrap"
@@ -61,14 +60,8 @@ func New(cfg Config, logger *slog.Logger) (*App, error) {
 	startTime := time.Now()
 	logger.Info("bootstrapping reka application",
 		"version", cfg.Version,
-		"data_dir", cfg.DataDir,
 		"https_addr", cfg.HTTPSAddr,
 	)
-
-	// Ensure the runtime data directory.
-	if err := os.MkdirAll(cfg.DataDir, 0700); err != nil {
-		return nil, fmt.Errorf("creating data directory: %w", err)
-	}
 
 	persistence, err := store.Open(cfg.DatabaseURL, logger)
 	if err != nil {
@@ -178,9 +171,9 @@ func New(cfg Config, logger *slog.Logger) (*App, error) {
 	checks = append(checks, asrClient.Ping)
 	speechService := speech.NewService(asrClient)
 	vaultSvc := vault.NewService(persistence.Vaults(), clock)
-	syncSvc := sync.NewFromStore(persistence, jobQueue, idGen, clock, logger)
-	practiceSvc := practice.NewFromStore(persistence)
-	attemptSvc := attempt.NewFromStore(speechService, persistence, jobQueue, idGen, clock)
+	syncSvc := sync.NewService(persistence, jobQueue, idGen, clock, logger)
+	practiceSvc := practice.NewService(persistence)
+	attemptSvc := attempt.NewService(persistence, speechService, jobQueue, idGen, clock)
 	application.attemptNotifications = attempt.NewNotifications()
 	attemptSvc.SetNotifications(application.attemptNotifications)
 

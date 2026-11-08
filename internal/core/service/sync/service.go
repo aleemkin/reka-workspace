@@ -10,6 +10,7 @@ import (
 	"github.com/aleemkin/reka/internal/core/domain/model"
 	"github.com/aleemkin/reka/internal/core/identity"
 	"github.com/aleemkin/reka/internal/core/jobs"
+	"github.com/aleemkin/reka/internal/core/store"
 	"github.com/aleemkin/reka/internal/core/store/db"
 	"github.com/aleemkin/reka/internal/core/store/knowledge"
 )
@@ -27,46 +28,15 @@ type Service struct {
 	tx        *sql.Tx
 }
 
-// Storage defines the persistence methods required by the sync service.
-type Storage interface {
-	// DB returns the underlying PostgreSQL database handle.
-	DB() db.Database
-
-	// Vaults returns the repository managing knowledge vaults.
-	Vaults() *knowledge.VaultRepo
-
-	// Notes returns the repository managing notes and revision history.
-	Notes() *knowledge.NoteRepo
-}
-
-// NewFromStore constructs a sync Service from a unified Store and runtime dependencies.
-func NewFromStore(
-	st Storage,
-	jobQueue *jobs.JobQueue,
-	idGen model.IDGen,
-	clock model.Clock,
-	logger *slog.Logger,
-) *Service {
-	return NewService(st.DB(), st.Vaults(), st.Notes(), jobQueue, idGen, clock, logger)
-}
-
-// NewService creates a new Service instance from individual components.
-func NewService(
-	db db.Database,
-	vaultRepo *knowledge.VaultRepo,
-	noteRepo *knowledge.NoteRepo,
-	jobQueue *jobs.JobQueue,
-	idGen model.IDGen,
-	clock model.Clock,
-	logger *slog.Logger,
-) *Service {
+// NewService constructs the sync service from its store and runtime dependencies.
+func NewService(st store.Store, jobQueue *jobs.JobQueue, idGen model.IDGen, clock model.Clock, logger *slog.Logger) *Service {
 	if logger == nil {
 		logger = slog.Default()
 	}
 	return &Service{
-		db:        db,
-		vaultRepo: vaultRepo,
-		noteRepo:  noteRepo,
+		db:        st.DB(),
+		vaultRepo: st.Vaults(),
+		noteRepo:  st.Notes(),
 		jobQueue:  jobQueue,
 		idGen:     idGen,
 		clock:     clock,

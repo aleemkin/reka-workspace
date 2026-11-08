@@ -7,27 +7,16 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/aleemkin/reka/internal/contracts/learning"
 	"github.com/aleemkin/reka/internal/core/jobs"
 	"github.com/aleemkin/reka/internal/core/llm"
-	"github.com/aleemkin/reka/internal/core/llm/tasks"
 	"github.com/aleemkin/reka/internal/core/store/curriculum"
 	"github.com/aleemkin/reka/internal/core/store/db"
 	"github.com/aleemkin/reka/internal/core/store/system"
 )
 
-// QuestionWorker synthesizes multi-angle practice questions from atomic concepts.
-// (Job kind: "generate_questions").
-type QuestionWorker struct {
-	svc *Service
-}
-
-// NewQuestionWorker creates a new QuestionWorker.
-func NewQuestionWorker(svc *Service) *QuestionWorker {
-	return &QuestionWorker{svc: svc}
-}
-
 // HandleGenerateQuestions processes the generate_questions background job.
-func (worker *QuestionWorker) HandleGenerateQuestions(ctx context.Context, payload []byte) error {
+func (worker *Service) HandleGenerateQuestions(ctx context.Context, payload []byte) error {
 	var req struct {
 		ConceptID string `json:"concept_id"`
 		Angle     string `json:"angle,omitempty"`
@@ -36,7 +25,7 @@ func (worker *QuestionWorker) HandleGenerateQuestions(ctx context.Context, paylo
 		return fmt.Errorf("unmarshaling generate_questions payload: %w", err)
 	}
 
-	if committed, err := worker.svc.domainCommitted(ctx); err != nil {
+	if committed, err := worker.domainCommitted(ctx); err != nil {
 		return err
 	} else if committed {
 		return nil
@@ -48,21 +37,21 @@ func (worker *QuestionWorker) HandleGenerateQuestions(ctx context.Context, paylo
 
 // GenerateQuestionForConcept synthesizes an applied oral practice question for a concept
 // across one of the cognitive angles and persists it to PostgreSQL.
-func (worker *QuestionWorker) GenerateQuestionForConcept(
+func (worker *Service) GenerateQuestionForConcept(
 	ctx context.Context,
 	conceptID string,
 	requestedAngle string,
 ) (*curriculum.Question, *curriculum.QuestionVersion, error) {
-	concept, err := worker.svc.conceptRepo.GetConceptByID(ctx, conceptID)
+	concept, err := worker.conceptRepo.GetConceptByID(ctx, conceptID)
 	if err != nil || concept == nil {
 		return nil, nil, fmt.Errorf("concept not found: %s", conceptID)
 	}
-	conceptVersion, err := worker.svc.conceptRepo.GetLatestConceptVersion(ctx, conceptID)
+	conceptVersion, err := worker.conceptRepo.GetLatestConceptVersion(ctx, conceptID)
 	if err != nil || conceptVersion == nil {
 		return nil, nil, fmt.Errorf("concept version not found: %s", conceptID)
 	}
 
-	note, err := worker.svc.noteRepo.GetNoteByID(ctx, concept.NoteID)
+	note, err := worker.noteRepo.GetNoteByID(ctx, concept.NoteID)
 	if err != nil || note == nil {
 		return nil, nil, fmt.Errorf("note not found: %s", concept.NoteID)
 	}
@@ -70,7 +59,7 @@ func (worker *QuestionWorker) GenerateQuestionForConcept(
 	if conceptVersion.ConceptID != concept.ID || concept.CurrentVersionID != conceptVersion.ID || concept.Status != "active" || note.Lifecycle != "active" {
 		return nil, nil, fmt.Errorf("concept is no longer eligible for generation")
 	}
-	var keyTerms []tasks.KeyTerm
+	var keyTerms []learning.KeyTerm
 	if err := json.Unmarshal([]byte(conceptVersion.KeyTerms), &keyTerms); err != nil {
 		return nil, nil, fmt.Errorf("invalid concept key terms: %w", err)
 	}
@@ -80,7 +69,7 @@ func (worker *QuestionWorker) GenerateQuestionForConcept(
 		title = note.Title
 	}
 
-	primary := tasks.ConceptContext{
+	primary := learning.ConceptContext{
 		Key:        concept.Key,
 		Title:      title,
 		Statement:  conceptVersion.Statement,
@@ -88,17 +77,17 @@ func (worker *QuestionWorker) GenerateQuestionForConcept(
 		Importance: conceptVersion.Importance,
 	}
 
-	ctx, err = worker.svc.invocation(ctx, note.VaultID, "question:"+concept.ID)
+	ctx, err = worker.invocation(ctx, note.VaultID, "question:"+concept.ID)
 	if err != nil {
 		return nil, nil, err
 	}
-	questionResponse, err := tasks.GenerateQuestion(ctx, worker.svc.llmProvider, requestedAngle, primary, nil)
+	questionResponse, err := worker.llmProvider.GenerateQuestion(ctx, requestedAngle, primary, nil)
 	if err != nil {
 		return nil, nil, fmt.Errorf("llm question generation failed: %w", err)
 	}
 	modelName := questionResponse.Model
-	nowMS := worker.svc.clock.Now().UnixMilli()
-	questionID := worker.svc.idGen.NewID()
+	nowMS := worker.clock.Now().UnixMilli()
+	questionID := worker.idGen.NewID()
 	qType := normalizeQType(questionResponse.QType)
 
 	question := &curriculum.Question{
@@ -110,7 +99,7 @@ func (worker *QuestionWorker) GenerateQuestionForConcept(
 		CreatedAt:        nowMS,
 	}
 
-	questionVersionID := worker.svc.idGen.NewID()
+	questionVersionID := worker.idGen.NewID()
 	rubricJSON, _ := json.Marshal(questionResponse.Rubric)
 	conceptVersionIDsJSON, _ := json.Marshal([]string{conceptVersion.ID})
 
@@ -134,14 +123,14 @@ func (worker *QuestionWorker) GenerateQuestionForConcept(
 		ConceptID:         concept.ID,
 		ConceptVersionID:  conceptVersion.ID,
 	}
-	err = worker.svc.questionRepo.DB().WriteTx(ctx, func(tx *sql.Tx) error {
+	err = worker.questionRepo.DB().WriteTx(ctx, func(tx *sql.Tx) error {
 		if err := db.LockVault(ctx, tx, note.VaultID); err != nil {
 			return err
 		}
-		if err := jobs.CheckLease(ctx, system.NewJobRepo(worker.svc.questionRepo.DB()).WithTx(tx)); err != nil {
+		if err := jobs.CheckLease(ctx, system.NewJobRepo(worker.questionRepo.DB()).WithTx(tx)); err != nil {
 			return err
 		}
-		jobRepository := system.NewJobRepo(worker.svc.questionRepo.DB()).WithTx(tx)
+		jobRepository := system.NewJobRepo(worker.questionRepo.DB()).WithTx(tx)
 		if job := jobs.CurrentJob(ctx); job != nil {
 			committed, err := jobRepository.DomainCommitted(ctx, job.ID)
 			if err != nil {
@@ -151,21 +140,21 @@ func (worker *QuestionWorker) GenerateQuestionForConcept(
 				return nil
 			}
 		}
-		current, err := worker.svc.conceptRepo.WithTx(tx).GetConceptByID(ctx, concept.ID)
+		current, err := worker.conceptRepo.WithTx(tx).GetConceptByID(ctx, concept.ID)
 		if err != nil {
 			return err
 		}
 		if current == nil || current.CurrentVersionID != conceptVersion.ID || current.Status != "active" || current.NoteID != note.ID {
 			return fmt.Errorf("concept changed during question generation")
 		}
-		currentNote, err := worker.svc.noteRepo.WithTx(tx).GetNoteByID(ctx, note.ID)
+		currentNote, err := worker.noteRepo.WithTx(tx).GetNoteByID(ctx, note.ID)
 		if err != nil {
 			return err
 		}
 		if currentNote == nil || currentNote.VaultID != note.VaultID || currentNote.Lifecycle != "active" || !sameRevision(currentNote.CurrentRevisionID, note.CurrentRevisionID) {
 			return fmt.Errorf("note changed during question generation")
 		}
-		repository := worker.svc.questionRepo.WithTx(tx)
+		repository := worker.questionRepo.WithTx(tx)
 		if err = repository.InsertQuestion(ctx, question); err != nil {
 			return err
 		}

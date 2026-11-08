@@ -92,7 +92,7 @@ func TestWorkerService_HandleGenerateQuestions(t *testing.T) {
 	}`
 	fakeLLM.SetResponse("generate_questions", []byte(scenarioJSON))
 
-	q, qv, err := workerSvc.QuestionWorker().GenerateQuestionForConcept(ctx, conceptID, "troubleshoot")
+	q, qv, err := workerSvc.GenerateQuestionForConcept(ctx, conceptID, "troubleshoot")
 	if err != nil {
 		t.Fatalf("GenerateQuestionForConcept: %v", err)
 	}

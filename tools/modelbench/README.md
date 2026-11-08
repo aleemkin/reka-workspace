@@ -14,7 +14,7 @@ From the repository root:
 
 ```sh
 go run ./tools/modelbench \
-  -accounts .secrets/workers-ai-accounts.json \
+  -accounts .secrets/secrets.yaml \
   -models @cf/qwen/qwen3.8-27b,@cf/google/gemma-4-26b-a4b-it \
   -cases tools/modelbench/testdata/judge.json \
   -out .generated/modelbench/judge.jsonl
@@ -22,7 +22,7 @@ go run ./tools/modelbench \
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `-accounts` | `.secrets/workers-ai-accounts.json` | Accounts file (see [configuration](../../docs/CONFIGURATION.md#workers-ai)). |
+| `-accounts` | `.secrets/secrets.yaml` | Accounts file (see [configuration](../../docs/CONFIGURATION.md#workers-ai)). |
 | `-account` | first account | Account name to bill. |
 | `-models` | Qwen 3.8 27B, Gemma 4 26B | Comma-separated model IDs. |
 | `-cases` | `testdata/extract.json` | Case file. |

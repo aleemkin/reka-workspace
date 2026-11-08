@@ -12,6 +12,7 @@ import (
 	"github.com/aleemkin/reka/internal/core/jobs"
 	"github.com/aleemkin/reka/internal/core/service/sync"
 	"github.com/aleemkin/reka/internal/core/service/vault"
+	"github.com/aleemkin/reka/internal/core/store"
 	storedb "github.com/aleemkin/reka/internal/core/store/db"
 	"github.com/aleemkin/reka/internal/core/store/knowledge"
 	"github.com/aleemkin/reka/internal/core/store/system"
@@ -107,14 +108,13 @@ func setupSyncTestEnv(t *testing.T) *testSyncEnv {
 	owner.User.ID = "sync-owner"
 	owner.BuildUser()
 	vaultRepo := knowledge.NewVaultRepo(db)
-	noteRepo := knowledge.NewNoteRepo(db)
 	jobRepo := system.NewJobRepo(db)
 	jobQueue := jobs.NewJobQueue(jobRepo)
 	clock := fakes.NewFakeClock(time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC))
 	idGen := fakes.NewFakeIDGen("test-sync-")
 
 	vaultSvc := vault.NewService(vaultRepo, clock)
-	syncSvc := sync.NewService(db, vaultRepo, noteRepo, jobQueue, idGen, clock, nil)
+	syncSvc := sync.NewService(store.New(db), jobQueue, idGen, clock, nil)
 
 	return &testSyncEnv{
 		db:       db,

@@ -77,7 +77,7 @@ func (server *Server) ReserveHold(ctx context.Context, request *pb.ReserveHoldRe
 	if err := authorize(ctx, "core", "operator"); err != nil {
 		return nil, err
 	}
-	hold, err := server.Engine.ReserveTaskHold(ctx, request.GetTenant(), request.GetLogicalId(), request.GetTariff(), request.GetNeuronCeiling())
+	hold, err := server.Engine.ReserveHold(ctx, request.GetTenant(), request.GetLogicalId(), request.GetTariff(), request.GetNeuronCeiling())
 	if err != nil {
 		return nil, api.EncodeError(err)
 	}

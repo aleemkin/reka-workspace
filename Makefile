@@ -42,6 +42,9 @@ generate:
 dev-certs:
 	go run ./tools/devcerts --out .secrets/dev-pki
 
-# Remove reproducible local binaries and release outputs.
+# Remove generated server and client outputs; retain sources, dependencies and credentials.
 clean:
-	rm -rf -- bin dist
+	rm -rf -- bin dist \
+		mobile_app/build mobile_app/.dart_tool mobile_app/.widget_preview \
+		mobile_app/.flutter-plugins-dependencies mobile_app/android/.gradle mobile_app/android/.kotlin \
+		obsidian_plugin/dist obsidian_plugin/main.js obsidian_plugin/main.js.map

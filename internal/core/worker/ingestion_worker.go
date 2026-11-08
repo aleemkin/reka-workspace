@@ -5,26 +5,14 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/aleemkin/reka/internal/contracts/learning"
 	"github.com/aleemkin/reka/internal/core/domain/notes"
-	"github.com/aleemkin/reka/internal/core/llm/tasks"
-	"github.com/aleemkin/reka/internal/core/service/reconcile"
 	"github.com/aleemkin/reka/internal/core/store/knowledge"
 )
 
-// IngestionWorker handles asynchronous note concept extraction and edit reconciliation.
-// (Job kind: "extract_note").
-type IngestionWorker struct {
-	svc *Service
-}
-
-// NewIngestionWorker creates a new IngestionWorker.
-func NewIngestionWorker(svc *Service) *IngestionWorker {
-	return &IngestionWorker{svc: svc}
-}
-
 // HandleExtractNote processes a complete source document, invokes LLM concept extraction,
 // reconciles with existing concept versions, and triggers downstream question generation.
-func (worker *IngestionWorker) HandleExtractNote(ctx context.Context, payload []byte) error {
+func (worker *Service) HandleExtractNote(ctx context.Context, payload []byte) error {
 	var req struct {
 		NoteID     string `json:"note_id"`
 		RevisionID string `json:"revision_id"`
@@ -34,13 +22,13 @@ func (worker *IngestionWorker) HandleExtractNote(ctx context.Context, payload []
 		return fmt.Errorf("unmarshaling extract_note payload: %w", err)
 	}
 
-	if committed, err := worker.svc.domainCommitted(ctx); err != nil {
+	if committed, err := worker.domainCommitted(ctx); err != nil {
 		return err
 	} else if committed {
 		return nil
 	}
 
-	note, err := worker.svc.noteRepo.GetNoteByID(ctx, req.NoteID)
+	note, err := worker.noteRepo.GetNoteByID(ctx, req.NoteID)
 	if err != nil || note == nil {
 		return fmt.Errorf("note not found: %s", req.NoteID)
 	}
@@ -50,13 +38,13 @@ func (worker *IngestionWorker) HandleExtractNote(ctx context.Context, payload []
 	}
 	var rev *knowledge.NoteRevision
 	if req.RevisionID != "" {
-		rev, err = worker.svc.noteRepo.GetRevisionByID(ctx, req.RevisionID)
+		rev, err = worker.noteRepo.GetRevisionByID(ctx, req.RevisionID)
 	}
 	if req.RevisionID != "" && (err != nil || rev == nil) {
 		return fmt.Errorf("requested revision not found")
 	}
 	if rev == nil {
-		rev, err = worker.svc.noteRepo.GetLatestRevision(ctx, req.NoteID)
+		rev, err = worker.noteRepo.GetLatestRevision(ctx, req.NoteID)
 	}
 	if err != nil || rev == nil {
 		return fmt.Errorf("revision not found for note: %s", req.NoteID)
@@ -70,19 +58,19 @@ func (worker *IngestionWorker) HandleExtractNote(ctx context.Context, payload []
 	}
 	content := string(rev.Content)
 
-	ctx, err = worker.svc.invocation(ctx, note.VaultID, "extract:"+rev.ID)
+	ctx, err = worker.invocation(ctx, note.VaultID, "extract:"+rev.ID)
 	if err != nil {
 		return err
 	}
 
-	existingWithVersions, err := worker.svc.conceptRepo.GetConceptsByNoteID(ctx, note.ID)
+	existingWithVersions, err := worker.conceptRepo.GetConceptsByNoteID(ctx, note.ID)
 	if err != nil {
 		return fmt.Errorf("loading existing concepts: %w", err)
 	}
-	var existingRefs []tasks.ExistingConceptRef
+	var existingRefs []learning.ExistingConceptRef
 	for _, item := range existingWithVersions {
 		if item.Version != nil && item.Concept.Status == "active" {
-			existingRefs = append(existingRefs, tasks.ExistingConceptRef{
+			existingRefs = append(existingRefs, learning.ExistingConceptRef{
 				Key:       item.Concept.Key,
 				Title:     item.Version.Title,
 				Statement: item.Version.Statement,
@@ -90,12 +78,11 @@ func (worker *IngestionWorker) HandleExtractNote(ctx context.Context, payload []
 		}
 	}
 
-	extractResp, err := tasks.ExtractConcepts(ctx, worker.svc.llmProvider, note.Title, content, existingRefs)
+	extractResp, err := worker.llmProvider.ExtractConcepts(ctx, note.Title, content, existingRefs)
 	if err != nil {
 		return fmt.Errorf("extracting concepts: %w", err)
 	}
 
-	reconciler := worker.svc.getReconcileService()
 	extractedInfos := make([]notes.ExtractedConceptInfo, len(extractResp.Concepts))
 	for i, c := range extractResp.Concepts {
 		keyTermsJSON, _ := json.Marshal(c.KeyTerms)
@@ -113,25 +100,10 @@ func (worker *IngestionWorker) HandleExtractNote(ctx context.Context, payload []
 		}
 	}
 
-	_, err = reconciler.ApplyExtractionResults(ctx, note.ID, extractedInfos, rev.ID)
+	_, err = worker.reconcileSvc.ApplyExtractionResults(ctx, note.ID, extractedInfos, rev.ID)
 	if err != nil {
 		return fmt.Errorf("applying concept reconciliation: %w", err)
 	}
 
 	return nil
-}
-
-func (service *Service) getReconcileService() *reconcile.Service {
-	if service.reconcileSvc != nil {
-		return service.reconcileSvc
-	}
-	return reconcile.NewService(
-		service.evalRepo.DB(),
-		service.conceptRepo,
-		service.noteRepo,
-		service.jobQueue,
-		service.idGen,
-		service.clock,
-		nil,
-	)
 }

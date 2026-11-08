@@ -1,6 +1,9 @@
 package workersai
 
 import (
+	"os"
+	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -42,5 +45,41 @@ func TestParseRejectsInvalidPools(t *testing.T) {
 		} else if strings.Contains(err.Error(), "\"t\"") {
 			t.Errorf("%s: error must not echo tokens: %v", name, err)
 		}
+	}
+}
+
+func TestLoadFileUsesCanonicalSecrets(t *testing.T) {
+	yamlPool := "secrets:\n  unrelatedSecret: retained\n  workersAIAccounts:\n    - name: primary\n      accountId: " + validID + "\n      apiToken: token\n      weight: 2\n      dailyNeuronLimit: 500\n"
+	jsonPool := `[{"name":"primary","accountId":"` + validID + `","apiToken":"token","weight":2,"dailyNeuronLimit":500}]`
+	expected, err := Parse([]byte(jsonPool), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string]string{"secrets.yaml": yamlPool, "accounts.json": jsonPool} {
+		path := filepath.Join(t.TempDir(), name)
+		if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+		got, err := LoadFile(path, true)
+		if err != nil || !reflect.DeepEqual(got, expected) {
+			t.Fatalf("%s: account projection differs: %v", name, err)
+		}
+	}
+	for name, data := range map[string]string{
+		"missing pool":          "secrets: {unrelatedSecret: retained}",
+		"invalid YAML":          "secrets: [token-sensitive",
+		"unknown account field": yamlPool + "      typo: token-sensitive\n",
+		"invalid token":         strings.Replace(yamlPool, "apiToken: token", "apiToken: token-sensitive invalid", 1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "secrets.yaml")
+			if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+				t.Fatal(err)
+			}
+			_, err := LoadFile(path, true)
+			if err == nil || strings.Contains(err.Error(), "token-sensitive") {
+				t.Fatal("invalid configuration must fail without exposing secret values")
+			}
+		})
 	}
 }

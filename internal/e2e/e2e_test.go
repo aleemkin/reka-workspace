@@ -295,7 +295,7 @@ func TestSpokenPracticeAcrossServices(t *testing.T) {
 			}
 		}
 	}
-	next, err := practiceService.NewFromStore(fixture.Store).GetNextItem(fixture.Context, fixture.Vault.ID)
+	next, err := practiceService.NewService(fixture.Store).GetNextItem(fixture.Context, fixture.Vault.ID)
 	if err != nil || next.Done || next.AttemptID == "" {
 		t.Fatalf("next=%+v err=%v", next, err)
 	}
@@ -304,7 +304,7 @@ func TestSpokenPracticeAcrossServices(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer asrClient.Close()
-	attemptsService := attempt.NewFromStore(speech.NewService(asrClient), fixture.Store, queue, model.NewULIDGen(), model.RealClock{})
+	attemptsService := attempt.NewService(fixture.Store, speech.NewService(asrClient), queue, model.NewULIDGen(), model.RealClock{})
 	notifications := attempt.NewNotifications()
 	attemptsService.SetNotifications(notifications)
 	notificationDone := make(chan struct{})

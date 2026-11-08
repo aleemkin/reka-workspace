@@ -44,7 +44,7 @@ func (application *App) Port() int {
 	return application.actualPort
 }
 
-// ServerID returns the persistent ULID identifier of this server node.
+// ServerID returns the ULID identifier of this server process.
 func (application *App) ServerID() string {
 	return application.serverID
 }

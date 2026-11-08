@@ -7,28 +7,60 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/aleemkin/reka/internal/contracts/learning"
 	"github.com/aleemkin/reka/internal/core/domain/evaluation"
 	"github.com/aleemkin/reka/internal/core/domain/fsrs"
 	"github.com/aleemkin/reka/internal/core/domain/model"
-	"github.com/aleemkin/reka/internal/core/llm/tasks"
 	"github.com/aleemkin/reka/internal/core/store/cognitive"
 	"github.com/aleemkin/reka/internal/core/store/curriculum"
 	"github.com/aleemkin/reka/internal/core/store/knowledge"
 )
 
-func prepareDomainRubrics(questionVersion *curriculum.QuestionVersion) ([]tasks.RubricPoint, []evaluation.RubricPoint, error) {
-	var taskRubrics []tasks.RubricPoint
+func prepareDomainRubrics(questionVersion *curriculum.QuestionVersion) ([]learning.RubricPoint, []evaluation.RubricPoint, error) {
+	var taskRubrics []learning.RubricPoint
 	if err := json.Unmarshal([]byte(questionVersion.Rubric), &taskRubrics); err != nil {
 		return nil, nil, fmt.Errorf("invalid question rubric: %w", err)
 	}
-	return taskRubrics, tasks.ToDomainRubrics(taskRubrics), nil
+	domainPoints := make([]evaluation.RubricPoint, len(taskRubrics))
+	for i, point := range taskRubrics {
+		domainPoints[i] = evaluation.RubricPoint{ID: point.ID, Text: point.Text, Weight: float64(point.Weight), Required: point.Required, ConceptKey: point.ConceptKey}
+	}
+	return taskRubrics, domainPoints, nil
 }
 
-func mapJudgeOutput(judgeResp *tasks.JudgeResponse) evaluation.JudgeOutput {
+func mapJudgeOutput(judgeResp *learning.JudgeResponse) evaluation.JudgeOutput {
 	if judgeResp == nil {
 		return evaluation.JudgeOutput{}
 	}
-	return tasks.ToDomainJudge(judgeResp)
+	domainPoints := make([]evaluation.PointResult, len(judgeResp.Points))
+	for i, p := range judgeResp.Points {
+		domainPoints[i] = evaluation.PointResult{
+			ID:       p.ID,
+			Verdict:  model.Verdict(p.Verdict),
+			Evidence: p.Evidence,
+			Note:     p.Note,
+		}
+	}
+
+	domainContradictions := make([]evaluation.Contradiction, len(judgeResp.Contradictions))
+	for i, c := range judgeResp.Contradictions {
+		domainContradictions[i] = evaluation.Contradiction{
+			Kind:        model.ContradictionKind(c.Kind),
+			RubricID:    c.RubricID,
+			Quote:       c.Quote,
+			Explanation: c.Explanation,
+		}
+	}
+
+	return evaluation.JudgeOutput{
+		Points:          domainPoints,
+		Contradictions:  domainContradictions,
+		BeyondSource:    judgeResp.BeyondSource,
+		MisconductTags:  judgeResp.MisconceptionTags,
+		JudgeConfidence: judgeResp.JudgeConfidence,
+		FeedbackSpoken:  judgeResp.FeedbackSpoken,
+		NoAnswer:        judgeResp.NoAnswer,
+	}
 }
 
 func buildFSRSScheduler(settings *knowledge.VaultSettings) *fsrs.Scheduler {

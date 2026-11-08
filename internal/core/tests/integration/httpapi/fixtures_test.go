@@ -75,15 +75,15 @@ func newHTTPFixture(t *testing.T, options ...httpOptions) *httpFixture {
 	}
 	queue := jobs.NewJobQueue(repositories.Jobs())
 	fixture.vaultService = vault.NewService(repositories.Vaults(), clock)
-	fixture.syncService = sync.NewService(database, repositories.Vaults(), repositories.Notes(), queue, idGen, clock, nil)
+	fixture.syncService = sync.NewService(repositories, queue, idGen, clock, nil)
 	speechService := speech.NewService(fixture.asr)
 	routerConfig := httpapi.RouterConfig{
 		ServerID: "01JABCD1234567890ABCDEF012", AuthService: authService, AudioConcurrency: 1,
 		Version: "v1.0.0", SPKIPin: "pin123", Host: "127.0.0.1", StartTime: time.Now(),
 		SpeechService: speechService, ASRURL: "http://localhost:8178",
 		VaultService: fixture.vaultService, SyncService: fixture.syncService,
-		PracticeService: practice.NewService(repositories.Practice(), repositories.Questions(), repositories.Attempts(), repositories.Vaults(), repositories.ReviewLogs()),
-		AttemptService:  attempt.NewService(speechService, repositories.Attempts(), repositories.Evaluations(), repositories.Flags(), queue, idGen, clock),
+		PracticeService: practice.NewService(repositories),
+		AttemptService:  attempt.NewService(repositories, speechService, queue, idGen, clock),
 	}
 	if config.commerce != nil {
 		if err := migrations.Apply(fixture.ctx, database.Writer()); err != nil {

@@ -8,6 +8,7 @@ import (
 
 	"github.com/aleemkin/reka/internal/core/domain/model"
 	"github.com/aleemkin/reka/internal/core/identity"
+	"github.com/aleemkin/reka/internal/core/store"
 	"github.com/aleemkin/reka/internal/core/store/curriculum"
 	"github.com/aleemkin/reka/internal/core/store/knowledge"
 	storepractice "github.com/aleemkin/reka/internal/core/store/practice"
@@ -22,43 +23,14 @@ type Service struct {
 	reviewRepo   *storepractice.ReviewLogRepo
 }
 
-// Storage defines the persistence methods required by the practice service.
-type Storage interface {
-	// Practice returns the practice queue and candidate repository.
-	Practice() *storepractice.PracticeRepo
-
-	// Questions returns the curriculum question repository.
-	Questions() *curriculum.QuestionRepo
-
-	// Attempts returns the learner attempt repository.
-	Attempts() *storepractice.AttemptRepo
-
-	// Vaults returns the knowledge vault repository.
-	Vaults() *knowledge.VaultRepo
-
-	// ReviewLogs returns the review audit log repository.
-	ReviewLogs() *storepractice.ReviewLogRepo
-}
-
-// NewFromStore constructs a practice Service from a unified Store.
-func NewFromStore(st Storage) *Service {
-	return NewService(st.Practice(), st.Questions(), st.Attempts(), st.Vaults(), st.ReviewLogs())
-}
-
-// NewService constructs a new Service instance from individual repositories.
-func NewService(
-	pr *storepractice.PracticeRepo,
-	qr *curriculum.QuestionRepo,
-	ar *storepractice.AttemptRepo,
-	vr *knowledge.VaultRepo,
-	rr *storepractice.ReviewLogRepo,
-) *Service {
+// NewService constructs the practice service from its repositories.
+func NewService(st store.Store) *Service {
 	return &Service{
-		practiceRepo: pr,
-		questionRepo: qr,
-		attemptRepo:  ar,
-		vaultRepo:    vr,
-		reviewRepo:   rr,
+		practiceRepo: st.Practice(),
+		questionRepo: st.Questions(),
+		attemptRepo:  st.Attempts(),
+		vaultRepo:    st.Vaults(),
+		reviewRepo:   st.ReviewLogs(),
 	}
 }
 

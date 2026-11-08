@@ -85,7 +85,6 @@ func TestAppLifecycle(t *testing.T) {
 	pki.Role("core")
 	cfg := app.DefaultConfig()
 	cfg.DatabaseURL = dsn
-	cfg.DataDir = t.TempDir()
 	cfg.HTTPSAddr = "127.0.0.1:0"
 	cfg.TLSCertFile = os.Getenv("RPC_CERT_FILE")
 	cfg.TLSKeyFile = os.Getenv("RPC_KEY_FILE")

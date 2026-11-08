@@ -80,7 +80,7 @@ func TestIngestionCreatesAndReconcilesConcepts(t *testing.T) {
 
 	// A real second upload must version the retained concept and retire the
 	// removed concept across the whole document after Markdown headings disappear.
-	syncService := sync.NewService(database, repositories.Vaults(), repositories.Notes(), queue, model.NewULIDGen(), model.RealClock{}, nil)
+	syncService := sync.NewService(repositories, queue, model.NewULIDGen(), model.RealClock{}, nil)
 	uploads, err := syncService.UploadNotes(ctx, fixture.Vault.ID, []sync.NoteUploadItem{{Path: fixture.Note.Path, Content: "Mitochondria generate ATP chemical energy for the eukaryotic cell.", Mtime: fixture.Revision.ClientMtime + 1}})
 	if err != nil || len(uploads) != 1 || uploads[0].RevisionID == "" || uploads[0].RevisionID == fixture.Revision.ID {
 		t.Fatalf("updated upload: %+v %v", uploads, err)

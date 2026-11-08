@@ -5,38 +5,31 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/aleemkin/reka/internal/contracts/invocation"
 	"github.com/aleemkin/reka/internal/core/jobs"
 	"github.com/aleemkin/reka/internal/core/llm"
-	"github.com/aleemkin/reka/internal/core/store/knowledge"
 	"github.com/aleemkin/reka/internal/core/store/system"
 )
 
 func (service *Service) invocation(ctx context.Context, vaultID, operationID string) (context.Context, error) {
-	repository := service.vaultRepo
-	if repository == nil {
-		repository = knowledge.NewVaultRepo(service.evalRepo.DB())
-	}
-	vault, err := repository.GetVault(ctx, vaultID)
+	vault, err := service.vaultRepo.GetVault(ctx, vaultID)
 	if err != nil {
 		return ctx, err
 	}
 	if vault == nil || vault.UserID == "" {
 		return ctx, fmt.Errorf("vault not found")
 	}
-	jobID := ""
+	identity := invocation.Identity{TenantID: vault.UserID, OperationID: operationID}
 	if job := jobs.CurrentJob(ctx); job != nil {
-		jobID = job.ID
-	}
-	ctx = llm.WithInvocation(ctx, vault.UserID, operationID, jobID)
-	if job := jobs.CurrentJob(ctx); job != nil {
+		identity.JobID = job.ID
 		pool := "background"
 		if job.Priority == 0 {
 			pool = "interactive"
 		}
 		ctx = llm.WithTaskVersion(ctx, job.TaskVersion)
-		ctx = llm.WithCommercialInvocation(ctx, job.TariffVersion, job.ClaimToken, job.HoldID, pool)
+		identity.TariffVersion, identity.ClaimToken, identity.HoldID, identity.Pool = job.TariffVersion, job.ClaimToken, job.HoldID, pool
 	}
-	return ctx, nil
+	return invocation.WithIdentity(ctx, identity), nil
 }
 
 func (service *Service) domainCommitted(ctx context.Context) (bool, error) {

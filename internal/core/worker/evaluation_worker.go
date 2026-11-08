@@ -6,25 +6,14 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/aleemkin/reka/internal/contracts/learning"
 	"github.com/aleemkin/reka/internal/core/domain/evaluation"
 	"github.com/aleemkin/reka/internal/core/domain/model"
-	"github.com/aleemkin/reka/internal/core/llm/tasks"
 )
-
-// EvaluationWorker processes interactive retrieval attempt evaluations.
-// (Job kind: "evaluate_attempt").
-type EvaluationWorker struct {
-	svc *Service
-}
-
-// NewEvaluationWorker creates a new EvaluationWorker.
-func NewEvaluationWorker(svc *Service) *EvaluationWorker {
-	return &EvaluationWorker{svc: svc}
-}
 
 // HandleEvaluateAttempt evaluates answer transcripts using LLM Judge, applies grading policy,
 // updates FSRS concept memory stability, and broadcasts updates to long-polling clients.
-func (worker *EvaluationWorker) HandleEvaluateAttempt(ctx context.Context, payload []byte) error {
+func (worker *Service) HandleEvaluateAttempt(ctx context.Context, payload []byte) error {
 	var req struct {
 		AttemptID string `json:"attempt_id"`
 	}
@@ -32,13 +21,13 @@ func (worker *EvaluationWorker) HandleEvaluateAttempt(ctx context.Context, paylo
 		return fmt.Errorf("unmarshaling evaluate_attempt payload: %w", err)
 	}
 
-	if committed, err := worker.svc.domainCommitted(ctx); err != nil {
+	if committed, err := worker.domainCommitted(ctx); err != nil {
 		return err
 	} else if committed {
 		return nil
 	}
 
-	attempt, err := worker.svc.attemptRepo.GetAttemptByID(ctx, req.AttemptID)
+	attempt, err := worker.attemptRepo.GetAttemptByID(ctx, req.AttemptID)
 	if err != nil || attempt == nil {
 		return fmt.Errorf("attempt not found: %s", req.AttemptID)
 	}
@@ -47,31 +36,31 @@ func (worker *EvaluationWorker) HandleEvaluateAttempt(ctx context.Context, paylo
 		return nil
 	}
 
-	questionVersion, err := worker.svc.questionRepo.GetQuestionVersionByID(ctx, attempt.QuestionVersionID)
+	questionVersion, err := worker.questionRepo.GetQuestionVersionByID(ctx, attempt.QuestionVersionID)
 	if err != nil || questionVersion == nil {
 		return fmt.Errorf("question version not found: %s", attempt.QuestionVersionID)
 	}
 
-	concept, err := worker.svc.conceptRepo.GetConceptByID(ctx, attempt.ConceptID)
+	concept, err := worker.conceptRepo.GetConceptByID(ctx, attempt.ConceptID)
 	if err != nil || concept == nil {
 		return fmt.Errorf("concept not found: %s", attempt.ConceptID)
 	}
 
-	conceptVersion, err := worker.svc.conceptRepo.GetLatestConceptVersion(ctx, attempt.ConceptID)
+	conceptVersion, err := worker.conceptRepo.GetLatestConceptVersion(ctx, attempt.ConceptID)
 	if err != nil || conceptVersion == nil {
 		return fmt.Errorf("concept version not found: %s", attempt.ConceptID)
 	}
 
-	note, err := worker.svc.validateEvaluationRelations(ctx, nil, attempt, concept, conceptVersion, questionVersion)
+	note, err := worker.validateEvaluationRelations(ctx, nil, attempt, concept, conceptVersion, questionVersion)
 	if err != nil {
 		return err
 	}
-	settings, err := worker.svc.vaultRepo.GetSettings(ctx, attempt.VaultID)
+	settings, err := worker.vaultRepo.GetSettings(ctx, attempt.VaultID)
 	if err != nil || settings == nil {
 		return fmt.Errorf("vault settings not found: %s", attempt.VaultID)
 	}
 
-	ctx, err = worker.svc.invocation(ctx, attempt.VaultID, "evaluate:"+attempt.ID)
+	ctx, err = worker.invocation(ctx, attempt.VaultID, "evaluate:"+attempt.ID)
 	if err != nil {
 		return err
 	}
@@ -97,22 +86,22 @@ func (worker *EvaluationWorker) HandleEvaluateAttempt(ctx context.Context, paylo
 		speechMS = 0
 	}
 
-	var judgeResp *tasks.JudgeResponse
+	var judgeResp *learning.JudgeResponse
 
 	words := strings.Fields(transcript)
 	if speechMS < 400 || len(words) < 3 || transcript == "" {
-		domainPointsMiss := make([]tasks.PointVerdict, len(taskRubrics))
+		domainPointsMiss := make([]learning.PointVerdict, len(taskRubrics))
 		for i, r := range taskRubrics {
-			domainPointsMiss[i] = tasks.PointVerdict{ID: r.ID, Verdict: "miss"}
+			domainPointsMiss[i] = learning.PointVerdict{ID: r.ID, Verdict: "miss"}
 		}
-		judgeResp = &tasks.JudgeResponse{
+		judgeResp = &learning.JudgeResponse{
 			Points:          domainPointsMiss,
 			JudgeConfidence: 1.0,
 			FeedbackSpoken:  "No answer detected.",
 			NoAnswer:        true,
 		}
 	} else {
-		judgeInput := tasks.JudgeInput{
+		judgeInput := learning.JudgeInput{
 			QuestionText:   questionVersion.QuestionText,
 			ExpectedAnswer: questionVersion.ExpectedAnswer,
 			Rubric:         taskRubrics,
@@ -122,7 +111,7 @@ func (worker *EvaluationWorker) HandleEvaluateAttempt(ctx context.Context, paylo
 		}
 
 		var err error
-		judgeResp, err = tasks.JudgeAnswer(ctx, worker.svc.llmProvider, judgeInput)
+		judgeResp, err = worker.llmProvider.JudgeAttempt(ctx, judgeInput)
 		if err != nil {
 			return fmt.Errorf("llm judge failed: %w", err)
 		}
@@ -132,7 +121,7 @@ func (worker *EvaluationWorker) HandleEvaluateAttempt(ctx context.Context, paylo
 	judgeOutput := mapJudgeOutput(judgeResp)
 
 	confidence := model.ConfidenceUnsure
-	confidenceRecord, err := worker.svc.attemptRepo.GetConfidenceRecord(ctx, attempt.ID)
+	confidenceRecord, err := worker.attemptRepo.GetConfidenceRecord(ctx, attempt.ID)
 	if err != nil {
 		return err
 	}

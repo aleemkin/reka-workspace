@@ -7,8 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
+
+	"go.yaml.in/yaml/v3"
 )
 
 // Account is one Cloudflare account that can run Workers AI models.
@@ -32,8 +35,8 @@ var (
 	namePattern      = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 )
 
-// LoadFile reads a JSON array of accounts. Tokens are required only when the
-// caller dispatches requests itself.
+// LoadFile reads a mounted JSON account pool or secrets.workersAIAccounts from
+// a local Helm values YAML file. Tokens are required only for dispatch.
 func LoadFile(path string, requireTokens bool) ([]Account, error) {
 	if strings.TrimSpace(path) == "" {
 		return nil, errors.New("WORKERS_AI_ACCOUNTS_FILE is required")
@@ -41,6 +44,20 @@ func LoadFile(path string, requireTokens bool) ([]Account, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("read Workers AI accounts: %w", err)
+	}
+	if ext := strings.ToLower(filepath.Ext(path)); ext == ".yaml" || ext == ".yml" {
+		var values struct {
+			Secrets struct {
+				Accounts []map[string]any `yaml:"workersAIAccounts"`
+			} `yaml:"secrets"`
+		}
+		if err := yaml.Unmarshal(data, &values); err != nil {
+			return nil, errors.New("invalid Workers AI secrets YAML")
+		}
+		data, err = json.Marshal(values.Secrets.Accounts)
+		if err != nil {
+			return nil, errors.New("invalid secrets.workersAIAccounts")
+		}
 	}
 	return Parse(data, requireTokens)
 }

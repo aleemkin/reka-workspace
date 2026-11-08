@@ -23,7 +23,7 @@ func NewTxDBTXBase(db db.Database, tx db.DBTX) DBTXBase {
 	return DBTXBase{db: db, tx: tx}
 }
 
-// Writer returns the active transaction if set, otherwise the single-writer database handle.
+// Writer returns the active transaction if set, otherwise the write pool.
 func (b *DBTXBase) Writer() db.DBTX {
 	if b.tx != nil {
 		return db.Bind(b.tx)
@@ -31,7 +31,7 @@ func (b *DBTXBase) Writer() db.DBTX {
 	return db.Bind(b.db.Writer())
 }
 
-// Reader returns the active transaction if set, otherwise the multi-connection reader handle.
+// Reader returns the active transaction if set, otherwise the read pool.
 func (b *DBTXBase) Reader() db.DBTX {
 	if b.tx != nil {
 		return db.Bind(b.tx)

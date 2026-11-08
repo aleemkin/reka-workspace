@@ -1,22 +1,29 @@
 package worker
 
 import (
-	"context"
-
 	"github.com/aleemkin/reka/internal/core/domain/model"
 	"github.com/aleemkin/reka/internal/core/jobs"
 	"github.com/aleemkin/reka/internal/core/llm"
 	"github.com/aleemkin/reka/internal/core/service/reconcile"
+	"github.com/aleemkin/reka/internal/core/store"
 	"github.com/aleemkin/reka/internal/core/store/cognitive"
 	"github.com/aleemkin/reka/internal/core/store/curriculum"
 	"github.com/aleemkin/reka/internal/core/store/knowledge"
 	"github.com/aleemkin/reka/internal/core/store/practice"
 )
 
+// Config supplies the store and external dependencies for background work.
+type Config struct {
+	Store       store.Store
+	LLMProvider llm.LLMProvider
+	Clock       model.Clock
+	IDGen       model.IDGen
+	JobQueue    *jobs.JobQueue
+}
+
 // Service coordinates all asynchronous background workers.
 type Service struct {
 	attemptRepo   *practice.AttemptRepo
-	practiceRepo  *practice.PracticeRepo
 	questionRepo  *curriculum.QuestionRepo
 	conceptRepo   *cognitive.ConceptRepo
 	noteRepo      *knowledge.NoteRepo
@@ -28,40 +35,10 @@ type Service struct {
 	idGen         model.IDGen
 	jobQueue      *jobs.JobQueue
 	reconcileSvc  *reconcile.Service
-
-	ingestionWorker  *IngestionWorker
-	questionWorker   *QuestionWorker
-	evaluationWorker *EvaluationWorker
 }
 
 // NewService constructs a new Worker Service from configuration.
 func NewService(cfg Config) *Service {
-	if cfg.Store != nil {
-		if cfg.AttemptRepo == nil {
-			cfg.AttemptRepo = cfg.Store.Attempts()
-		}
-		if cfg.PracticeRepo == nil {
-			cfg.PracticeRepo = cfg.Store.Practice()
-		}
-		if cfg.QuestionRepo == nil {
-			cfg.QuestionRepo = cfg.Store.Questions()
-		}
-		if cfg.ConceptRepo == nil {
-			cfg.ConceptRepo = cfg.Store.Concepts()
-		}
-		if cfg.NoteRepo == nil {
-			cfg.NoteRepo = cfg.Store.Notes()
-		}
-		if cfg.EvaluationRepo == nil {
-			cfg.EvaluationRepo = cfg.Store.Evaluations()
-		}
-		if cfg.ReviewLogRepo == nil {
-			cfg.ReviewLogRepo = cfg.Store.ReviewLogs()
-		}
-		if cfg.VaultRepo == nil {
-			cfg.VaultRepo = cfg.Store.Vaults()
-		}
-	}
 	if cfg.Clock == nil {
 		cfg.Clock = model.RealClock{}
 	}
@@ -70,24 +47,20 @@ func NewService(cfg Config) *Service {
 	}
 
 	service := &Service{
-		attemptRepo:   cfg.AttemptRepo,
-		practiceRepo:  cfg.PracticeRepo,
-		questionRepo:  cfg.QuestionRepo,
-		conceptRepo:   cfg.ConceptRepo,
-		noteRepo:      cfg.NoteRepo,
-		evalRepo:      cfg.EvaluationRepo,
-		reviewLogRepo: cfg.ReviewLogRepo,
-		vaultRepo:     cfg.VaultRepo,
+		attemptRepo:   cfg.Store.Attempts(),
+		questionRepo:  cfg.Store.Questions(),
+		conceptRepo:   cfg.Store.Concepts(),
+		noteRepo:      cfg.Store.Notes(),
+		evalRepo:      cfg.Store.Evaluations(),
+		reviewLogRepo: cfg.Store.ReviewLogs(),
+		vaultRepo:     cfg.Store.Vaults(),
 		llmProvider:   cfg.LLMProvider,
 		clock:         cfg.Clock,
 		idGen:         cfg.IDGen,
 		jobQueue:      cfg.JobQueue,
-		reconcileSvc:  cfg.ReconcileSvc,
 	}
 
-	service.ingestionWorker = NewIngestionWorker(service)
-	service.questionWorker = NewQuestionWorker(service)
-	service.evaluationWorker = NewEvaluationWorker(service)
+	service.reconcileSvc = reconcile.NewService(cfg.Store.DB(), service.conceptRepo, service.noteRepo, cfg.JobQueue, cfg.IDGen, cfg.Clock, nil)
 
 	return service
 }
@@ -97,24 +70,4 @@ func (service *Service) Register(runner *jobs.Runner) {
 	runner.RegisterHandler("extract_note", service.HandleExtractNote)
 	runner.RegisterHandler("evaluate_attempt", service.HandleEvaluateAttempt)
 	runner.RegisterHandler("generate_questions", service.HandleGenerateQuestions)
-}
-
-// QuestionWorker returns the dedicated QuestionWorker.
-func (service *Service) QuestionWorker() *QuestionWorker {
-	return service.questionWorker
-}
-
-// HandleExtractNote delegates to IngestionWorker.
-func (service *Service) HandleExtractNote(ctx context.Context, payload []byte) error {
-	return service.ingestionWorker.HandleExtractNote(ctx, payload)
-}
-
-// HandleGenerateQuestions delegates to QuestionWorker.
-func (service *Service) HandleGenerateQuestions(ctx context.Context, payload []byte) error {
-	return service.questionWorker.HandleGenerateQuestions(ctx, payload)
-}
-
-// HandleEvaluateAttempt delegates to EvaluationWorker.
-func (service *Service) HandleEvaluateAttempt(ctx context.Context, payload []byte) error {
-	return service.evaluationWorker.HandleEvaluateAttempt(ctx, payload)
 }

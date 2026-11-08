@@ -9,8 +9,10 @@ import (
 )
 
 func TestTaskIdentityPreservesJobAccounting(t *testing.T) {
-	ctx := llm.WithInvocation(context.Background(), "tenant", "operation", "job")
-	ctx = llm.WithCommercialInvocation(ctx, "tariff", "claim", "hold", "interactive")
+	ctx := invocation.WithIdentity(context.Background(), invocation.Identity{
+		TenantID: "tenant", OperationID: "operation", JobID: "job",
+		TariffVersion: "tariff", ClaimToken: "claim", HoldID: "hold", Pool: "interactive",
+	})
 	ctx = llm.WithTaskVersion(ctx, "learning-v3")
 	want := invocation.Identity{
 		Purpose: "generate_questions", TenantID: "tenant",

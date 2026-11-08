@@ -1,7 +1,6 @@
 package envconfig_test
 
 import (
-	"os"
 	"testing"
 
 	"github.com/aleemkin/reka/internal/core/envconfig"
@@ -25,10 +24,4 @@ func TestString(t *testing.T) {
 		t.Errorf("expected fallback for whitespace key, got %q", got)
 	}
 
-	// 4. Alias precedence
-	os.Unsetenv("TEST_PRIMARY_ABSENT")
-	t.Setenv("TEST_ALIAS_KEY", "from_alias")
-	if got := envconfig.String("TEST_PRIMARY_ABSENT", "default", "TEST_ALIAS_KEY"); got != "from_alias" {
-		t.Errorf("expected from_alias, got %q", got)
-	}
 }

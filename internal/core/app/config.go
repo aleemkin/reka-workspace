@@ -35,9 +35,7 @@ type Config struct {
 	AudioConcurrency   int
 	AudioPerTenant     int
 	LLMProvider        llm.LLMProvider
-	DataDir            string
 	HTTPSAddr          string
-	FFmpegPath         string
 	ServerID           string
 	GoogleClientID     string
 	GoogleClientSecret string
@@ -52,7 +50,7 @@ func DefaultConfig() Config {
 		PublicBaseURL: envconfig.String("PUBLIC_BASE_URL", ""), TrustedProxyCIDRs: strings.FieldsFunc(envconfig.String("TRUSTED_PROXY_CIDRS", ""), func(r rune) bool { return r == ',' || r == ' ' }),
 		TLSCertFile: envconfig.String("TLS_CERT_FILE", ""), TLSKeyFile: envconfig.String("TLS_KEY_FILE", ""), DatabaseURL: envconfig.String("DATABASE_URL", ""),
 		NativeClientsJSON: envconfig.String("NATIVE_CLIENTS", "[]"), TelemetrySocket: envconfig.String("OTEL_SOCKET", ""), LogPath: envconfig.String("LOG_PATH", ""),
-		DataDir: envconfig.String("DATA_DIR", "/var/lib/reka"), HTTPSAddr: envconfig.String("HTTPS_ADDR", ":8443"), FFmpegPath: envconfig.String("FFMPEG_PATH", "ffmpeg"), ServerID: envconfig.String("SERVER_ID", ""),
+		HTTPSAddr: envconfig.String("HTTPS_ADDR", ":8443"), ServerID: envconfig.String("SERVER_ID", ""),
 		GoogleClientID: envconfig.String("GOOGLE_CLIENT_ID", ""), GoogleClientSecret: envconfig.String("GOOGLE_CLIENT_SECRET", ""), GoogleRedirectURL: envconfig.String("GOOGLE_REDIRECT_URL", ""), Version: "v0.0.1",
 	}
 	for _, v := range []struct {

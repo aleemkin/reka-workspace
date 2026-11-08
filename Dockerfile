@@ -16,8 +16,7 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 
 FROM alpine:3.22 AS runtime
 RUN apk add --no-cache ca-certificates tzdata \
- && addgroup -g 10001 -S reka && adduser -u 10001 -S reka -G reka \
- && mkdir /data && chown 10001:10001 /data
+ && addgroup -g 10001 -S reka && adduser -u 10001 -S reka -G reka
 USER 10001:10001
 
 FROM runtime AS core

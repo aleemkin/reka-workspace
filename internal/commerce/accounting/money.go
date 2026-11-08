@@ -104,20 +104,8 @@ func (engine *Engine) Adjust(ctx context.Context, tenant, idempotencyKey string,
 	})
 }
 
-// ReserveHold reserves the price of one maximum-size call for queued work.
-func (engine *Engine) ReserveHold(ctx context.Context, tenant, logicalID, tariff string) (Hold, error) {
-
-	var hold Hold
-	err := engine.withTx(ctx, func(tx *sql.Tx) error {
-		var err error
-		hold, err = engine.ReserveHoldTx(ctx, tx, tenant, logicalID, tariff)
-		return err
-	})
-	return hold, err
-}
-
-// ReserveTaskHold reserves a configured ceiling using the snapshotted tariff.
-func (engine *Engine) ReserveTaskHold(ctx context.Context, tenant, logicalID, tariff string, neurons int64) (Hold, error) {
+// ReserveHold reserves a configured ceiling using the snapshotted tariff.
+func (engine *Engine) ReserveHold(ctx context.Context, tenant, logicalID, tariff string, neurons int64) (Hold, error) {
 	if neurons == 0 {
 		neurons = engine.cfg.MaxCallNeurons
 	}
@@ -131,10 +119,6 @@ func (engine *Engine) ReserveTaskHold(ctx context.Context, tenant, logicalID, ta
 		return err
 	})
 	return hold, err
-}
-
-func (engine *Engine) ReserveHoldTx(ctx context.Context, tx *sql.Tx, tenant, logicalID, tariff string) (Hold, error) {
-	return engine.reserveHoldTx(ctx, tx, tenant, logicalID, tariff, engine.cfg.MaxCallNeurons)
 }
 
 func (engine *Engine) reserveHoldTx(ctx context.Context, tx *sql.Tx, tenant, logicalID, tariff string, neurons int64) (Hold, error) {

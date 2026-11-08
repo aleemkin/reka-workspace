@@ -10,10 +10,10 @@ import (
 	"unicode/utf8"
 
 	"github.com/aleemkin/reka/internal/contracts/commerce"
+	"github.com/aleemkin/reka/internal/contracts/invocation"
 	"github.com/aleemkin/reka/internal/contracts/learning"
 	v1 "github.com/aleemkin/reka/internal/contracts/rpc/v1"
 	"github.com/aleemkin/reka/internal/core/identity"
-	"github.com/aleemkin/reka/internal/core/llm"
 	"github.com/aleemkin/reka/internal/core/speech/asr"
 	"github.com/aleemkin/reka/internal/platform/transport"
 	"github.com/aleemkin/reka/internal/platform/transport/testkit"
@@ -115,8 +115,7 @@ func TestGRPCClientsPreserveRoutingUsageAndCancellation(t *testing.T) {
 	if err = c.Ping(ctx); err != nil {
 		t.Fatal(err)
 	}
-	ctx = llm.WithInvocation(ctx, "owner", "operation", "job")
-	ctx = llm.WithCommercialInvocation(ctx, "rate-v1", "claim", "hold", "interactive")
+	ctx = invocation.WithIdentity(ctx, invocation.Identity{TenantID: "owner", OperationID: "operation", JobID: "job", TariffVersion: "rate-v1", ClaimToken: "claim", HoldID: "hold", Pool: "interactive"})
 	out, err := c.ExtractConcepts(ctx, "prompt", "original source", nil)
 	if err != nil || out.Model != "actual-version" || len(out.Concepts) != 1 || out.Concepts[0].Key != "concept" {
 		t.Fatalf("typed result changed: %+v %v", out, err)

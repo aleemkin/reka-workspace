@@ -23,17 +23,17 @@ func TestParseServerFlagsDefault(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.HTTPSAddr != ":8443" || cfg.FFmpegPath != "ffmpeg" {
+	if cfg.HTTPSAddr != ":8443" {
 		t.Fatal("hosted defaults changed")
 	}
 }
 func TestParseServerFlagsCustom(t *testing.T) {
 	serverEnv(t)
-	cfg, err := parseServerFlags(app.RoleAll, []string{"--https-addr", "127.0.0.1:0", "--server-id", "test-node", "--ffmpeg-path", "/usr/bin/ffmpeg"})
+	cfg, err := parseServerFlags(app.RoleAll, []string{"--https-addr", "127.0.0.1:0", "--server-id", "test-node"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.HTTPSAddr != "127.0.0.1:0" || cfg.ServerID != "test-node" || cfg.FFmpegPath != "/usr/bin/ffmpeg" {
+	if cfg.HTTPSAddr != "127.0.0.1:0" || cfg.ServerID != "test-node" {
 		t.Fatal("custom flags ignored")
 	}
 }

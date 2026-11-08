@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/aleemkin/reka/internal/contracts/commerce"
+	"github.com/aleemkin/reka/internal/contracts/invocation"
 	"github.com/aleemkin/reka/internal/inference/provider"
 )
 
@@ -53,7 +54,7 @@ func reply(status int, body string) func(http.ResponseWriter) {
 }
 
 func request() provider.GenerateRequest {
-	return provider.GenerateRequest{Identity: provider.Identity{TenantID: "owner", JobID: "job", Purpose: "extract_note", TariffVersion: "v1"}, Model: "@cf/qwen/qwen3.8-27b", SystemInstruction: "system", Prompt: "note", MaxTokens: 1000}
+	return provider.GenerateRequest{Identity: invocation.Identity{TenantID: "owner", JobID: "job", Purpose: "extract_note", TariffVersion: "v1"}, Model: "@cf/qwen/qwen3.8-27b", SystemInstruction: "system", Prompt: "note", MaxTokens: 1000}
 }
 
 func TestGenerateSettlesReportedNeurons(t *testing.T) {

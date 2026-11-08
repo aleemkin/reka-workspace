@@ -4,7 +4,7 @@
 
 - Go 1.26
 - PostgreSQL 16 server tools (`initdb`, `pg_ctl`) for the test suite
-- FFmpeg (audio decoding fallback)
+- FFmpeg on `PATH` (audio decoding fallback)
 - Docker with Buildx for images
 - Optional: Helm 3 and kubeconform for chart tests, buf for protobuf generation
 
@@ -18,7 +18,7 @@ make lint         # go vet, staticcheck and deadcode
 make build        # bin/reka-core, bin/reka-inference, bin/reka-commerce
 make chart-test   # helm lint and kubeconform in every observability mode
 make images       # container images via docker buildx bake
-make clean        # remove local binaries and release outputs
+make clean        # remove generated server/client builds and caches
 ```
 
 `scripts/test-postgres.sh` starts a throwaway PostgreSQL server, runs the given
@@ -46,11 +46,10 @@ Commerce `PROBE_ADDR=:8083`, inference `PROBE_ADDR=:8082`, and Core
    cp .env.example .env            # then edit
    ```
 
-2. Put your Workers AI accounts in `.secrets/workers-ai-accounts.json`:
-
-   ```json
-   [{"name": "dev", "accountId": "<32 hex>", "apiToken": "<token>"}]
-   ```
+2. Keep Workers AI credentials under `secrets.workersAIAccounts` in
+   `.secrets/secrets.yaml` (see [the example](../deploy/secrets.example.yaml)).
+   Local services and modelbench read that same file; no separate accounts copy
+   is needed. Helm mounts isolated JSON projections for each deployed service.
 
 3. Apply the schemas and activate the database:
 

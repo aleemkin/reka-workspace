@@ -20,7 +20,7 @@ import (
 	"github.com/aleemkin/reka/internal/core/store/system"
 )
 
-func (worker *EvaluationWorker) commitEvaluation(
+func (worker *Service) commitEvaluation(
 	ctx context.Context,
 	attempt *practice.Attempt,
 	concept *cognitive.Concept,
@@ -31,10 +31,10 @@ func (worker *EvaluationWorker) commitEvaluation(
 	evaluationResult evaluation.EvaluationResult,
 	modelName string,
 ) error {
-	now := worker.svc.clock.Now()
+	now := worker.clock.Now()
 	nowMS := now.UnixMilli()
 
-	evalID := worker.svc.idGen.NewID()
+	evalID := worker.idGen.NewID()
 	pointsJSON, _ := json.Marshal(evaluationResult.Points)
 	misconTagsJSON, _ := json.Marshal(evaluationResult.MisconductTags)
 
@@ -59,17 +59,17 @@ func (worker *EvaluationWorker) commitEvaluation(
 		CreatedAt:         nowMS,
 	}
 
-	err := worker.svc.evalRepo.DB().WriteTx(ctx, func(tx *sql.Tx) error {
+	err := worker.evalRepo.DB().WriteTx(ctx, func(tx *sql.Tx) error {
 		if err := db.LockVault(ctx, tx, attempt.VaultID); err != nil {
 			return err
 		}
-		if err := jobs.CheckLease(ctx, system.NewJobRepo(worker.svc.evalRepo.DB()).WithTx(tx)); err != nil {
+		if err := jobs.CheckLease(ctx, system.NewJobRepo(worker.evalRepo.DB()).WithTx(tx)); err != nil {
 			return err
 		}
-		evaluations := worker.svc.evalRepo.WithTx(tx)
-		reviewLogs := worker.svc.reviewLogRepo.WithTx(tx)
-		concepts := worker.svc.conceptRepo.WithTx(tx)
-		attempts := worker.svc.attemptRepo.WithTx(tx)
+		evaluations := worker.evalRepo.WithTx(tx)
+		reviewLogs := worker.reviewLogRepo.WithTx(tx)
+		concepts := worker.conceptRepo.WithTx(tx)
+		attempts := worker.attemptRepo.WithTx(tx)
 		current, err := attempts.GetAttemptByID(ctx, attempt.ID)
 		if err != nil {
 			return err
@@ -97,14 +97,14 @@ func (worker *EvaluationWorker) commitEvaluation(
 		if currentConcept == nil || currentConcept.CurrentVersionID != conceptVersion.ID {
 			return fmt.Errorf("concept changed during evaluation")
 		}
-		currentNote, err := worker.svc.validateEvaluationRelations(ctx, tx, current, currentConcept, conceptVersion, questionVersion)
+		currentNote, err := worker.validateEvaluationRelations(ctx, tx, current, currentConcept, conceptVersion, questionVersion)
 		if err != nil {
 			return err
 		}
 		if !sameRevision(currentNote.CurrentRevisionID, note.CurrentRevisionID) {
 			return fmt.Errorf("note changed during evaluation")
 		}
-		settings, err = worker.svc.vaultRepo.WithTx(tx).GetSettings(ctx, attempt.VaultID)
+		settings, err = worker.vaultRepo.WithTx(tx).GetSettings(ctx, attempt.VaultID)
 		if err != nil {
 			return err
 		}
@@ -137,7 +137,7 @@ func (worker *EvaluationWorker) commitEvaluation(
 		seed := hashSeed(attempt.ID, concept.ID)
 		nextMemoryState, info := scheduler.Next(memoryBefore, fsrs.Rating(evaluationResult.Rating), now, seed)
 
-		reviewLogID := worker.svc.idGen.NewID()
+		reviewLogID := worker.idGen.NewID()
 		reviewLog := &practice.ReviewLog{
 			ID:               reviewLogID,
 			ConceptID:        concept.ID,
@@ -156,7 +156,7 @@ func (worker *EvaluationWorker) commitEvaluation(
 			ParamsVersion:    settings.FsrsVersion,
 		}
 
-		conceptResultID := worker.svc.idGen.NewID()
+		conceptResultID := worker.idGen.NewID()
 		conceptResult := &practice.ConceptResult{
 			ID:                conceptResultID,
 			EvaluationID:      evalID,
@@ -192,18 +192,18 @@ func (worker *EvaluationWorker) commitEvaluation(
 		if err := attempts.UpdateAttemptState(ctx, attempt.ID, string(model.PipeEvaluated), nil); err != nil {
 			return fmt.Errorf("updating attempt state: %w", err)
 		}
-		if worker.svc.jobQueue != nil {
-			if err := worker.svc.jobQueue.EnqueueTx(ctx, worker.svc.jobQueue.Repo.WithTx(tx), "generate_questions", model.JobPriorityBackground, map[string]string{"concept_id": concept.ID}, "genq:"+concept.ID+":"+attempt.ID, 0); err != nil {
+		if worker.jobQueue != nil {
+			if err := worker.jobQueue.EnqueueTx(ctx, worker.jobQueue.Repo.WithTx(tx), "generate_questions", model.JobPriorityBackground, map[string]string{"concept_id": concept.ID}, "genq:"+concept.ID+":"+attempt.ID, 0); err != nil {
 				return err
 			}
 		}
-		return markDomainCommitted(ctx, system.NewJobRepo(worker.svc.evalRepo.DB()).WithTx(tx))
+		return markDomainCommitted(ctx, system.NewJobRepo(worker.evalRepo.DB()).WithTx(tx))
 	})
 	if err != nil {
 		return err
 	}
-	if worker.svc.jobQueue != nil {
-		worker.svc.jobQueue.Notify()
+	if worker.jobQueue != nil {
+		worker.jobQueue.Notify()
 	}
 
 	return nil

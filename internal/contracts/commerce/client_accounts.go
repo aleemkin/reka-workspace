@@ -73,12 +73,8 @@ func (client *Client) Adjust(ctx context.Context, tenant string, idempotencyKey 
 	return nil
 }
 
-func (client *Client) ReserveHold(ctx context.Context, tenant string, logicalID string, tariff string) (Hold, error) {
-	return client.ReserveTaskHold(ctx, tenant, logicalID, tariff, client.cfg.MaxCallNeurons)
-}
-
-// ReserveTaskHold reserves a task ceiling before receiving audio or queuing work.
-func (client *Client) ReserveTaskHold(ctx context.Context, tenant, logicalID, tariff string, neurons int64) (Hold, error) {
+// ReserveHold reserves a task ceiling before receiving audio or queuing work.
+func (client *Client) ReserveHold(ctx context.Context, tenant, logicalID, tariff string, neurons int64) (Hold, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	reply, err := client.rpc.ReserveHold(ctx, &pb.ReserveHoldRequest{Tenant: tenant, LogicalId: logicalID, Tariff: tariff, NeuronCeiling: neurons})

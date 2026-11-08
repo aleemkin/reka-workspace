@@ -12,7 +12,7 @@ func TestPracticeService(t *testing.T) {
 
 	fixture := testkit.NewLearning(t, testdb.Open(t)).BuildVault()
 	ctx, vaultID, repositories := fixture.Context, fixture.Vault.ID, fixture.Store
-	practiceSvc := practice.NewService(repositories.Practice(), repositories.Questions(), repositories.Attempts(), repositories.Vaults(), repositories.ReviewLogs())
+	practiceSvc := practice.NewService(repositories)
 
 	// Summary on empty vault
 	summary, err := practiceSvc.GetSummary(ctx, vaultID)

@@ -40,10 +40,7 @@ func (s *Service) SubmitAudio(ctx context.Context, attemptID string, audioBytes 
 	duration := res.SpeechMS
 	size := len(audioBytes)
 	err = s.attemptRepo.DB().WriteTx(ctx, func(tx *sql.Tx) error {
-		bound := db.Bind(tx)
-		query := `SELECT id FROM vaults WHERE id=? FOR UPDATE`
-		var id string
-		if err := bound.QueryRowContext(ctx, query, original.VaultID).Scan(&id); err != nil {
+		if err := db.LockVault(ctx, tx, original.VaultID); err != nil {
 			return err
 		}
 		attempts := s.attemptRepo.WithTx(tx)
@@ -66,7 +63,7 @@ func (s *Service) SubmitAudio(ctx context.Context, attemptID string, audioBytes 
 		}
 		if hold := jobs.AudioHold(ctx); hold != "" && s.jobQueue.Commerce != nil {
 			var jobID string
-			if err := bound.QueryRowContext(ctx, `SELECT id FROM jobs WHERE dedupe_key=?`, fmt.Sprintf("eval:%s:%d", attemptID, original.Rev)).Scan(&jobID); err != nil {
+			if err := db.Bind(tx).QueryRowContext(ctx, `SELECT id FROM jobs WHERE dedupe_key=?`, fmt.Sprintf("eval:%s:%d", attemptID, original.Rev)).Scan(&jobID); err != nil {
 				return err
 			}
 			principal, _ := identity.Require(ctx)
@@ -99,7 +96,7 @@ func (s *Service) ReserveAudio(ctx context.Context, attemptID string, engine *co
 	if err != nil && engine.Mode() == commerce.ModeEnforced {
 		return ctx, func() {}, err
 	}
-	hold, err := engine.ReserveTaskHold(admissionCtx, principal.UserID, fmt.Sprintf("audio:%s:%d:%s", attemptID, a.Rev, s.idGen.NewID()), rate.Version, engine.Config().TaskNeuronCeilings.For("evaluate_attempt"))
+	hold, err := engine.ReserveHold(admissionCtx, principal.UserID, fmt.Sprintf("audio:%s:%d:%s", attemptID, a.Rev, s.idGen.NewID()), rate.Version, engine.Config().TaskNeuronCeilings.For("evaluate_attempt"))
 	if err != nil {
 		return ctx, func() {}, err
 	}

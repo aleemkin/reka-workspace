@@ -30,7 +30,6 @@ spec:
           env:
             {{- include "reka.identityEnv" $c | nindent 12 }}
             {{- include "reka.coreEnv" . | nindent 12 }}
-            - { name: DATA_DIR, value: /data }
             - { name: WORKER_INTERACTIVE, value: {{ .Values.core.workers.interactive | quote }} }
             - { name: WORKER_BACKGROUND, value: {{ .Values.core.workers.background | quote }} }
             - { name: WORKER_MAINTENANCE, value: {{ .Values.core.workers.maintenance | quote }} }
@@ -44,13 +43,10 @@ spec:
           {{- include "reka.probes" $c | nindent 10 }}
           volumeMounts:
             {{- include "reka.identityMounts" $c | nindent 12 }}
-            - { name: data, mountPath: /data }
             - { name: postgres-ca, mountPath: /etc/postgres-ca, readOnly: true }
             {{- include "reka.telemetryMounts" . | nindent 12 }}
       volumes:
         {{- include "reka.identityVolumes" $c | nindent 8 }}
-        - name: data
-          emptyDir: { sizeLimit: 512Mi }
         - name: postgres-ca
           secret:
             secretName: reka-database

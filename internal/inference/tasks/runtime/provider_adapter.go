@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/aleemkin/reka/internal/contracts/invocation"
 	"github.com/aleemkin/reka/internal/inference/provider"
 )
 
@@ -25,7 +26,7 @@ func (a Adapter) GenerateJSON(ctx context.Context, r JSONRequest) ([]byte, Usage
 	defer cancel()
 	start := time.Now()
 	out, err := a.Provider.GenerateContent(ctx, provider.GenerateRequest{
-		Identity: provider.Identity{TenantID: r.TenantID, OperationID: r.OperationID, JobID: r.JobID, Purpose: r.Purpose, TariffVersion: r.TariffVersion, LogicalCallID: r.LogicalCallID, ClaimToken: r.ClaimToken, HoldID: r.HoldID, Pool: r.Pool},
+		Identity: invocation.Identity{TenantID: r.TenantID, OperationID: r.OperationID, JobID: r.JobID, Purpose: r.Purpose, TariffVersion: r.TariffVersion, LogicalCallID: r.LogicalCallID, ClaimToken: r.ClaimToken, HoldID: r.HoldID, Pool: r.Pool},
 		Model:    r.Model, SystemInstruction: r.System, Prompt: r.User, Temperature: float32(r.Temperature), MaxTokens: r.MaxOutputTokens,
 	})
 	if err != nil {

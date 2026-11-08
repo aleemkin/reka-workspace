@@ -15,7 +15,7 @@ func TestContinuousQuestioningRespectsCooldown(t *testing.T) {
 	for range 2 {
 		testkit.NewLearning(t, database).InVault(vaultID).BuildQuestion()
 	}
-	svc := practice.NewService(repositories.Practice(), repositories.Questions(), repositories.Attempts(), repositories.Vaults(), repositories.ReviewLogs())
+	svc := practice.NewService(repositories)
 
 	// Fetch continuously without answering: every served concept enters cooldown.
 	concepts, attempts := map[string]bool{}, map[string]bool{}

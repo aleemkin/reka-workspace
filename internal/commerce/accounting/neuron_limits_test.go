@@ -34,15 +34,15 @@ func TestTaskCeilingsAndHoldAdmission(t *testing.T) {
 			}
 		})
 	}
-	hold, err := e.ReserveTaskHold(ctx, "owner", "audio", "v1", 300)
+	hold, err := e.ReserveHold(ctx, "owner", "audio", "v1", 300)
 	if err != nil || hold.AmountUnits != 300*testRate().PaisePerMillionNeurons {
 		t.Fatalf("hold=%+v %v", hold, err)
 	}
-	same, err := e.ReserveTaskHold(ctx, "owner", "audio", "v1", 300)
+	same, err := e.ReserveHold(ctx, "owner", "audio", "v1", 300)
 	if err != nil || same.ID != hold.ID {
 		t.Fatal("hold not idempotent", err)
 	}
-	if _, err = e.ReserveTaskHold(ctx, "owner", "audio", "v1", 200); !errors.Is(err, ErrConflict) {
+	if _, err = e.ReserveHold(ctx, "owner", "audio", "v1", 200); !errors.Is(err, ErrConflict) {
 		t.Fatal("conflicting hold replay", err)
 	}
 	if err = e.ReleaseHold(ctx, "owner", hold.ID); err != nil {

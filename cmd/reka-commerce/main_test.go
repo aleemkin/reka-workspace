@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net"
 	"testing"
@@ -86,7 +85,7 @@ func TestWorkersAIAdmissionAndBillingStayAtomicAcrossRPC(t *testing.T) {
 	if err != nil || account != "primary" {
 		t.Fatalf("funded call blocked: %q %v", account, err)
 	}
-	response, _ := json.Marshal(invocation.GenerateResponse{Content: `{"valid":true}`, Neurons: 120})
+	response := []byte(`{"content":"opaque provider checkpoint","neurons":120}`)
 	usage := api.UsageReport{Known: true, InputTokens: 10, OutputTokens: 3, Neurons: 120, ActualModel: reservation.Model, Response: response}
 	for range 2 {
 		if err = client.WorkersAISettle(ctx, reservation.ID, "success", usage); err != nil {

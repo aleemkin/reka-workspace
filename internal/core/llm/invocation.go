@@ -7,31 +7,12 @@ import (
 	"github.com/aleemkin/reka/internal/contracts/learning"
 )
 
-type invocationKey struct{}
-type invocationIdentity struct {
-	tenantID, operationID, jobID            string
-	tariffVersion, claimToken, holdID, pool string
-}
-
-// WithInvocation attributes learning tasks
-// to the authenticated owner and durable operation.
-func WithInvocation(ctx context.Context, tenantID, operationID, jobID string) context.Context {
-	return context.WithValue(ctx, invocationKey{}, invocationIdentity{tenantID: tenantID, operationID: operationID, jobID: jobID})
-}
-
 // TaskIdentity returns the accounting identity for a learning task. Inference
 // chooses the model and assigns logical call IDs to each generation attempt.
 func TaskIdentity(ctx context.Context, purpose string) invocation.Identity {
-	v, _ := ctx.Value(invocationKey{}).(invocationIdentity)
-	return invocation.Identity{Purpose: purpose, TenantID: v.tenantID,
-		OperationID: v.operationID, JobID: v.jobID, TariffVersion: v.tariffVersion,
-		ClaimToken: v.claimToken, HoldID: v.holdID, Pool: v.pool}
-}
-
-func WithCommercialInvocation(ctx context.Context, tariff, claim, hold, pool string) context.Context {
-	v, _ := ctx.Value(invocationKey{}).(invocationIdentity)
-	v.tariffVersion, v.claimToken, v.holdID, v.pool = tariff, claim, hold, pool
-	return context.WithValue(ctx, invocationKey{}, v)
+	identity, _ := invocation.FromContext(ctx)
+	identity.Purpose = purpose
+	return identity
 }
 
 type taskVersionKey struct{}

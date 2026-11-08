@@ -1,4 +1,4 @@
-// Package envconfig provides type-safe environment variable lookup with alias support and default fallbacks.
+// Package envconfig provides type-safe environment variable lookup with default fallbacks.
 package envconfig
 
 import (
@@ -6,17 +6,10 @@ import (
 	"strings"
 )
 
-// String returns the trimmed value of the first non-empty environment variable
-// among key and optional aliases. If none are set or non-empty, returns fallback.
-func String(key string, fallback string, aliases ...string) string {
-	keys := append([]string{key}, aliases...)
-	for _, k := range keys {
-		if val, ok := os.LookupEnv(k); ok {
-			trimmed := strings.TrimSpace(val)
-			if trimmed != "" {
-				return trimmed
-			}
-		}
+// String returns a trimmed environment value, or fallback when it is empty.
+func String(key, fallback string) string {
+	if value := strings.TrimSpace(os.Getenv(key)); value != "" {
+		return value
 	}
 	return fallback
 }

@@ -7,7 +7,7 @@
 | Note revision | An immutable content snapshot with raw/semantic hashes and extraction state. | [revision repository](../internal/core/store/knowledge/note_revisions.go) |
 | Concept | An atomic testable knowledge element extracted from a note. Concept versions preserve the statements used for questions and grading. | [cognitive types](../internal/core/store/cognitive/types.go) |
 | Question | A learner-facing retrieval question with an expected answer and weighted rubric, stored as immutable versions. | [curriculum types](../internal/core/store/curriculum/types.go) |
-| LLM prompt | System/user instructions sent to a model. `PromptVersion` records the instruction version used for generation or judging; it is distinct from `QuestionVersion`. | [Inference tasks](../internal/inference/tasks/tasks.go) |
+| LLM prompt | System/user instructions sent to a model. `PromptVersion` records the instruction version used for generation or judging; it is distinct from `QuestionVersion`. | [Inference tasks](../internal/inference/tasks) |
 | Attempt | One learner response to a particular question version, including transcript, confidence and pipeline state. | [practice types](../internal/core/store/practice/types.go) |
 | Evaluation | Rubric evidence from the semantic judge plus Core's deterministic grade, feedback and scheduling effect. | [grading policy](../internal/core/domain/evaluation/policy.go) |
 | Review log | Immutable before/after scheduling evidence used for audit and deterministic replay. | [review logs](../internal/core/store/practice/review_logs.go) |

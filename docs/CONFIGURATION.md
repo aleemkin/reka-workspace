@@ -29,7 +29,10 @@ variables yourself (see `.env.example`).
 
 ### Accounts
 
-Inference reads the account pool from the file named by `WORKERS_AI_ACCOUNTS_FILE`, a JSON array:
+`WORKERS_AI_ACCOUNTS_FILE` names the account pool. For local processes, point it
+at `.secrets/secrets.yaml`; accounts come from `secrets.workersAIAccounts`, the
+same source used by Helm. The chart mounts service-specific JSON arrays in
+production, omitting API tokens from Commerce:
 
 ```json
 [
@@ -95,7 +98,7 @@ change the routing.
 | `NATIVE_CLIENTS` | `[]` | JSON list of native OAuth clients and their redirect URIs |
 | `WORKER_INTERACTIVE`, `WORKER_BACKGROUND`, `WORKER_MAINTENANCE` | `4`, `2`, `1` | Worker pool sizes per priority |
 | `AUDIO_CONCURRENCY`, `AUDIO_PER_TENANT`, `AUDIO_MAX_BYTES` | `2`, `1`, 32 MiB | Fleet-wide and per-user audio limits |
-| `DATA_DIR`, `FFMPEG_PATH`, `SERVER_ID` | `/var/lib/reka`, `ffmpeg`, random | Scratch directory, FFmpeg binary, server identity |
+| `SERVER_ID` | random | Server process identity |
 
 ### reka-inference
 
