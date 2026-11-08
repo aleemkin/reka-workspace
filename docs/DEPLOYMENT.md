@@ -97,6 +97,11 @@ helm install reka deploy/helm/reka -n reka \
   -f .secrets/values.yaml -f .secrets/secrets.yaml
 ```
 
+Do not pass `--wait` on the first install. The backup status volume is bound
+only when the first backup Job runs (see [Backups and recovery](#backups-and-recovery)),
+and Helm would wait for it until it times out. Watch the rollout with `kubectl`
+instead. Once the first backup has run, `--wait` works for later upgrades.
+
 Before any workload starts, a hook Job (`reka-migrate`) applies the Core and
 Commerce schemas and activates the database. During first install, the hook
 resolves the database TLS hostname directly to `database.host`, so it does not

@@ -16,7 +16,7 @@ spec:
 apiVersion: batch/v1
 kind: CronJob
 metadata:
-  name: reka-{{ $action }}
+  name: {{ ternary "reka-backup-init" (printf "reka-%s" $action) (eq $action "init") }}
   labels: {{- include "reka.labels" $c | nindent 4 }}
 spec:
   schedule: {{ $schedule | quote }}
