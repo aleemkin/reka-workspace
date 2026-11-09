@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Signed in · Reka</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root { color-scheme: light dark; --canvas: #f6f5ef; --sheet: #fffef9; --ink: #252c25; --muted: #586257; --line: #d6d9cb; --accent: #33583e; --on-accent: #fffef5; }
+    @media (prefers-color-scheme: dark) { :root { --canvas: #0c100e; --sheet: #161c17; --ink: #edf0e6; --muted: #b8c4b6; --line: #354033; --accent: #b8d4ad; --on-accent: #18251b; } }
+    body { margin: 0; padding: clamp(16px,5vw,52px); min-height: 100vh; display: grid; place-items: center; background: var(--canvas); color: var(--ink); font: 16px/1.55 system-ui,sans-serif; }
+    main { background: var(--sheet); width: min(100%,32rem); padding: clamp(24px,5vw,46px); border: 1px solid var(--line); border-top: 4px solid var(--accent); border-radius: 14px; overflow-wrap: anywhere; }
+    .brand { font: 600 26px Georgia,serif; letter-spacing: -.06em; color: var(--accent); }
+    h1 { margin: 34px 0 10px; font: 400 clamp(34px,5vw,48px)/1.1 Georgia,serif; letter-spacing: -.04em; }
+    p { margin: 8px 0; }
+    small, .help { color: var(--muted); }
+    details { border-block: 1px solid var(--line); margin: 24px 0; padding: 12px 0; }
+    summary { cursor: pointer; }
+    code { display: block; margin-top: 12px; padding: 12px; background: var(--canvas); user-select: all; font-size: .9rem; }
+    button { border: 0; background: var(--accent); color: var(--on-accent); min-height: 44px; padding: 10px 16px; border-radius: 8px; font: 600 .9rem system-ui,sans-serif; cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="brand">Reka</div>
+    <h1>You’re signed in.</h1>
+    <p>{{if .Name}}{{.Name}} · {{end}}{{.Email}}</p>
+    <p class="help">Use your access token to connect an API client.</p>
+    <details id="details"><summary>Show access token</summary><code id="token">{{.Token}}</code></details>
+    <button type="button" id="copy">Copy Bearer Token</button>
+    <p role="status" id="status"></p>
+    <small>To connect Obsidian, open Settings → Reka and sign in from your vault.</small>
+  </main>
+  <script>
+    document.getElementById('copy').addEventListener('click', async () => {
+      const status = document.getElementById('status');
+      try {
+        await navigator.clipboard.writeText(document.getElementById('token').textContent);
+        status.textContent = 'Access token copied.';
+      } catch {
+        document.getElementById('details').open = true;
+        status.textContent = 'Select and copy the token above.';
+      }
+    });
+  </script>
+</body>
+</html>
