@@ -117,6 +117,11 @@ backup:
   watchdogSchedule: "15 * * * *"
   workSpace: 4Gi
 
+# Operational health check (failing Workers AI calls, exhausted accounts,
+# dead, blocked or stalled jobs). Findings are posted to secrets.backup.alertUrl.
+health:
+  schedule: "5 * * * *"
+
 # Issue service certificates with cert-manager (must be installed).
 certManager:
   # Validity and renewal of workload certificates.

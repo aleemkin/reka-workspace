@@ -1,0 +1,52 @@
+{{- /* Hourly operational health check; alerts go to secrets.backup.alertUrl. */}}
+{{- $c := dict "root" . "component" "health" -}}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: reka-health
+  labels: {{- include "reka.labels" $c | nindent 4 }}
+spec:
+  schedule: {{ .Values.health.schedule | quote }}
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 300
+      template:
+        metadata:
+          labels: {{- include "reka.labels" $c | nindent 12 }}
+        spec:
+          {{- include "reka.podSecurity" $c | nindent 10 }}
+          restartPolicy: Never
+          containers:
+            - name: health
+              image: {{ .Values.images.core }}
+              args: ["health"]
+              env:
+                - { name: PGSSLROOTCERT, value: /etc/postgres-ca/ca.crt }
+                - { name: ALERT_WEBHOOK_FILE, value: /etc/alert/alert-url }
+                - { name: SERVICE_INSTANCE_ID, value: {{ .Values.backup.instanceId | quote }} }
+              envFrom: [{ secretRef: { name: reka-database } }]
+              {{- include "reka.containerSecurity" $c | nindent 14 }}
+              resources:
+                requests: { cpu: 10m, memory: 32Mi }
+                limits: { cpu: 200m, memory: 128Mi }
+              volumeMounts:
+                - { name: postgres-ca, mountPath: /etc/postgres-ca, readOnly: true }
+                - { name: alert, mountPath: /etc/alert, readOnly: true }
+          volumes:
+            - name: postgres-ca
+              secret:
+                secretName: reka-database
+                defaultMode: 0440
+                items: [{ key: ca.crt, path: ca.crt }]
+            - name: alert
+              secret:
+                secretName: reka-backup
+                defaultMode: 0440
+                optional: true
+                items: [{ key: alert-url, path: alert-url }]

@@ -166,9 +166,19 @@ func decodeCheckpoint(call *commerce.Call) (*provider.GenerateResponse, error) {
 	return &result, nil
 }
 
-// estimate bounds the call's neurons. Input bytes bound input tokens.
+// expectedOutputTokens caps the output counted when reserving account capacity.
+// Answers are far shorter than their limits (an extraction of a 500-word note
+// uses about 2,000 of its 16,384 tokens); counting the whole limit would make
+// a modest daily neuron limit refuse every extraction. Settlement records the
+// neurons Cloudflare reports, and customer funds are held at the job's neuron
+// ceiling, so this estimate only steers account selection.
+const expectedOutputTokens = 4096
+
+// estimate approximates the call's neurons: about three bytes per input token,
+// and output up to expectedOutputTokens.
 func (g *Generator) estimate(request provider.GenerateRequest) int64 {
-	tokens := float64(len(request.SystemInstruction) + len(request.Prompt) + request.MaxTokens)
+	input := float64(len(request.SystemInstruction)+len(request.Prompt)) / 3
+	tokens := input + float64(min(request.MaxTokens, expectedOutputTokens))
 	return max(int64(math.Ceil(tokens*g.neuronsPerToken)), 1)
 }
 

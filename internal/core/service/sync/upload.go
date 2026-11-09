@@ -3,7 +3,6 @@ package sync
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/aleemkin/reka/internal/contracts/learning"
 	"github.com/aleemkin/reka/internal/core/domain/model"
@@ -252,7 +251,7 @@ func (s *Service) commitNoteRevisionAndJob(
 		return NoteUploadResult{Status: "failed", Path: item.Path, Error: "failed to persist note"}
 	}
 	payload := ExtractNoteJobPayload{NoteID: note.ID, RevisionID: revID, VaultID: vaultID}
-	if err := s.jobQueue.EnqueueTx(ctx, s.jobQueue.Repo.WithTx(s.tx), "extract_note", model.JobPriorityBackground, payload, fmt.Sprintf("extract:%s:%s", note.ID, revID), 10*time.Second); err != nil {
+	if err := s.jobQueue.EnqueueTx(ctx, s.jobQueue.Repo.WithTx(s.tx), "extract_note", model.JobPriorityBackground, payload, fmt.Sprintf("extract:%s:%s", note.ID, revID), ExtractionQuietPeriod); err != nil {
 		return NoteUploadResult{Status: "failed", Path: item.Path, Error: "failed to persist note"}
 	}
 

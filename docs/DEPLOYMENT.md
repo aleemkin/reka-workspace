@@ -128,6 +128,7 @@ callback URLs.
 | `reka-tunnel` | cloudflared, routing the hostname to the api with verified TLS |
 | `reka-migrate` | Pre-install and pre-upgrade schema migration and activation |
 | `reka-backup`, `reka-restore-check`, `reka-watchdog`, `reka-backup-init` | Backup CronJobs (init is suspended; run it once) |
+| `reka-health` | Hourly operational check that alerts to `secrets.backup.alertUrl` (see [Observability](OBSERVABILITY.md#alerts)) |
 | `reka-ca` and per-service Certificates | cert-manager CA and mTLS identities, renewed automatically |
 | `reka-postgres` | Service and EndpointSlice pointing at the external database |
 | NetworkPolicies | Default deny, plus only the required paths |

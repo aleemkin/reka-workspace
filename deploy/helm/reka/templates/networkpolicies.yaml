@@ -20,6 +20,7 @@ spec:
   (list "tunnel" (list) (list (list "api" 8443)) false true)
   (list "backup" (list) (list) true true)
   (list "migrate" (list) (list) true false)
+  (list "health" (list) (list) true true)
 }}
 {{- range $rules }}
 {{- $component := index . 0 }}

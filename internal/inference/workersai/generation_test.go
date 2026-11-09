@@ -69,7 +69,7 @@ func TestGenerateSettlesReportedNeurons(t *testing.T) {
 		t.Fatalf("unexpected response: %+v", out)
 	}
 	r := admission.reserved[0]
-	if r.Task != "extract_note" || r.EstimatedNeurons != int64((len("system")+len("note")+1000)*400/1000) {
+	if r.Task != "extract_note" || r.EstimatedNeurons != 402 /* ceil((10 bytes / 3 + 1000 tokens) × 0.4) */ {
 		t.Fatalf("unexpected reservation: %+v", r)
 	}
 	if admission.settled[r.ID] != "success" || admission.usage[r.ID].Neurons != 462 || !admission.usage[r.ID].Known {

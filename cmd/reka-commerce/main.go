@@ -113,8 +113,10 @@ func run() error {
 	probeErrs := probes.Go(ctx, database.PingContext)
 	maintenanceCtx, stopMaintenance := context.WithCancel(context.Background())
 	maintenanceDone := make(chan struct{})
+	expiryDone := make(chan struct{})
 	go func() { defer close(maintenanceDone); payments.Run(maintenanceCtx) }()
-	defer func() { stopMaintenance(); <-maintenanceDone }()
+	go func() { defer close(expiryDone); ledger.RunExpiry(maintenanceCtx) }()
+	defer func() { stopMaintenance(); <-maintenanceDone; <-expiryDone }()
 	address := os.Getenv("RPC_LISTEN")
 	if address == "" {
 		address = ":9093"

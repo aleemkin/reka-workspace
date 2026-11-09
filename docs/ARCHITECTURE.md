@@ -117,8 +117,9 @@ If an account answers with an authentication error, a rate limit, a capacity
 error, a daily-quota error or a server error, inference reports it. Commerce
 then skips that account until a cooldown ends, and the call moves to the next
 account. Bad requests and model timeouts (`408`) do not move accounts. A request
-whose outcome is unknown keeps its reservation and is never repeated
-automatically. When no account is available, the job is deferred without using
+whose outcome is unknown, because a pod restarted or the connection dropped
+mid-call, keeps its reservation and blocks a repeat; after 10 minutes commerce
+settles it as failed, so the job can retry. When no account is available, the job is deferred without using
 an attempt. Timeouts and server errors were paid calls, so they use the job's
 retry budget (see [Learning](LEARNING.md#reliability-and-versions)).
 

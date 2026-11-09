@@ -24,11 +24,15 @@ func TestChartRejectsInvalidConfiguration(t *testing.T) {
 		{"task ceiling", "billing.taskNeuronCeilings.judge", "20001", "exceeds billing.maxCallNeurons"},
 		{"autoscaling minimum", "autoscaling.maxReplicas.api", "1", "below its minimum"},
 		{"memory", "memory.api.request", "4096", "exceeds its limit"},
+		{"enforced billing without rates", "billing.mode", "enforced", "requires at least one billing.rates entry"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			args := []string{"template", "reka", ".", "-n", "reka", "-f", "ci/base.yaml", "--set", tc.key + "=" + tc.value}
-			if tc.name == "autoscaling minimum" {
+			switch tc.name {
+			case "autoscaling minimum":
 				args = append(args, "--set", "autoscaling.enabled=true", "--set", "replicas.api=2")
+			case "enforced billing without rates":
+				args = append(args, "--set-json", "billing.rates=[]")
 			}
 			out, err := helm(t, args...)
 			if err == nil || !strings.Contains(out, tc.want) {

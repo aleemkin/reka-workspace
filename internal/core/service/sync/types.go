@@ -1,5 +1,7 @@
 package sync
 
+import "time"
+
 // ManifestNote describes a client-side note entry in a sync manifest.
 type ManifestNote struct {
 	Path     string `json:"path"`               // Relative file path within the note vault
@@ -41,6 +43,12 @@ type NoteUploadResult struct {
 	RevisionID string `json:"revision_id,omitempty"` // ID of newly created revision
 	Error      string `json:"error,omitempty"`       // Error message if processing failed
 }
+
+// ExtractionQuietPeriod delays extraction of an uploaded revision. Clients
+// publish while a note is being written; a revision replaced within this
+// window is skipped before any model call, so only a note that has stopped
+// changing is extracted and paid for.
+const ExtractionQuietPeriod = 2 * time.Minute
 
 // ExtractNoteJobPayload is the JSON payload for the asynchronous `extract_note` job.
 type ExtractNoteJobPayload struct {

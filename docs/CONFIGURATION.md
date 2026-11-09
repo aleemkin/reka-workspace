@@ -20,6 +20,7 @@ variables yourself (see `.env.example`).
 | `billing.*` | Billing mode, merchant name, per-call neuron ceiling, top-up bounds, rate cards |
 | `workersAI.*` | Model per task, neuron estimates, speech concurrency |
 | `backup.*` | Instance ID and schedules |
+| `health.schedule` | When the operational health check runs (alerts go to `secrets.backup.alertUrl`) |
 | `observability.*` | `none`, `local` or `cloud` telemetry (see [Observability](OBSERVABILITY.md)) |
 | `certManager.*` | Certificate lifetime and renewal window |
 | `networkPolicies.*` | Enable default-deny policies |
@@ -65,9 +66,10 @@ In Helm, set the list as `secrets.workersAIAccounts`.
 | `WORKERS_AI_SPEECH_NEURONS_PER_MINUTE` | `workersAI.speechNeuronsPerMinute` | `47` |
 | `SPEECH_CONCURRENCY` | `workersAI.speechConcurrency` | `2` |
 
-The neuron estimate is an upper bound used only to reserve account capacity and
-customer funds before a language-model call: (prompt bytes + output token
-limit) × the rate. Settlement uses the neurons Cloudflare reports. Speech uses
+The neuron estimate reserves account capacity before a language-model call:
+(prompt bytes ÷ 3 + the output limit, capped at 4,096 tokens) × the rate. It
+steers account selection and daily neuron limits; customer funds are held at
+the job's neuron ceiling. Settlement uses the neurons Cloudflare reports. Speech uses
 the per-minute rate for both reservation and settlement. Reasoning models
 think by default; listed models are asked not to, because a long extraction with
 reasoning can exceed Workers AI's request time limit (about 120 seconds for some

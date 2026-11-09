@@ -5,6 +5,7 @@
 //	reka-core serve     run both in one process (local development)
 //	reka-core migrate   apply the Core database schema
 //	reka-core token     manage personal access tokens
+//	reka-core health    check for operational failures and alert
 package main
 
 import (
@@ -18,7 +19,7 @@ import (
 
 var version = "v0.0.1"
 
-const usage = "usage: reka-core <api|worker|serve|migrate|token> [flags]"
+const usage = "usage: reka-core <api|worker|serve|migrate|token|health> [flags]"
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -42,6 +43,8 @@ func run(args []string) error {
 		return runMigrate(args[1:])
 	case "token":
 		return runTokenCommand(args[1:])
+	case "health":
+		return runHealth(args[1:])
 	}
 	return fmt.Errorf("unknown command %q; %s", args[0], usage)
 }

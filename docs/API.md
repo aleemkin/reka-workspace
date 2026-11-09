@@ -70,7 +70,7 @@ Success returns `{token, token_type:"Bearer", expires_in:86400, user}`. Invalid 
 | GET | `/api/v1/vaults/{id}` | Vault and learning settings. |
 | PATCH | `/api/v1/vaults/{id}/settings` | Patch learning settings. |
 | POST | `/api/v1/vaults/{id}/sync/manifest` | Compare vault-relative paths and hashes. |
-| POST | `/api/v1/vaults/{id}/sync/notes` | Ingest note content and atomically enqueue extraction. |
+| POST | `/api/v1/vaults/{id}/sync/notes` | Ingest note content and atomically enqueue extraction, which runs once the note has been unchanged for two minutes. |
 | GET | `/api/v1/vaults/{id}/notes` | Cursor-paginated notes; `lifecycle=active` by default, or `archived`, `excluded`, `all`; maximum 200 per page. |
 | GET | `/api/v1/notes/{id}/content` | Current original UTF-8 content and revision metadata; ownership required, no-store. |
 | GET | `/api/v1/vaults/{id}/concepts` | Current active concept definitions, source paths/anchors/terms and learning schedules; `limit` up to 200, `cursor`, `next_cursor`. |

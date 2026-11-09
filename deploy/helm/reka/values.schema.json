@@ -765,6 +765,19 @@
         "tunnelCredentials",
         "workersAIAccounts"
       ]
+    },
+    "health": {
+      "type": "object",
+      "properties": {
+        "schedule": {
+          "type": "string",
+          "minLength": 9
+        }
+      },
+      "required": [
+        "schedule"
+      ],
+      "additionalProperties": false
     }
   }
 }
