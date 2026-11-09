@@ -30,9 +30,10 @@ const maxResponseBytes = 4 << 20
 // Client sends authenticated requests to the configured accounts. It is safe
 // for concurrent use and never logs request or response bodies.
 type Client struct {
-	accounts map[string]pool.Account
-	baseURL  string
-	http     *http.Client
+	accounts   map[string]pool.Account
+	baseURL    string
+	http       *http.Client
+	noThinking map[string]bool
 }
 
 // NewClient returns a client for accounts that carry API tokens.
@@ -58,6 +59,16 @@ func NewClient(accounts []pool.Account, baseURL string) (*Client, error) {
 		return nil, errors.New("at least one Workers AI account is required")
 	}
 	return c, nil
+}
+
+// DisableThinking turns off extended reasoning for the given models. Reasoning
+// models otherwise think by default and can exceed Workers AI's request time
+// limit. Call it before the client is used.
+func (c *Client) DisableThinking(models ...string) {
+	c.noThinking = map[string]bool{}
+	for _, model := range models {
+		c.noThinking[model] = true
+	}
 }
 
 // Accounts returns the number of configured accounts.
@@ -225,6 +236,9 @@ func (c *Client) Chat(ctx context.Context, account string, r ChatRequest) (*Chat
 		"max_tokens":      r.MaxTokens,
 		"stream":          false,
 		"response_format": map[string]string{"type": "json_object"},
+	}
+	if c.noThinking[r.Model] {
+		payload["chat_template_kwargs"] = map[string]bool{"enable_thinking": false}
 	}
 	var envelope struct {
 		Model   string `json:"model"`

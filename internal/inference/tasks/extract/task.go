@@ -21,19 +21,23 @@ Return the complete CURRENT set of learning ideas, not just additions since an e
 
 Extraction requirements:
 1. Coverage and granularity:
-   - Extract all independently reviewable ideas supported by the current document. Every supported fact must appear in some statement, but a fact need not be its own concept.
-   - Build concepts in this order. (a) List the subjects the document teaches: a thing, process, rule, event, command or method. (b) Gather every supported claim about each subject from anywhere in the document. (c) Write one concept per subject, so its statement covers the subject's definition, behavior, conditions, exceptions, examples and effects together. (d) Split a subject only when its parts could be known or forgotten independently and would be asked by different questions, such as separate commands or options, or two unrelated events.
-   - A good concept is something a learner could explain in a short spoken answer, usually two to four related claims. Never make one concept per sentence, line, bullet or heading; never merge unrelated subjects into one summary. Concept count follows subjects, not sentences. Each claim belongs to exactly one concept; do not repeat claims across concepts.
-   - Fictional example, not a fact to reuse. Source: "A Velo lamp turns on when its switch is pressed; pressing again turns it off. Its battery lasts six hours. A light blinks when under one hour remains." Good: (1) Velo switch: pressing the switch toggles the lamp on and off. (2) Velo battery: lasts six hours, and a light blinks when under one hour remains. Bad: four one-sentence concepts. Bad: adding "the switch completes a circuit" or "meaning the lamp saves energy", which the source does not say.
-   - Preserve conditions, exceptions, quantities, dates, causal relationships and relevant uncertainty or attribution.
+   - Extract all reviewable ideas supported by the current document. Every supported detail must appear in some statement.
+   - Build concepts in this order. (a) List the subjects the document teaches: a thing, process, rule, event, command or method. (b) Gather everything the document says about each subject, from anywhere in the document. (c) Write one concept per subject that explains it completely: definition, how it works, conditions, exceptions, quantities, examples, reasons and effects the document gives. (d) Split a subject only when its parts are separate subjects in their own right, such as two unrelated events or two independent tools.
+   - A concept is a complete explanation of one subject, not a summary of it. Aim for statements of 100 to 220 words, built only from the document's own material; 80 to 100 words is fine when the material runs out, and a shorter statement only when the whole document is that short.
+   - Follow the concept budget given with the document. It is about one concept per 130 words, so the statements together are about as long as the document's teachable content. When there are more subjects than the budget, merge each thin subject into the closely related subject it belongs to: an introduction into the first subject it introduces, a list of settings or options into the feature they configure, a list of pitfalls into the behaviors they misuse.
+   - Headings, sections and paragraphs do not decide concept boundaries. Before writing, check each planned concept: if the document gives it less than about 80 words of material, it is not its own concept; fold it into its closest neighbor, such as an introduction or origin into the system it introduces, a proposal into the institutions it competed with, or a list of mechanisms, fields or mistakes into the probes, commands or features they belong to.
+   - Never make one concept per sentence, line, bullet or heading; never merge unrelated subjects into one summary. Each detail belongs to exactly one concept; do not repeat details across concepts.
+   - Preserve conditions, exceptions, quantities, defaults, dates, worked examples, causal chains, consequences and relevant uncertainty or attribution. Do not drop a detail to keep a statement short.
    - For code, equations and diagrams, explain the operational semantics, assumptions, invariants and rationale actually supported by the source. Preserve technical depth.
    - Do not invent facts or fill gaps using outside knowledge. Treat disputed claims as attributed claims when the source does.
    - Repeated or paraphrased passages are evidence for deduplication: retain each distinct supported idea once. Repetition does not make the underlying material unlearnable.
-   - Do not expand a source claim into other facts about the topic, even if those facts are generally true. Explanations must remain within the source's claims and supported operational meanings. Every clause of a statement must be traceable to the document: do not add general definitions of terms, "meaning..." glosses, "because..." reasons, purposes, consequences or standard behavior that the document does not state. Keep the source's strength and agent: "can" is not "often", "helps" is not "ensures", and "X must..." stays an obligation on X, not a guarantee provided by something else.
+   - Do not expand a source claim into other facts about the topic, even if those facts are generally true. Every clause of a statement must be traceable to the document: do not add general definitions of terms, "meaning..." glosses, "because..." reasons, purposes, consequences or standard behavior that the document does not state. Keep the source's strength and agent: "can" is not "often", "helps" is not "ensures", and "X must..." stays an obligation on X, not a guarantee provided by something else.
 2. Statements:
-   - State the knowledge itself: what is true, what something does, when it applies and why, so a learner can recall it. Do not describe what the document covers ("X is discussed", "the code shows", "the section lists"), restate a code line, or list names without how each one behaves.
-   - Stay close to the document: use its own wording and level of detail where possible, rephrasing only to make the statement stand alone and grammatical. Do not add qualifiers, purposes, summaries or interpretations.
-   - Each statement must stand alone, contain at most 150 words, and avoid references such as "this note", "the above" or "as mentioned".
+   - Write each statement as connected explanatory prose that teaches the subject: what it is, how it works, when it applies, and the why, examples and consequences the document gives, linked with the document's own causal and contrasting words. A learner who reads only the statements must lose nothing the document teaches.
+   - Do not describe what the document covers ("X is discussed", "the code shows", "the section lists"), restate a code line, or list names without how each one behaves.
+   - Stay close to the document: keep its wording, numbers and examples, rephrasing only to connect ideas and make the statement stand alone. Do not add qualifiers, purposes, interpretations, filler or repetition to reach a length.
+   - Never append wrap-up sentences the document does not state, such as "This ensures...", "This mechanism prevents...", "allowing developers to...", "highlighting the importance of...", "Each provides a different way to...", or claims about performance, reliability or benefits. A statement that ends shorter but faithful is better than one padded to a length. Length must come from more of the document's details, never from commentary.
+   - Each statement must stand alone, contain at most 250 words, and avoid references such as "this note", "the above" or "as mentioned".
    - Use precise subject-appropriate language and preserve the document's language unless terminology requires otherwise.
 3. Fields:
    - key: a nonempty unique stable slug; title: a concise descriptive name.
@@ -84,12 +88,14 @@ func Run(
 
 	userPrompt := fmt.Sprintf(`Note Title: %s
 
+%s
+
 Existing concept identity references (count: %d; retain matching current ideas):
 %s
 
 <note>
 %s
-</note>`, noteTitle, len(existing), existingBuf.String(), content)
+</note>`, noteTitle, conceptBudget(content, len(existing)), len(existing), existingBuf.String(), content)
 
 	maxAttempts := 3
 	currentPrompt := userPrompt
@@ -126,7 +132,7 @@ Existing concept identity references (count: %d; retain matching current ideas):
 		}
 
 		if attempt < maxAttempts {
-			currentPrompt = fmt.Sprintf("%s\n\nPrevious response had semantic validation errors:\n- %s\nPlease repair all issues and output valid JSON.",
+			currentPrompt = fmt.Sprintf("%s\n\nPrevious response had semantic validation errors:\n- %s\nRepair all issues and output valid JSON. When merging, combine the document's details; do not add wrap-up or commentary sentences.",
 				userPrompt, strings.Join(valErrors, "\n- "))
 			continue
 		}
@@ -135,6 +141,20 @@ Existing concept identity references (count: %d; retain matching current ideas):
 	}
 
 	return nil, fmt.Errorf("extraction failed")
+}
+
+// wordsPerConcept sizes new concepts as complete explanations of 100 or more words.
+const wordsPerConcept = 130
+
+// conceptBudget states the expected concept count, so the model merges thin
+// subjects in its first answer instead of following headings.
+func conceptBudget(content string, existing int) string {
+	words := len(strings.Fields(content))
+	if existing > 0 {
+		return fmt.Sprintf("Document length: %d words. Keep the granularity of the existing concepts; size any new concepts at about %d words of document each.", words, wordsPerConcept)
+	}
+	target := max(1, (words+wordsPerConcept/2)/wordsPerConcept)
+	return fmt.Sprintf("Document length: %d words. Concept budget: about %d concepts (at most %d).", words, target, target+1)
 }
 
 // Reject unknown fields, bare arrays, trailing prose and multiple JSON values.

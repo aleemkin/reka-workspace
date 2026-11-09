@@ -242,3 +242,30 @@ func TestMalformedPaidResponseIsUnknownAndNotSettled(t *testing.T) {
 		})
 	}
 }
+
+func TestChatDisablesThinkingOnlyForListedModels(t *testing.T) {
+	var mu sync.Mutex
+	kwargs := map[string]any{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		mu.Lock()
+		kwargs[body["model"].(string)] = body["chat_template_kwargs"]
+		mu.Unlock()
+		_, _ = w.Write([]byte(chatOK))
+	}))
+	defer server.Close()
+	client := mustClient(t, server.URL, "a")
+	client.DisableThinking("@cf/qwen/qwen3.8-27b")
+	for _, model := range []string{"@cf/qwen/qwen3.8-27b", "@cf/google/gemma-4-26b-a4b-it"} {
+		if _, err := client.Chat(context.Background(), "a", ChatRequest{Model: model, System: "s", User: "u", MaxTokens: 10}); err != nil {
+			t.Fatalf("%s: %v", model, err)
+		}
+	}
+	if got := kwargs["@cf/qwen/qwen3.8-27b"]; got == nil || got.(map[string]any)["enable_thinking"] != false {
+		t.Fatalf("listed model kwargs = %v", got)
+	}
+	if got := kwargs["@cf/google/gemma-4-26b-a4b-it"]; got != nil {
+		t.Fatalf("unlisted model must keep its default, got %v", got)
+	}
+}

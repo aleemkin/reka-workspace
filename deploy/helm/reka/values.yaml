@@ -98,6 +98,10 @@ workersAI:
     question: "@cf/qwen/qwen3.8-27b"
     judge: "@cf/google/gemma-4-26b-a4b-it"
     speech: "@cf/openai/whisper-large-v3-turbo"
+  # Models that run with extended reasoning off. Reasoning by default makes
+  # long extractions exceed Workers AI's request time limit.
+  thinkingOffModels:
+    - "@cf/qwen/qwen3.8-27b"
   # Upper bound used to reserve neurons before a language model call;
   # settlement uses the neurons Cloudflare reports.
   estimateNeuronsPer1kTokens: 400

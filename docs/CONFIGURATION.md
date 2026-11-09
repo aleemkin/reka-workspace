@@ -60,6 +60,7 @@ In Helm, set the list as `secrets.workersAIAccounts`.
 | `WORKERS_AI_QUESTION_MODEL` | `workersAI.models.question` | `@cf/qwen/qwen3.8-27b` |
 | `WORKERS_AI_JUDGE_MODEL` | `workersAI.models.judge` | `@cf/google/gemma-4-26b-a4b-it` |
 | `WORKERS_AI_SPEECH_MODEL` | `workersAI.models.speech` | `@cf/openai/whisper-large-v3-turbo` |
+| `WORKERS_AI_THINKING_OFF_MODELS` | `workersAI.thinkingOffModels` | `@cf/qwen/qwen3.8-27b` (comma-separated; `none` to keep every model's default) |
 | `WORKERS_AI_ESTIMATE_NEURONS_PER_1K_TOKENS` | `workersAI.estimateNeuronsPer1kTokens` | `400` |
 | `WORKERS_AI_SPEECH_NEURONS_PER_MINUTE` | `workersAI.speechNeuronsPerMinute` | `47` |
 | `SPEECH_CONCURRENCY` | `workersAI.speechConcurrency` | `2` |
@@ -67,7 +68,10 @@ In Helm, set the list as `secrets.workersAIAccounts`.
 The neuron estimate is an upper bound used only to reserve account capacity and
 customer funds before a language-model call: (prompt bytes + output token
 limit) × the rate. Settlement uses the neurons Cloudflare reports. Speech uses
-the per-minute rate for both reservation and settlement. Use
+the per-minute rate for both reservation and settlement. Reasoning models
+think by default; listed models are asked not to, because a long extraction with
+reasoning can exceed Workers AI's request time limit (about 120 seconds for some
+models), which returns HTTP 408. Use
 [tools/modelbench](../tools/modelbench/README.md) to compare models before you
 change the routing.
 

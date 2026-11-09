@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -42,6 +43,7 @@ type Config struct {
 	NeuronsPer1KTokens  float64
 	SpeechNeuronsPerMin float64
 	SpeechConcurrency   int
+	ThinkingOffModels   []string
 }
 
 func main() {
@@ -69,6 +71,13 @@ func loadConfig(getenv func(string) string) (Config, error) {
 			Judge:    value("WORKERS_AI_JUDGE_MODEL", DefaultJudgeModel),
 		},
 		SpeechModel: value("WORKERS_AI_SPEECH_MODEL", DefaultSpeechModel),
+	}
+	if models := value("WORKERS_AI_THINKING_OFF_MODELS", DefaultExtractModel); models != "none" {
+		for _, model := range strings.Split(models, ",") {
+			if model = strings.TrimSpace(model); model != "" {
+				c.ThinkingOffModels = append(c.ThinkingOffModels, model)
+			}
+		}
 	}
 	if c.CommerceTarget == "" {
 		return c, errors.New("COMMERCE_RPC_TARGET is required")
@@ -111,6 +120,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	client.DisableThinking(cfg.ThinkingOffModels...)
 	conn, err := transport.DialTimeout(cfg.CommerceTarget, 10*time.Second)
 	if err != nil {
 		return err

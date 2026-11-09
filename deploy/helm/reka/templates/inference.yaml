@@ -36,6 +36,7 @@ spec:
             - { name: WORKERS_AI_QUESTION_MODEL, value: {{ $m.models.question | quote }} }
             - { name: WORKERS_AI_JUDGE_MODEL, value: {{ $m.models.judge | quote }} }
             - { name: WORKERS_AI_SPEECH_MODEL, value: {{ $m.models.speech | quote }} }
+            - { name: WORKERS_AI_THINKING_OFF_MODELS, value: {{ default "none" (join "," $m.thinkingOffModels) | quote }} }
             - { name: WORKERS_AI_ESTIMATE_NEURONS_PER_1K_TOKENS, value: {{ $m.estimateNeuronsPer1kTokens | quote }} }
             - { name: WORKERS_AI_SPEECH_NEURONS_PER_MINUTE, value: {{ $m.speechNeuronsPerMinute | quote }} }
             - { name: SPEECH_CONCURRENCY, value: {{ $m.speechConcurrency | quote }} }
