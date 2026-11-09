@@ -224,7 +224,10 @@ def watchdog():
             missing.append(name)
     if not missing:
         return
-    alert = {"event": "reka_recovery_overdue", "instance_id": os.getenv("SERVICE_INSTANCE_ID"), "operations": missing, "time": now()}
+    summary = "Reka backups (%s): overdue %s" % (os.getenv("SERVICE_INSTANCE_ID"), ", ".join(missing))
+    # "text" and "content" let Slack and Discord webhooks display the alert.
+    alert = {"event": "reka_recovery_overdue", "instance_id": os.getenv("SERVICE_INSTANCE_ID"), "operations": missing, "time": now(),
+             "text": summary, "content": summary}
     print(json.dumps(alert), flush=True)
     destination = os.getenv("BACKUP_ALERT_WEBHOOK_FILE")
     if destination and Path(destination).is_file():
