@@ -52,7 +52,7 @@ func TestExtractionValidationRepairs(t *testing.T) {
 				t.Fatal("invalid extraction succeeded")
 			}
 			requests := provider.Requests()
-			if len(requests) != 3 || !strings.Contains(requests[1].User, "validation errors") {
+			if len(requests) != 2 || !strings.Contains(requests[1].User, "validation errors") {
 				t.Fatalf("repair contract: %+v", requests)
 			}
 		})

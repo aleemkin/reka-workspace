@@ -8,6 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
 	"github.com/aleemkin/reka/internal/contracts/commerce"
 	"github.com/aleemkin/reka/internal/inference/workersai"
 )
@@ -19,13 +22,13 @@ func TestLearningErrorsPreserveRetryAndPrivacy(t *testing.T) {
 			if strings.Contains(err.Error(), "Workers AI returned") {
 				t.Fatal("provider detail exposed")
 			}
+			// Paid failures must use the job's retry budget, never a free deferral.
 			var retry interface{ RetryAt() time.Time }
-			deferred := errors.As(commerce.DecodeError(err), &retry)
-			if deferred != (code == 408 || code >= 500) {
-				t.Fatalf("status %d deferred=%t", code, deferred)
+			if errors.As(commerce.DecodeError(err), &retry) {
+				t.Fatalf("status %d deferred for free", code)
 			}
-			if deferred && time.Until(retry.RetryAt()) < 50*time.Second {
-				t.Fatal("missing retry delay")
+			if (code == 408 || code >= 500) && status.Code(err) != codes.Unavailable {
+				t.Fatalf("status %d code = %s", code, status.Code(err))
 			}
 		})
 	}

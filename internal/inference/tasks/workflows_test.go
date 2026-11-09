@@ -184,10 +184,15 @@ func TestTaskResponseWorkflows(t *testing.T) {
 				calls                 int
 				fails                 bool
 			}
+			// Extraction and generation allow one repair; judge allows two.
+			exhausted := 2
+			if task.purpose == "evaluate_attempt" {
+				exhausted = 3
+			}
 			scenarios := []scenario{
 				{name: "valid", calls: 1},
 				{name: "syntax repair", first: "{", feedback: "JSON syntax error", calls: 2},
-				{name: "syntax repair exhausted", first: "{", feedback: "JSON syntax error", calls: 3, fails: true},
+				{name: "syntax repair exhausted", first: "{", feedback: "JSON syntax error", calls: exhausted, fails: true},
 			}
 			if task.name == "generate" {
 				missingText := strings.Replace(task.valid, `"States that ATP is the produced energy currency"`, `""`, 1)
@@ -195,18 +200,18 @@ func TestTaskResponseWorkflows(t *testing.T) {
 				longQuestion := strings.Replace(task.valid, "How do mitochondria convert nutrient energy into ATP for the cell?", strings.TrimSpace(strings.Repeat("word ", 46)), 1)
 				scenarios = append(scenarios,
 					scenario{"missing rubric text repair", missingText, "rubric point 1 text is empty", 2, false},
-					scenario{"missing rubric text exhausted", missingText, "rubric point 1 text is empty", 3, true},
+					scenario{"missing rubric text exhausted", missingText, "rubric point 1 text is empty", exhausted, true},
 					scenario{"numeric rubric ID repair", numericID, "cannot unmarshal number", 2, false},
-					scenario{"numeric rubric ID exhausted", numericID, "cannot unmarshal number", 3, true},
+					scenario{"numeric rubric ID exhausted", numericID, "cannot unmarshal number", exhausted, true},
 					scenario{"46 word question repair", longQuestion, "46 words > 45", 2, false},
-					scenario{"46 word question exhausted", longQuestion, "46 words > 45", 3, true})
+					scenario{"46 word question exhausted", longQuestion, "46 words > 45", exhausted, true})
 			}
 			// Judge normalizes semantic anomalies instead of retrying them. Only
 			// extraction and generation have a semantic repair contract.
 			if task.invalid != "" {
 				scenarios = append(scenarios,
 					scenario{"semantic repair", task.invalid, "validation errors", 2, false},
-					scenario{"semantic repair exhausted", task.invalid, "validation errors", 3, true})
+					scenario{"semantic repair exhausted", task.invalid, "validation errors", exhausted, true})
 			}
 			for _, scenario := range scenarios {
 				t.Run(scenario.name, func(t *testing.T) {

@@ -68,9 +68,18 @@ in one transaction under the vault lock and live job claim.
 ## Reliability and versions
 
 A task requests JSON, removes a surrounding JSON fence when necessary, validates
-its output, and uses bounded repair attempts. Truncated output is an error even
+its output, and allows one repair call (two for grading). Truncated output is an error even
 if the partial text parses. Successful model calls, including repairs, consume
 neurons and may be charged even when the overall operation later fails.
+
+Retries are budgeted, because every model call costs neurons. Extraction,
+question generation and grading jobs get three attempts with exponential
+backoff; a model timeout or server error uses an attempt. When extraction or
+question generation runs out, the job is revived once after the next 00:00 UTC,
+when Workers AI daily quotas reset, with three fresh attempts. After that the
+job is dead and the note's extraction state becomes `failed`; the user can
+retry it once more through the API, without the next-day revival. Waiting for
+free Workers AI capacity never uses an attempt, because no call was made.
 
 Jobs retain the learning contract version, tariff, billing exemption, and task
 neuron ceiling recorded at enqueue. Inference rejects unsupported contract

@@ -142,6 +142,7 @@ func registerSyncRoutes(mux *http.ServeMux, svc *sync.Service, vs *vault.Service
 		mux.Handle("DELETE /api/v1/vaults/{id}/notes", middleware.RequireVaultAccess(vs, handlers.ArchiveNoteHandler(svc)))
 		mux.Handle("GET /api/v1/vaults/{id}/notes", middleware.RequireVaultAccess(vs, handlers.ListNotesHandler(svc)))
 		mux.Handle("PATCH /api/v1/notes/{id}", handlers.PatchNoteHandler(svc))
+		mux.Handle("POST /api/v1/notes/{id}/extraction/retry", handlers.RetryExtractionHandler(svc))
 	}
 }
 

@@ -75,6 +75,7 @@ Success returns `{token, token_type:"Bearer", expires_in:86400, user}`. Invalid 
 | GET | `/api/v1/notes/{id}/content` | Current original UTF-8 content and revision metadata; ownership required, no-store. |
 | GET | `/api/v1/vaults/{id}/concepts` | Current active concept definitions, source paths/anchors/terms and learning schedules; `limit` up to 200, `cursor`, `next_cursor`. |
 | PATCH | `/api/v1/notes/{id}` | Patch owned note metadata. |
+| POST | `/api/v1/notes/{id}/extraction/retry` | Queue a new extraction for a note whose extraction failed; `202 {extraction_state:"pending"}`, or `409` unless the state is `failed`. |
 | POST | `/api/v1/vaults/{id}/notes/rename` | Rename a note using `old_path` and `new_path`. |
 | DELETE | `/api/v1/vaults/{id}/notes?path=…` | Archive a vault-relative note path. |
 
@@ -118,7 +119,7 @@ A flag body contains `reason` and optional `note`. Reasons are `bad_question`, `
 
 The native Android client uses `client_id=android` and `redirect_uri=in.aleemk.reka://oauth/callback` in Core's registry. Google continues to use Core's web-client HTTPS callback; the Google Android client ID is a separate registration and is not this identifier.
 
-Content responses contain `{note_id,revision_id,content,word_count,extraction_state,updated_at}`. Concepts return `{concepts:[],next_cursor:""}`; each concept includes its current version and source revision, source note ID/title/path, terms/anchors as JSON arrays, and a `schedule` object. Suspended/retired concepts are excluded. Notes may be active, archived, or excluded; lifecycle remains a note-level preference.
+Content responses contain `{note_id,revision_id,content,word_count,extraction_state,updated_at}`, and note listings include `extraction_state` for each note's current revision: `pending`, `done`, `skipped` or `failed`. An extraction is `failed` after its retries, including one more try after the next 00:00 UTC, are used up; offer the retry endpoint then. Concepts return `{concepts:[],next_cursor:""}`; each concept includes its current version and source revision, source note ID/title/path, terms/anchors as JSON arrays, and a `schedule` object. Suspended/retired concepts are excluded. Notes may be active, archived, or excluded; lifecycle remains a note-level preference.
 
 ## Health and internal RPC
 

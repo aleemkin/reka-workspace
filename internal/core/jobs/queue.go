@@ -62,6 +62,10 @@ func (q *JobQueue) EnqueueTx(ctx context.Context, repo *system.JobRepo, kind str
 		dedupeKeyPtr = &dedupeKey
 	}
 
+	budget := budgetFor(kind)
+	if userRequested(ctx) {
+		budget.revivals = 0
+	}
 	job := &system.Job{
 		ID:          q.idGen.NewID(),
 		TaskVersion: learning.TaskVersion,
@@ -71,7 +75,8 @@ func (q *JobQueue) EnqueueTx(ctx context.Context, repo *system.JobRepo, kind str
 		DedupeKey:   dedupeKeyPtr,
 		Status:      "queued",
 		Attempts:    0,
-		MaxAttempts: 8,
+		MaxAttempts: budget.attempts,
+		MaxRevivals: budget.revivals,
 		RunAfter:    runAfter,
 		LeaseUntil:  0,
 		CreatedAt:   now,
@@ -171,4 +176,33 @@ func WithAudioReservation(ctx context.Context, hold, tariff string) context.Cont
 func AudioHold(ctx context.Context) string {
 	admission, _ := ctx.Value(audioHoldContextKey{}).(audioReservation)
 	return admission.Hold
+}
+
+// retryBudget bounds paid work: each attempt of a learning job may make up to
+// two Workers AI calls (one repair), and an exhausted job is revived on the
+// next UTC day at most `revivals` times before it is marked dead.
+type retryBudget struct{ attempts, revivals int }
+
+func budgetFor(kind string) retryBudget {
+	switch kind {
+	case "extract_note", "generate_questions":
+		return retryBudget{attempts: 3, revivals: 1}
+	case "evaluate_attempt":
+		return retryBudget{attempts: 3}
+	}
+	return retryBudget{attempts: 8}
+}
+
+type userRequestKey struct{}
+
+// UserRequested marks jobs enqueued at a user's explicit request, such as a
+// manual retry. The user is present to retry again, so these jobs are not
+// revived on a later day.
+func UserRequested(ctx context.Context) context.Context {
+	return context.WithValue(ctx, userRequestKey{}, true)
+}
+
+func userRequested(ctx context.Context) bool {
+	requested, _ := ctx.Value(userRequestKey{}).(bool)
+	return requested
 }

@@ -22,6 +22,7 @@ type Job struct {
 	Status        string  `json:"status"`
 	Attempts      int     `json:"attempts"`
 	MaxAttempts   int     `json:"max_attempts"`
+	MaxRevivals   int     `json:"max_revivals"`
 	RunAfter      int64   `json:"run_after"`
 	LeaseUntil    int64   `json:"lease_until"`
 	LastError     *string `json:"last_error"`

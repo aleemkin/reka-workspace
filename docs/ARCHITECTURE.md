@@ -118,7 +118,9 @@ error, a daily-quota error or a server error, inference reports it. Commerce
 then skips that account until a cooldown ends, and the call moves to the next
 account. Bad requests and model timeouts (`408`) do not move accounts. A request
 whose outcome is unknown keeps its reservation and is never repeated
-automatically. When no account is available, the job is deferred and retried later.
+automatically. When no account is available, the job is deferred without using
+an attempt. Timeouts and server errors were paid calls, so they use the job's
+retry budget (see [Learning](LEARNING.md#reliability-and-versions)).
 
 Because every replica of every service shares commerce's totals, the balance
 holds across the whole cluster.

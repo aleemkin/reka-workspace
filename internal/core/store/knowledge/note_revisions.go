@@ -91,3 +91,29 @@ func (repository *NoteRepo) UpdateRevisionExtractionState(ctx context.Context, r
 	}
 	return nil
 }
+
+// MarkExtractionFailed records that extraction of a note's current revision
+// gave up. Older revisions and finished extractions are left unchanged.
+func (repository *NoteRepo) MarkExtractionFailed(ctx context.Context, noteID, revisionID string) error {
+	_, err := repository.Writer().ExecContext(ctx, `UPDATE note_revisions r SET extraction_state='failed' FROM notes n
+ WHERE r.id=? AND n.id=? AND r.note_id=n.id AND n.current_revision_id=r.id AND r.extraction_state IN ('pending','running')`, revisionID, noteID)
+	if err != nil {
+		return fmt.Errorf("marking extraction failed: %w", err)
+	}
+	return nil
+}
+
+// RetryFailedExtraction moves the note's current revision from 'failed' back
+// to 'pending' and returns it. It returns ok=false when the current revision's
+// extraction has not failed.
+func (repository *NoteRepo) RetryFailedExtraction(ctx context.Context, noteID string) (revisionID string, ok bool, err error) {
+	err = repository.Writer().QueryRowContext(ctx, `UPDATE note_revisions r SET extraction_state='pending' FROM notes n
+ WHERE n.id=? AND r.id=n.current_revision_id AND r.extraction_state='failed' RETURNING r.id`, noteID).Scan(&revisionID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, fmt.Errorf("retrying extraction: %w", err)
+	}
+	return revisionID, true, nil
+}

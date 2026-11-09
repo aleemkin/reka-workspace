@@ -65,7 +65,7 @@ No extra fields, prose, or code fences.`
 // cannot complete within Workers AI's request time limit.
 const MaxOutputTokens = 16384
 
-// Run executes the atomic concept extraction task with schema validation and a 3-attempt self-repair feedback loop.
+// Run executes the atomic concept extraction task with schema validation and a one-repair feedback loop.
 func Run(
 	ctx context.Context,
 	provider llm.LLMProvider,
@@ -97,7 +97,7 @@ Existing concept identity references (count: %d; retain matching current ideas):
 %s
 </note>`, noteTitle, conceptBudget(content, len(existing)), len(existing), existingBuf.String(), content)
 
-	maxAttempts := 3
+	maxAttempts := 2 // one repair round bounds the cost of a bad answer
 	currentPrompt := userPrompt
 
 	for attempt := 1; attempt <= maxAttempts; attempt++ {

@@ -126,7 +126,7 @@ func (r *Runner) reclaimLoop(ctx context.Context) {
 			return
 		case <-ticker.C:
 			r.observeQueue(ctx)
-			if _, err := r.queue.Repo.ReclaimExpiredLeases(ctx, time.Now().UnixMilli()); err != nil && ctx.Err() == nil {
+			if err := r.reclaim(ctx); err != nil && ctx.Err() == nil {
 				slog.Error("job lease reclamation failed", "error", err)
 			}
 		}

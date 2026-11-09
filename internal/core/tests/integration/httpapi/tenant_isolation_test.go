@@ -93,6 +93,12 @@ func (fixture *httpFixture) assertTenantIsolation(t *testing.T, vaultID, noteID,
 			t.Errorf("foreign/missing content: %d %s", response.Code, response.Body.String())
 		}
 	}
+	for _, id := range []string{noteID, "missing", unownedNote.ID} {
+		response := requestWithToken(router, "POST", "/api/v1/notes/"+id+"/extraction/retry", nil, otherToken)
+		if response.Code != http.StatusNotFound {
+			t.Errorf("foreign/missing extraction retry: %d %s", response.Code, response.Body.String())
+		}
+	}
 
 	for _, suffix := range []string{"/audio", "/status", "/evaluation"} {
 		for _, id := range []string{attemptID, "missing", unownedAttempt.ID} {

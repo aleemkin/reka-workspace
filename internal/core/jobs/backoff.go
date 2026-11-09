@@ -15,18 +15,16 @@ import (
 // failJob handles an execution error by updating the job state in PostgreSQL.
 //
 // Retry Policy:
-//  1. If runErr wraps NonRetryableError or attempts exceed max_attempts (8), the job
-//     transitions directly to status 'dead' (dead-letter queue).
-//  2. Otherwise, exponential backoff with full jitter is applied:
+//  1. If runErr wraps NonRetryableError, the job becomes 'dead'.
+//  2. If its attempts are used up, it is revived after the next UTC midnight
+//     while it has revivals left (see budgetFor), and otherwise becomes 'dead'.
+//  3. Otherwise, exponential backoff with full jitter is applied:
 //     delay = min(1h, 5s * 2^attempts) + uniform_random(0, delay/4)
 //     run_after is set to now + delay, and status transitions back to 'failed' (runnable after delay).
 func (r *Runner) failJob(ctx context.Context, job *system.Job, runErr error) {
 	telemetry.Event(ctx, "job.retry")
 	attempts := job.Attempts
 	isDead := IsNonRetryable(runErr)
-	if isDead || job.Attempts >= job.MaxAttempts {
-		telemetry.Event(ctx, "job.dead")
-	}
 
 	delay := time.Duration(1<<attempts) * baseBackoff
 	if delay > maxBackoff || delay <= 0 {
@@ -60,7 +58,27 @@ func (r *Runner) failJob(ctx context.Context, job *system.Job, runErr error) {
 		}
 		return
 	}
-	if err := r.queue.Repo.Fail(finalCtx, job.ID, job.ClaimToken, runErr.Error(), retryRunAfter, now, isDead); err != nil {
-		slog.Error("Failed to update failed job", "job_id", job.ID, "error", err)
+	status, err := r.queue.Repo.Fail(finalCtx, job.ID, job.ClaimToken, runErr.Error(), retryRunAfter, NextRevival(time.Now()), now, isDead)
+	if err != nil {
+		if !errors.Is(err, system.ErrLeaseLost) {
+			slog.Error("Failed to update failed job", "job_id", job.ID, "error", err)
+		}
+		return
 	}
+	if status == "dead" {
+		telemetry.Event(ctx, "job.dead")
+		r.died(finalCtx, job)
+	}
+}
+
+// NextRevival is when an exhausted job gets its fresh budget: shortly after the
+// next 00:00 UTC, when Workers AI daily quotas reset. Up to 15 minutes of
+// jitter spreads revived jobs out.
+func NextRevival(now time.Time) int64 {
+	midnight := now.UTC().Truncate(24 * time.Hour).Add(24 * time.Hour)
+	jitter := time.Duration(0)
+	if n, err := rand.Int(rand.Reader, big.NewInt(int64(15*time.Minute))); err == nil {
+		jitter = time.Duration(n.Int64())
+	}
+	return midnight.Add(jitter).UnixMilli()
 }

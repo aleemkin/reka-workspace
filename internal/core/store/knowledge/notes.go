@@ -79,7 +79,8 @@ func (repository *NoteRepo) UpsertNote(ctx context.Context, note *Note) error {
 func (repository *NoteRepo) ListNotes(ctx context.Context, vaultID string, lifecycle string, enrolled *bool, limit int, cursor string) ([]Note, string, error) {
 	query := `
 		SELECT id, vault_id, path, title, lifecycle, enrolled, knowledge_state,
-		       importance, marked_for_review_at, current_revision_id, last_seen_at, updated_at, archived_at
+		       importance, marked_for_review_at, current_revision_id, last_seen_at, updated_at, archived_at,
+		       COALESCE((SELECT r.extraction_state FROM note_revisions r WHERE r.id = notes.current_revision_id), '')
 		FROM notes
 		WHERE vault_id = ?
 	`
@@ -116,6 +117,7 @@ func (repository *NoteRepo) ListNotes(ctx context.Context, vaultID string, lifec
 		if err := rows.Scan(
 			&note.ID, &note.VaultID, &note.Path, &note.Title, &note.Lifecycle, &enr, &note.KnowledgeState,
 			&note.Importance, &note.MarkedForReviewAt, &note.CurrentRevisionID, &note.LastSeenAt, &note.UpdatedAt, &note.ArchivedAt,
+			&note.ExtractionState,
 		); err != nil {
 			return nil, "", fmt.Errorf("failed to scan note row: %w", err)
 		}

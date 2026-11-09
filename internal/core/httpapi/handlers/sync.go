@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/aleemkin/reka/internal/core/httpapi/httputil"
@@ -148,5 +149,21 @@ func PatchNoteHandler(ss *sync.Service) http.HandlerFunc {
 			return
 		}
 		httputil.WriteJSON(w, http.StatusOK, updated)
+	}
+}
+
+// RetryExtractionHandler re-queues extraction of a note whose last extraction
+// failed. It answers 409 when the note's extraction has not failed.
+func RetryExtractionHandler(ss *sync.Service) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		err := ss.RetryExtraction(r.Context(), r.PathValue("id"))
+		switch {
+		case errors.Is(err, sync.ErrExtractionNotFailed):
+			httputil.WriteJSONError(w, http.StatusConflict, "extraction has not failed", "")
+		case err != nil:
+			httputil.WriteServiceError(w, err, "note not found")
+		default:
+			httputil.WriteJSON(w, http.StatusAccepted, map[string]string{"extraction_state": "pending"})
+		}
 	}
 }

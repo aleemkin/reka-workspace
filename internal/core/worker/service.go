@@ -68,6 +68,7 @@ func NewService(cfg Config) *Service {
 // Register registers all job handlers onto the background job runner.
 func (service *Service) Register(runner *jobs.Runner) {
 	runner.RegisterHandler("extract_note", service.HandleExtractNote)
+	runner.OnDead("extract_note", service.ExtractionDied)
 	runner.RegisterHandler("evaluate_attempt", service.HandleEvaluateAttempt)
 	runner.RegisterHandler("generate_questions", service.HandleGenerateQuestions)
 }

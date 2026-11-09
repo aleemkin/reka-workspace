@@ -35,8 +35,8 @@ func (r *JobRepo) WithTx(tx db.DBTX) *JobRepo {
 
 func (r *JobRepo) Enqueue(ctx context.Context, j *Job) error {
 	_, err := r.Writer().ExecContext(ctx, `INSERT INTO jobs
- (id,kind,priority,payload,dedupe_key,status,attempts,max_attempts,run_after,lease_until,last_error,created_at,updated_at,lease_owner,claim_token,trace_parent,trace_state,task_version,tariff_version,hold_id,blocked_reason,tenant_id,billing_exempt,neuron_ceiling)
- VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`, j.ID, j.Kind, j.Priority, string(j.Payload), j.DedupeKey, j.Status, j.Attempts, j.MaxAttempts, j.RunAfter, j.LeaseUntil, j.LastError, j.CreatedAt, j.UpdatedAt, j.LeaseOwner, j.ClaimToken, j.TraceParent, j.TraceState, defaultTaskVersion(j.TaskVersion), j.TariffVersion, j.HoldID, j.BlockedReason, j.TenantID, boolFlag(j.BillingExempt), j.NeuronCeiling)
+ (id,kind,priority,payload,dedupe_key,status,attempts,max_attempts,run_after,lease_until,last_error,created_at,updated_at,lease_owner,claim_token,trace_parent,trace_state,task_version,tariff_version,hold_id,blocked_reason,tenant_id,billing_exempt,neuron_ceiling,max_revivals)
+ VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`, j.ID, j.Kind, j.Priority, string(j.Payload), j.DedupeKey, j.Status, j.Attempts, j.MaxAttempts, j.RunAfter, j.LeaseUntil, j.LastError, j.CreatedAt, j.UpdatedAt, j.LeaseOwner, j.ClaimToken, j.TraceParent, j.TraceState, defaultTaskVersion(j.TaskVersion), j.TariffVersion, j.HoldID, j.BlockedReason, j.TenantID, boolFlag(j.BillingExempt), j.NeuronCeiling, j.MaxRevivals)
 	if err != nil {
 		return err
 	}
@@ -94,22 +94,59 @@ func fenced(result sql.Result, err error) error {
 func (r *JobRepo) Complete(ctx context.Context, id, token string, now int64) error {
 	return fenced(r.Writer().ExecContext(ctx, `UPDATE jobs SET status='done',lease_until=0,lease_owner=NULL,claim_token=NULL,updated_at=? WHERE id=? AND claim_token=? AND status='running' AND lease_until>?`, now, id, token, now))
 }
-func (r *JobRepo) Fail(ctx context.Context, id, token, description string, retryAt, now int64, dead bool) error {
+
+// Fail records a failed attempt and returns the job's new status. A job whose
+// attempts are used up is revived at reviveAt with a fresh attempt budget while
+// it has revivals left; otherwise, or when dead is set, it becomes 'dead'.
+func (r *JobRepo) Fail(ctx context.Context, id, token, description string, retryAt, reviveAt, now int64, dead bool) (string, error) {
 	flag := 0
 	if dead {
 		flag = 1
 	}
-	return fenced(r.Writer().ExecContext(ctx, `UPDATE jobs SET status=CASE WHEN ?=1 OR attempts>=max_attempts THEN 'dead' ELSE 'queued' END,run_after=?,last_error=?,lease_until=0,lease_owner=NULL,claim_token=NULL,updated_at=? WHERE id=? AND claim_token=? AND status='running' AND lease_until>?`, flag, retryAt, description, now, id, token, now))
+	var status string
+	err := r.Writer().QueryRowContext(ctx, `UPDATE jobs SET `+exhaustedTransition+`,last_error=?,lease_until=0,lease_owner=NULL,claim_token=NULL,updated_at=? WHERE id=? AND claim_token=? AND status='running' AND lease_until>? RETURNING status`,
+		flag, flag, flag, reviveAt, retryAt, description, now, id, token, now).Scan(&status)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrLeaseLost
+	}
+	return status, err
 }
+
+// exhaustedTransition sets status, run_after, attempts and revivals from the
+// pre-update row. Its placeholders are the dead flag (three times), reviveAt
+// and retryAt. Expired leases use it with dead=0 and retryAt=now.
+const exhaustedTransition = `status=CASE WHEN ?=1 THEN 'dead' WHEN attempts<max_attempts OR revivals<max_revivals THEN 'queued' ELSE 'dead' END,` +
+	`attempts=CASE WHEN ?=0 AND attempts>=max_attempts AND revivals<max_revivals THEN 0 ELSE attempts END,` +
+	`revivals=CASE WHEN ?=0 AND attempts>=max_attempts AND revivals<max_revivals THEN revivals+1 ELSE revivals END,` +
+	`run_after=CASE WHEN attempts>=max_attempts AND revivals<max_revivals THEN ?::BIGINT ELSE ?::BIGINT END`
+
 func (r *JobRepo) Defer(ctx context.Context, id, token string, retryAt, now int64) error {
 	return fenced(r.Writer().ExecContext(ctx, `UPDATE jobs SET status='queued',attempts=CASE WHEN attempts>0 THEN attempts-1 ELSE 0 END,run_after=?,lease_until=0,lease_owner=NULL,claim_token=NULL,updated_at=? WHERE id=? AND claim_token=? AND status='running' AND lease_until>?`, retryAt, now, id, token, now))
 }
-func (r *JobRepo) ReclaimExpiredLeases(ctx context.Context, now int64) (int64, error) {
-	result, err := r.Writer().ExecContext(ctx, `UPDATE jobs SET status=CASE WHEN attempts>=max_attempts THEN 'dead' ELSE 'queued' END,lease_until=0,lease_owner=NULL,claim_token=NULL,updated_at=? WHERE status='running' AND lease_until<=?`, now, now)
+
+// ReclaimExpiredLeases requeues jobs whose workers stopped renewing their
+// lease, reviving or killing those with no attempts left, and returns the jobs
+// that became dead.
+func (r *JobRepo) ReclaimExpiredLeases(ctx context.Context, now, reviveAt int64) ([]Job, error) {
+	rows, err := r.Writer().QueryContext(ctx, `UPDATE jobs SET `+exhaustedTransition+`,lease_until=0,lease_owner=NULL,claim_token=NULL,updated_at=? WHERE status='running' AND lease_until<=? RETURNING id,kind,payload,status`,
+		0, 0, 0, reviveAt, now, now, now)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected()
+	defer rows.Close()
+	var dead []Job
+	for rows.Next() {
+		var j Job
+		var payload string
+		if err := rows.Scan(&j.ID, &j.Kind, &payload, &j.Status); err != nil {
+			return nil, err
+		}
+		if j.Status == "dead" {
+			j.Payload = []byte(payload)
+			dead = append(dead, j)
+		}
+	}
+	return dead, rows.Err()
 }
 func (r *JobRepo) ExtendLease(ctx context.Context, id, token string, until, now int64) error {
 	return fenced(r.Writer().ExecContext(ctx, `UPDATE jobs SET lease_until=?,updated_at=? WHERE id=? AND claim_token=? AND status='running' AND lease_until>?`, until, now, id, token, now))

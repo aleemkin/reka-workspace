@@ -8,6 +8,7 @@ import (
 
 	"github.com/aleemkin/reka/internal/core/domain/model"
 	"github.com/aleemkin/reka/internal/core/identity"
+	"github.com/aleemkin/reka/internal/core/jobs"
 	"github.com/aleemkin/reka/internal/core/store/knowledge"
 )
 
@@ -149,4 +150,31 @@ func (s *Service) AuthorizeNote(ctx context.Context, noteID string) (*knowledge.
 		return nil, err
 	}
 	return note, nil
+}
+
+// ErrExtractionNotFailed means a retry was requested for a note whose current
+// revision is not in the failed state.
+var ErrExtractionNotFailed = errors.New("extraction has not failed")
+
+// RetryExtraction queues a new extraction of a note whose current revision
+// failed to extract. It gets a fresh retry budget without a next-day revival.
+func (s *Service) RetryExtraction(ctx context.Context, noteID string) error {
+	note, err := s.AuthorizeNote(ctx, noteID)
+	if err != nil {
+		return err
+	}
+	return s.withVaultWrite(ctx, note.VaultID, func(scoped *Service) error {
+		if scoped.jobQueue == nil {
+			return errors.New("durable processing unavailable")
+		}
+		revisionID, ok, err := scoped.noteRepo.RetryFailedExtraction(ctx, noteID)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return ErrExtractionNotFailed
+		}
+		payload := ExtractNoteJobPayload{NoteID: noteID, RevisionID: revisionID, VaultID: note.VaultID}
+		return scoped.jobQueue.EnqueueTx(jobs.UserRequested(ctx), scoped.jobQueue.Repo.WithTx(scoped.tx), "extract_note", model.JobPriorityBackground, payload, fmt.Sprintf("extract:%s:%s", noteID, revisionID), 0)
+	})
 }

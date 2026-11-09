@@ -104,7 +104,7 @@ func TestLostLeaseCannotCommitGeneratedQuestion(t *testing.T) {
 		}
 		transactional := repo.WithTx(tx)
 		now := time.Now()
-		if _, err := transactional.ReclaimExpiredLeases(ctx, now.UnixMilli()); err != nil {
+		if _, err := transactional.ReclaimExpiredLeases(ctx, now.UnixMilli(), now.Add(time.Hour).UnixMilli()); err != nil {
 			return err
 		}
 		var err error

@@ -61,7 +61,7 @@ func TestIndependentWorkersClaimAndFenceLeases(t *testing.T) {
 	}
 	old := seen["j000"]
 	after := now.Add(2 * time.Second)
-	if _, err := repositories[1].ReclaimExpiredLeases(ctx, after.UnixMilli()); err != nil {
+	if _, err := repositories[1].ReclaimExpiredLeases(ctx, after.UnixMilli(), after.Add(time.Hour).UnixMilli()); err != nil {
 		t.Fatal(err)
 	}
 	fresh, err := repositories[1].Claim(ctx, system.ClaimOptions{WorkerID: "replacement", Now: after, Lease: time.Second, Priority: 1})

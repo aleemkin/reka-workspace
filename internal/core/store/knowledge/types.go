@@ -31,19 +31,20 @@ type VaultSettings struct {
 // Note represents a single text document synchronized into a vault.
 // A Note serves as the parent container for 1 to N atomic Concepts.
 type Note struct {
-	ID                string  `json:"id"`                   // Unique note ULID
-	VaultID           string  `json:"vault_id"`             // Parent vault ULID
-	Path              string  `json:"path"`                 // Note path relative to vault root (e.g. "Biology/Mitosis.md")
-	Title             string  `json:"title"`                // Note title derived from its filename
-	Lifecycle         string  `json:"lifecycle"`            // "active", "archived" (deleted on client), or "excluded"
-	Enrolled          bool    `json:"enrolled"`             // True if note is enrolled in active oral practice
-	KnowledgeState    string  `json:"knowledge_state"`      // Roll-up mastery: "unseen", "learning", "familiar", "mastered"
-	Importance        string  `json:"importance"`           // Pedagogical importance: "core", "supporting", "detail"
-	MarkedForReviewAt *int64  `json:"marked_for_review_at"` // Timestamp if manually marked for urgent review
-	CurrentRevisionID *string `json:"current_revision_id"`  // Active note_revisions record pointer
-	LastSeenAt        int64   `json:"last_seen_at"`         // Timestamp when last seen in client sync manifest
-	UpdatedAt         int64   `json:"updated_at"`           // Timestamp of last note mutation
-	ArchivedAt        *int64  `json:"archived_at"`          // Timestamp when note was archived/deleted
+	ID                string  `json:"id"`                         // Unique note ULID
+	VaultID           string  `json:"vault_id"`                   // Parent vault ULID
+	Path              string  `json:"path"`                       // Note path relative to vault root (e.g. "Biology/Mitosis.md")
+	Title             string  `json:"title"`                      // Note title derived from its filename
+	Lifecycle         string  `json:"lifecycle"`                  // "active", "archived" (deleted on client), or "excluded"
+	Enrolled          bool    `json:"enrolled"`                   // True if note is enrolled in active oral practice
+	KnowledgeState    string  `json:"knowledge_state"`            // Roll-up mastery: "unseen", "learning", "familiar", "mastered"
+	Importance        string  `json:"importance"`                 // Pedagogical importance: "core", "supporting", "detail"
+	MarkedForReviewAt *int64  `json:"marked_for_review_at"`       // Timestamp if manually marked for urgent review
+	CurrentRevisionID *string `json:"current_revision_id"`        // Active note_revisions record pointer
+	LastSeenAt        int64   `json:"last_seen_at"`               // Timestamp when last seen in client sync manifest
+	UpdatedAt         int64   `json:"updated_at"`                 // Timestamp of last note mutation
+	ArchivedAt        *int64  `json:"archived_at"`                // Timestamp when note was archived/deleted
+	ExtractionState   string  `json:"extraction_state,omitempty"` // Current revision's extraction state; set by note listings
 }
 
 // NoteRevision represents an immutable snapshot of note content at a specific version.

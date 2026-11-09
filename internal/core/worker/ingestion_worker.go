@@ -4,11 +4,28 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 
 	"github.com/aleemkin/reka/internal/contracts/learning"
 	"github.com/aleemkin/reka/internal/core/domain/notes"
 	"github.com/aleemkin/reka/internal/core/store/knowledge"
+	"github.com/aleemkin/reka/internal/core/store/system"
 )
+
+// ExtractionDied marks a note's extraction failed once its job gives up, so
+// clients can offer a retry.
+func (worker *Service) ExtractionDied(ctx context.Context, job system.Job) {
+	var req struct {
+		NoteID     string `json:"note_id"`
+		RevisionID string `json:"revision_id"`
+	}
+	if json.Unmarshal(job.Payload, &req) != nil || req.NoteID == "" || req.RevisionID == "" {
+		return
+	}
+	if err := worker.noteRepo.MarkExtractionFailed(ctx, req.NoteID, req.RevisionID); err != nil {
+		slog.ErrorContext(ctx, "recording failed extraction", "job_id", job.ID, "error", err)
+	}
+}
 
 // HandleExtractNote processes a complete source document, invokes LLM concept extraction,
 // reconciles with existing concept versions, and triggers downstream question generation.

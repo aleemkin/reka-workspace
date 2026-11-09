@@ -186,7 +186,7 @@ func TestClaimEligibilityAndStaleTokens(t *testing.T) {
 		t.Fatal("wrong lease duration")
 	}
 	later := now.Add(time.Minute + 2*time.Second)
-	if _, err := repo.ReclaimExpiredLeases(ctx, later.UnixMilli()); err != nil {
+	if _, err := repo.ReclaimExpiredLeases(ctx, later.UnixMilli(), later.Add(time.Hour).UnixMilli()); err != nil {
 		t.Fatal(err)
 	}
 	second, err := repo.Claim(ctx, system.ClaimOptions{WorkerID: "second", Now: later, Lease: time.Minute, Priority: 1})

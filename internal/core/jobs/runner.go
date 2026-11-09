@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"sync"
 	"time"
+
+	"github.com/aleemkin/reka/internal/core/store/system"
 )
 
 // Runner manages partitioned pools of worker goroutines, handling distributed leases,
@@ -18,6 +20,7 @@ type Runner struct {
 	Fair       bool
 	queue      *JobQueue          // Backing queue and notification channel
 	handlers   map[string]Handler // Map of job kind -> execution handler
+	onDead     map[string]DeadHandler
 	mu         sync.RWMutex       // Guards handlers map
 	wg         sync.WaitGroup     // Coordinates worker goroutine shutdown
 	cancel     context.CancelFunc // Stops claims and maintenance on shutdown
@@ -29,7 +32,38 @@ func NewRunner(q *JobQueue) *Runner {
 		Pools:    [3]int{4, 2, 1},
 		queue:    q,
 		handlers: make(map[string]Handler),
+		onDead:   make(map[string]DeadHandler),
 	}
+}
+
+// DeadHandler runs after a job of its kind finally fails, so the domain can
+// record the failure. It must be idempotent and must not enqueue the job again.
+type DeadHandler func(ctx context.Context, job system.Job)
+
+// OnDead registers the handler called when a job of kind becomes dead.
+func (r *Runner) OnDead(kind string, h DeadHandler) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.onDead[kind] = h
+}
+
+func (r *Runner) died(ctx context.Context, job *system.Job) {
+	r.mu.RLock()
+	h := r.onDead[job.Kind]
+	r.mu.RUnlock()
+	if h != nil {
+		h(ctx, *job)
+	}
+}
+
+// reclaim requeues jobs whose leases expired and reports those that died.
+func (r *Runner) reclaim(ctx context.Context) error {
+	now := time.Now()
+	dead, err := r.queue.Repo.ReclaimExpiredLeases(ctx, now.UnixMilli(), NextRevival(now))
+	for i := range dead {
+		r.died(ctx, &dead[i])
+	}
+	return err
 }
 
 // RegisterHandler binds an execution callback function to a named job kind.
@@ -57,8 +91,7 @@ func (r *Runner) Start(ctx context.Context) {
 	r.cancel = cancel
 	r.workCtx, r.workCancel = context.WithCancel(ctx)
 
-	now := time.Now().UnixMilli()
-	if _, err := r.queue.Repo.ReclaimExpiredLeases(runCtx, now); err != nil {
+	if err := r.reclaim(runCtx); err != nil {
 		slog.Error("Failed to reclaim leases on startup", "error", err)
 	}
 
@@ -123,8 +156,7 @@ func (r *Runner) Stop(ctx context.Context) {
 	}
 	cleanupCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	now := time.Now().UnixMilli()
-	if _, err := r.queue.Repo.ReclaimExpiredLeases(cleanupCtx, now); err != nil {
+	if err := r.reclaim(cleanupCtx); err != nil {
 		slog.Error("Failed to reclaim leases on shutdown", "error", err)
 	}
 }

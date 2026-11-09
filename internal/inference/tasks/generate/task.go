@@ -84,7 +84,7 @@ func Run(
 		allowedKeys[rel.Key] = true
 	}
 
-	maxAttempts := 3
+	maxAttempts := 2 // one repair round bounds the cost of a bad answer
 	currentPrompt := userPrompt
 
 	for attempt := 1; attempt <= maxAttempts; attempt++ {

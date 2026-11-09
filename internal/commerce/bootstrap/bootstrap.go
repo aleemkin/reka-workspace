@@ -16,7 +16,7 @@ const LockID int64 = 0x52454b41494d
 
 // CoreSchemaVersion is the Core schema version this release activates. Core
 // asserts in its tests that it matches its own migration version.
-const CoreSchemaVersion = 1
+const CoreSchemaVersion = 2
 
 var ErrNotReady = errors.New("database is not activated; migrate Core and Commerce, then run commerce db activate")
 
