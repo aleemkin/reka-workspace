@@ -8,7 +8,7 @@ metadata:
   name: reka-telemetry-agent
   labels: {{- include "reka.labels" $c | nindent 4 }}
 data:
-  agent.json: {{ .Files.Get "files/observability/agent.json" | quote }}
+  agent.json: {{ include "reka.collectorConfig" (dict "root" . "file" "files/observability/agent.json") | quote }}
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -17,9 +17,9 @@ metadata:
   labels: {{- include "reka.labels" $c | nindent 4 }}
 data:
   {{- if eq $mode "cloud" }}
-  gateway.json: {{ tpl (.Files.Get "files/observability/gateway-cloud.json") . | quote }}
+  gateway.json: {{ include "reka.collectorConfig" (dict "root" . "file" "files/observability/gateway-cloud.json") | quote }}
   {{- else }}
-  gateway.json: {{ .Files.Get "files/observability/gateway-local.json" | quote }}
+  gateway.json: {{ include "reka.collectorConfig" (dict "root" . "file" "files/observability/gateway-local.json") | quote }}
   {{- end }}
 ---
 # Gateway: receives scrubbed telemetry from sidecars over mTLS.
@@ -79,6 +79,9 @@ spec:
   (dict "name" "loki" "port" 3100 "memory" 512 "storage" $o.storage.loki "path" "/var/loki" "config" "loki.yaml" "ready" "/ready")
   (dict "name" "grafana" "port" 3000 "memory" 256 "storage" $o.storage.grafana "path" "/var/lib/grafana" "ready" "/api/health")
 }}
+{{- if $o.metrics.enabled }}
+{{- $backends = append $backends (dict "name" "prometheus" "port" 9090 "memory" 512 "storage" $o.storage.prometheus "path" "/prometheus" "config" "prometheus.yaml" "ready" "/-/ready") }}
+{{- end }}
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -88,10 +91,22 @@ metadata:
 data:
   tempo.yaml: {{ .Files.Get "files/observability/tempo.yaml" | quote }}
   loki.yaml: {{ .Files.Get "files/observability/loki.yaml" | quote }}
-  datasources.yaml: {{ .Files.Get "files/observability/datasources.json" | quote }}
+  {{- $datasources := fromJson (.Files.Get "files/observability/datasources.json") }}
+  {{- if not $o.metrics.enabled }}
+  {{- $enabled := list }}
+  {{- range $datasources.datasources }}
+  {{- if ne .uid "reka-prometheus" }}{{- $enabled = append $enabled . }}{{- end }}
+  {{- end }}
+  {{- $_ := set $datasources "datasources" $enabled }}
+  {{- end }}
+  datasources.yaml: {{ toJson $datasources | quote }}
   dashboards.yaml: {{ .Files.Get "files/observability/dashboards.yaml" | quote }}
   operations.json: {{ .Files.Get "files/observability/operations.json" | quote }}
   rules.yaml: {{ .Files.Get "files/observability/rules.json" | quote }}
+  {{- if $o.metrics.enabled }}
+  prometheus.yaml: {{ .Files.Get "files/observability/prometheus.yaml" | quote }}
+  metrics.json: {{ .Files.Get "files/observability/metrics.json" | quote }}
+  {{- end }}
 {{- range $backends }}
 {{- $b := dict "root" $ "component" .name }}
 ---
@@ -124,7 +139,15 @@ spec:
       containers:
         - name: {{ .name }}
           image: {{ index $o.images .name }}
-          {{- if .config }}
+          {{- if eq .name "prometheus" }}
+          args:
+            - --config.file=/etc/config/prometheus.yaml
+            - --storage.tsdb.path=/prometheus
+            - --web.enable-otlp-receiver
+            - --web.listen-address=0.0.0.0:9090
+            - {{ printf "--storage.tsdb.retention.time=%s" $o.metrics.retention | quote }}
+            - {{ printf "--storage.tsdb.retention.size=%s" $o.metrics.retentionSize | quote }}
+          {{- else if .config }}
           args: [{{ printf "-config.file=/etc/config/%s" .config | quote }}]
           {{- end }}
           env:
@@ -160,6 +183,9 @@ spec:
             - { name: config, mountPath: /etc/grafana/provisioning/dashboards/dashboards.yaml, subPath: dashboards.yaml, readOnly: true }
             - { name: config, mountPath: /etc/grafana/provisioning/alerting/rules.yaml, subPath: rules.yaml, readOnly: true }
             - { name: config, mountPath: /var/lib/grafana/dashboards/operations.json, subPath: operations.json, readOnly: true }
+            {{- if $o.metrics.enabled }}
+            - { name: config, mountPath: /var/lib/grafana/dashboards/metrics.json, subPath: metrics.json, readOnly: true }
+            {{- end }}
             {{- end }}
       volumes:
         - name: tmp
@@ -196,7 +222,7 @@ metadata:
 spec:
   podSelector:
     matchExpressions:
-      - { key: app.kubernetes.io/component, operator: In, values: [telemetry, tempo, loki, grafana] }
+      - { key: app.kubernetes.io/component, operator: In, values: [telemetry, tempo, loki, grafana, prometheus] }
   policyTypes: ["Ingress", "Egress"]
   ingress:
     - from:

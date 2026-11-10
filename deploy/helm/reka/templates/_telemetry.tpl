@@ -7,11 +7,21 @@ gateway. The sidecar never gates the service's own probes. */}}
 - name: OTEL_SOCKET
   value: /run/reka/telemetry/otel.sock
 - name: OTEL_METRICS_EXPORTER
-  value: none
+  value: {{ ternary "otlp" "none" .Values.observability.metrics.enabled | quote }}
 - name: LOG_PATH
   value: /var/log/reka/app.log
 {{- end }}
 {{- end }}
+
+{{/* Render each Collector's enabled signal pipelines from its checked-in JSON. */}}
+{{- define "reka.collectorConfig" -}}
+{{- $config := fromJson (tpl (.root.Files.Get .file) .root) -}}
+{{- if not .root.Values.observability.metrics.enabled -}}
+{{- $_ := unset $config.service.pipelines "metrics" -}}
+{{- $_ := unset $config.exporters "otlp_http/prometheus" -}}
+{{- end -}}
+{{- toJson $config -}}
+{{- end -}}
 
 {{- define "reka.telemetryMounts" -}}
 {{- if ne .Values.observability.mode "none" }}

@@ -12,6 +12,7 @@ import (
 // DBTX is implemented by database/sql pools and transactions.
 type DBTX interface {
 	ExecContext(context.Context, string, ...any) (sql.Result, error)
+	PrepareContext(context.Context, string) (*sql.Stmt, error)
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
@@ -45,6 +46,12 @@ func (b *bound) ExecContext(ctx context.Context, query string, args ...any) (sql
 	result, err := b.executor.ExecContext(ctx, Rebind(query), args...)
 	finish(err)
 	return result, err
+}
+func (b *bound) PrepareContext(ctx context.Context, query string) (*sql.Stmt, error) {
+	ctx, finish := telemetry.Start(ctx, "db.prepare")
+	stmt, err := b.executor.PrepareContext(ctx, Rebind(query))
+	finish(err)
+	return stmt, err
 }
 func (b *bound) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
 	ctx, finish := telemetry.Start(ctx, "db.query")

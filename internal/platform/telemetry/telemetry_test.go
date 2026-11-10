@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"go.opentelemetry.io/otel/metric"
 	collectormetrics "go.opentelemetry.io/proto/otlp/collector/metrics/v1"
 	"google.golang.org/protobuf/proto"
 )
@@ -26,10 +27,33 @@ func TestUDSExportAndTraceLogs(t *testing.T) {
 	}
 	var mu sync.Mutex
 	signals := map[string]int{}
+	var subsecondLatency bool
 	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.Copy(io.Discard, r.Body)
+		body, _ := io.ReadAll(r.Body)
 		mu.Lock()
 		signals[r.URL.Path]++
+		if r.URL.Path == "/v1/metrics" {
+			var request collectormetrics.ExportMetricsServiceRequest
+			if err := proto.Unmarshal(body, &request); err != nil {
+				t.Error(err)
+			}
+			for _, resource := range request.ResourceMetrics {
+				for _, scope := range resource.ScopeMetrics {
+					for _, metric := range scope.Metrics {
+						if metric.Name != "reka.operation.duration" || metric.Unit != "s" {
+							continue
+						}
+						for _, point := range metric.GetHistogram().GetDataPoints() {
+							for _, bound := range point.ExplicitBounds {
+								if bound > 0 && bound <= .1 {
+									subsecondLatency = true
+								}
+							}
+						}
+					}
+				}
+			}
+		}
 		mu.Unlock()
 		w.Header().Set("Content-Type", "application/x-protobuf")
 		w.WriteHeader(200)
@@ -42,6 +66,12 @@ func TestUDSExportAndTraceLogs(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx, end := Start(context.Background(), "test.operation")
+	// Other tests replace the global provider; record on this provider directly.
+	latency, err := provider.metrics.Meter("reka").Float64Histogram("reka.operation.duration", metric.WithUnit("s"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	latency.Record(ctx, .025)
 	provider.Logger.InfoContext(ctx, "completed")
 	end(nil)
 	deadline, cancel := context.WithTimeout(context.Background(), 4*time.Second)
@@ -53,6 +83,9 @@ func TestUDSExportAndTraceLogs(t *testing.T) {
 	defer mu.Unlock()
 	if signals["/v1/traces"] == 0 || signals["/v1/metrics"] == 0 {
 		t.Fatalf("missing signals: %v", signals)
+	}
+	if !subsecondLatency {
+		t.Fatal("latency histogram cannot distinguish fast HTTP operations")
 	}
 	if !strings.Contains(logs.String(), "trace_id") || !strings.Contains(logs.String(), "span_id") {
 		t.Fatal("missing trace correlation")

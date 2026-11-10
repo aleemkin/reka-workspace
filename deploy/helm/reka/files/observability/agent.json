@@ -88,7 +88,7 @@
         {
           "context": "datapoint",
           "statements": [
-            "keep_keys(attributes, [\"operation\", \"outcome\", \"route\", \"event\", \"priority\", \"state\", \"pool\", \"model\", \"category\", \"reason\", \"error.type\", \"processor\", \"type\", \"name\"])"
+            "keep_keys(attributes, [\"operation\", \"outcome\", \"route\", \"event\", \"priority\", \"task\", \"state\", \"pool\", \"model\", \"category\", \"reason\", \"error.type\", \"processor\", \"type\", \"name\"])"
           ]
         }
       ],
@@ -168,6 +168,19 @@
       "logs": {
         "receivers": [
           "file_log"
+        ],
+        "processors": [
+          "memory_limiter",
+          "transform/privacy",
+          "batch"
+        ],
+        "exporters": [
+          "otlp_http"
+        ]
+      },
+      "metrics": {
+        "receivers": [
+          "otlp"
         ],
         "processors": [
           "memory_limiter",

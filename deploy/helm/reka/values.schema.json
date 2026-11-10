@@ -566,6 +566,17 @@
                   "maxLength": 0
                 }
               ]
+            },
+            "prometheus": {
+              "type": "string",
+              "anyOf": [
+                {
+                  "pattern": "^[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}$"
+                },
+                {
+                  "maxLength": 0
+                }
+              ]
             }
           },
           "additionalProperties": false
@@ -598,9 +609,35 @@
             },
             "grafana": {
               "type": "string"
+            },
+            "prometheus": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*(Mi|Gi|Ti)$"
             }
           },
           "additionalProperties": false
+        },
+        "metrics": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "retention": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*(h|d|w|y)$"
+            },
+            "retentionSize": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*(MB|GB|TB)$"
+            }
+          },
+          "required": [
+            "enabled",
+            "retention",
+            "retentionSize"
+          ]
         }
       },
       "additionalProperties": false

@@ -152,6 +152,9 @@ livenessProbe:
 {{- end -}}
 {{- end -}}
 {{- if eq $v.observability.mode "local" -}}
+{{- if and $v.observability.metrics.enabled (not (regexMatch "@sha256:[a-f0-9]{64}$" $v.observability.images.prometheus)) -}}
+{{- fail "observability.images.prometheus must be pinned by digest when metrics are enabled" -}}
+{{- end -}}
 {{- range $name := list "grafana" "tempo" "loki" -}}
 {{- if not (regexMatch "@sha256:[a-f0-9]{64}$" (index $v.observability.images $name)) -}}
 {{- fail (printf "observability.images.%s must be pinned by digest" $name) -}}

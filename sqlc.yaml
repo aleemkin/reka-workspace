@@ -1,0 +1,14 @@
+version: "2"
+sql:
+  - engine: postgresql
+    schema: internal/core/store/postgres/migrations
+    queries: internal/core/store/practice/queries
+    gen:
+      go:
+        package: practicequeries
+        out: internal/core/store/practice/queries
+        sql_package: database/sql
+        omit_unused_structs: true
+        initialisms: [id, ms, json]
+        rename:
+          note_ids: NoteIDs

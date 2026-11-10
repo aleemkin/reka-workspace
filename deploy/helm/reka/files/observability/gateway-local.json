@@ -59,6 +59,21 @@
         "max_interval": "5s",
         "max_elapsed_time": "30s"
       }
+    },
+    "otlp_http/prometheus": {
+      "endpoint": "http://reka-prometheus:9090/api/v1/otlp",
+      "timeout": "3s",
+      "sending_queue": {
+        "enabled": true,
+        "queue_size": 64,
+        "num_consumers": 2
+      },
+      "retry_on_failure": {
+        "enabled": true,
+        "initial_interval": "1s",
+        "max_interval": "5s",
+        "max_elapsed_time": "30s"
+      }
     }
   },
   "service": {
@@ -94,6 +109,18 @@
         ],
         "exporters": [
           "otlp_http/loki"
+        ]
+      },
+      "metrics": {
+        "receivers": [
+          "otlp"
+        ],
+        "processors": [
+          "memory_limiter",
+          "batch"
+        ],
+        "exporters": [
+          "otlp_http/prometheus"
         ]
       }
     }

@@ -105,7 +105,12 @@ func Init(ctx context.Context, c Config, logger *slog.Logger) (*Provider, error)
 		_ = os.Setenv("OTEL_GO_X_OBSERVABILITY", "true")
 	}
 	res := resource.NewWithAttributes("", attribute.String("service.name", c.ServiceName), attribute.String("service.version", c.Version), attribute.String("service.instance.id", instance))
-	options := []sdkmetric.Option{sdkmetric.WithResource(res)}
+	options := []sdkmetric.Option{sdkmetric.WithResource(res), sdkmetric.WithView(sdkmetric.NewView(
+		sdkmetric.Instrument{Name: "reka.operation.duration"},
+		sdkmetric.Stream{Aggregation: sdkmetric.AggregationExplicitBucketHistogram{
+			Boundaries: []float64{.005, .01, .025, .05, .1, .25, .5, 1, 2.5, 5, 10, 30, 60, 120, 240},
+		}},
+	))}
 	if reader != nil {
 		options = append(options, sdkmetric.WithReader(reader))
 	}

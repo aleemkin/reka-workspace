@@ -1,9 +1,14 @@
 package chart_test
 
 import (
+	"encoding/json"
+	"fmt"
+	"io"
 	"os/exec"
 	"strings"
 	"testing"
+
+	"go.yaml.in/yaml/v3"
 )
 
 func helm(t *testing.T, args ...string) (string, error) {
@@ -11,6 +16,9 @@ func helm(t *testing.T, args ...string) (string, error) {
 	path, err := exec.LookPath("helm")
 	if err != nil {
 		t.Skip("helm is required; run make chart-test with Helm 3 installed")
+	}
+	if len(args) > 0 && args[0] == "template" {
+		args = append(args, "--kube-version", "1.33.4")
 	}
 	out, err := exec.Command(path, args...).CombinedOutput()
 	return string(out), err
@@ -25,6 +33,7 @@ func TestChartRejectsInvalidConfiguration(t *testing.T) {
 		{"autoscaling minimum", "autoscaling.maxReplicas.api", "1", "below its minimum"},
 		{"memory", "memory.api.request", "4096", "exceeds its limit"},
 		{"enforced billing without rates", "billing.mode", "enforced", "requires at least one billing.rates entry"},
+		{"metrics retention", "observability.metrics.retention", "forever", "retention"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			args := []string{"template", "reka", ".", "-n", "reka", "-f", "ci/base.yaml", "--set", tc.key + "=" + tc.value}
@@ -39,6 +48,90 @@ func TestChartRejectsInvalidConfiguration(t *testing.T) {
 				t.Fatalf("wanted rejection %q, err=%v output=%s", tc.want, err, out)
 			}
 		})
+	}
+}
+
+func TestMetricsPipelinesAndStorage(t *testing.T) {
+	for _, mode := range []string{"none", "local", "cloud"} {
+		for _, enabled := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/%t", mode, enabled), func(t *testing.T) {
+				args := []string{"template", "reka", ".", "-n", "reka", "-f", "ci/base.yaml", "--set", fmt.Sprintf("observability.metrics.enabled=%t", enabled)}
+				if mode != "none" {
+					args = append(args, "-f", "ci/"+mode+".yaml")
+				}
+				out, err := helm(t, args...)
+				if err != nil {
+					t.Fatal(err, out)
+				}
+				decoder := yaml.NewDecoder(strings.NewReader(out))
+				configs := map[string]map[string]string{}
+				prometheus := false
+				for {
+					var resource struct {
+						Kind     string `yaml:"kind"`
+						Metadata struct {
+							Name string `yaml:"name"`
+						} `yaml:"metadata"`
+						Data map[string]string `yaml:"data"`
+					}
+					if err := decoder.Decode(&resource); err == io.EOF {
+						break
+					} else if err != nil {
+						t.Fatal(err)
+					}
+					if resource.Kind == "ConfigMap" {
+						configs[resource.Metadata.Name] = resource.Data
+					}
+					if resource.Kind == "Deployment" && resource.Metadata.Name == "reka-prometheus" {
+						prometheus = true
+					}
+				}
+				if prometheus != (mode == "local" && enabled) {
+					t.Fatalf("unexpected Prometheus deployment: %t", prometheus)
+				}
+				if mode == "none" {
+					if configs["reka-telemetry"] != nil || configs["reka-telemetry-agent"] != nil || configs["reka-observability"] != nil {
+						t.Fatal("disabled observability rendered config maps")
+					}
+					return
+				}
+				for name, file := range map[string]string{"reka-telemetry-agent": "agent.json", "reka-telemetry": "gateway.json"} {
+					var config struct {
+						Service struct {
+							Pipelines map[string]struct{ Processors, Exporters []string }
+						} `json:"service"`
+					}
+					if err := json.Unmarshal([]byte(configs[name][file]), &config); err != nil {
+						t.Fatal(err)
+					}
+					metrics, exists := config.Service.Pipelines["metrics"]
+					if exists != enabled {
+						t.Fatalf("%s metrics=%t, want %t", name, exists, enabled)
+					}
+					if enabled && (name == "reka-telemetry-agent" || mode == "cloud") && !strings.Contains(strings.Join(metrics.Processors, ","), "transform/privacy") {
+						t.Fatal("metrics bypass privacy processor")
+					}
+					if enabled && name == "reka-telemetry" {
+						want := "otlp_http/cloud"
+						if mode == "local" {
+							want = "otlp_http/prometheus"
+						}
+						if len(metrics.Exporters) != 1 || metrics.Exporters[0] != want {
+							t.Fatalf("wrong metrics exporter: %+v", metrics.Exporters)
+						}
+					}
+				}
+				if mode == "local" {
+					config := configs["reka-observability"]
+					if strings.Contains(config["datasources.yaml"], "reka-prometheus") != enabled || (config["metrics.json"] != "") != enabled {
+						t.Fatal("Grafana metrics provisioning does not match enabled state")
+					}
+					if enabled && (!strings.Contains(out, "--web.enable-otlp-receiver") || !strings.Contains(config["prometheus.yaml"], "service.name") || !strings.Contains(out, "--storage.tsdb.retention.size=3GB")) {
+						t.Fatal("Prometheus receiver, resource labels, or bounded retention missing")
+					}
+				}
+			})
+		}
 	}
 }
 

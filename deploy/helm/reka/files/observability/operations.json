@@ -173,5 +173,5 @@
       }
     }
   ],
-  "description": "Local OpenTelemetry traces and logs. Charts count Loki log events; metrics storage is intentionally deferred. Invocation ledger remains authoritative for usage and money."
+  "description": "Local OpenTelemetry traces and logs. Charts count Loki log events; the Reka metrics dashboard shows application metrics when enabled. The invocation ledger remains authoritative for usage and money."
 }

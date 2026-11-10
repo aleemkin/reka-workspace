@@ -21,7 +21,7 @@ variables yourself (see `.env.example`).
 | `workersAI.*` | Model per task, neuron estimates, speech concurrency |
 | `backup.*` | Instance ID and schedules |
 | `health.schedule` | When the operational health check runs (alerts go to `secrets.backup.alertUrl`) |
-| `observability.*` | `none`, `local` or `cloud` telemetry (see [Observability](OBSERVABILITY.md)) |
+| `observability.*` | `none`, `local` or `cloud` telemetry; optional metrics export and local Prometheus (see [Observability](OBSERVABILITY.md)) |
 | `certManager.*` | Certificate lifetime and renewal window |
 | `networkPolicies.*` | Enable default-deny policies |
 | `secrets.*` | Every credential; supply from a private file (see `deploy/secrets.example.yaml`) |

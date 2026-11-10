@@ -39,6 +39,17 @@
           }
         ]
       }
+    },
+    {
+      "name": "Prometheus",
+      "uid": "reka-prometheus",
+      "type": "prometheus",
+      "access": "proxy",
+      "url": "http://reka-prometheus:9090",
+      "jsonData": {
+        "httpMethod": "POST",
+        "timeInterval": "10s"
+      }
     }
   ]
 }

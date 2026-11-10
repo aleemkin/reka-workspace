@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Go 1.26
+- Go 1.26.10 or a newer patched release
 - PostgreSQL 16 server tools (`initdb`, `pg_ctl`) for the test suite
 - FFmpeg on `PATH` (audio decoding fallback)
 - Docker with Buildx for images
@@ -18,6 +18,8 @@ make lint         # go vet, staticcheck and deadcode
 make build        # bin/reka-core, bin/reka-inference, bin/reka-commerce
 make chart-test   # helm lint and kubeconform in every observability mode
 make images       # container images via docker buildx bake
+make check-sql    # verify committed sqlc output matches schema and queries
+make load-test    # local HTTP workload with k6 and fake providers
 make clean        # remove generated server/client builds and caches
 ```
 
@@ -103,6 +105,20 @@ provider calls. Use channels and context deadlines rather than sleeps to wait
 for effects; keep separate database pools when a test models separate processes.
 
 ## Changing contracts
+
+Practice selection, history, and analytics queries live in
+`internal/core/store/practice/queries/*.sql`. `sqlc.yaml` checks these against
+Core's real migration files and generates the committed Go files alongside them.
+Run `make generate-sql` after editing queries or their schema; CI runs
+`make check-sql` to reject stale generated output. The generator is pinned to
+sqlc 1.31.1 and fetched with `go run`; ordinary builds need no generator.
+Repositories bind generated queries to their existing pool or transaction and
+retain domain-to-storage conversions. Attempts, evaluations, and review-log
+writes continue to use their existing repositories during incremental adoption.
+
+For concurrent sync, practice, and audio regression workloads, see
+[the load-test guide](../tools/loadtest/README.md). Its providers are fake and
+results are written under `.generated/loadtest`.
 
 - **Protobuf:** edit `internal/contracts/rpc/v1/*.proto`, run `make generate`,
   and commit the generated files with the change.
