@@ -32,6 +32,12 @@ func (s *Service) UploadNotes(ctx context.Context, vaultID string, items []NoteU
 			results = append(results, NoteUploadResult{Status: "failed", Path: item.Path, Error: err.Error()})
 			continue
 		}
+		if s.AdmitNote != nil && !notes.ShouldIgnore(item.Content) {
+			if err := s.AdmitNote(ctx, vaultID, item.Path, notes.ExtractTitle(item.Path), item.Content); err != nil {
+				results = append(results, NoteUploadResult{Status: "failed", Path: item.Path, Error: err.Error()})
+				continue
+			}
+		}
 		var res NoteUploadResult
 		err := s.withVaultWrite(ctx, vaultID, func(scoped *Service) error {
 			res = scoped.processNoteUpload(ctx, vaultID, item, now)

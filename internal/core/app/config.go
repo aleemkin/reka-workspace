@@ -16,42 +16,46 @@ import (
 
 // Config contains only Core-owned runtime settings. Gateway and pricing settings belong to Commerce.
 type Config struct {
-	Role               string // api, worker, or all
-	InferenceRPCTarget string
-	CommerceRPCTarget  string
-	PublicBaseURL      string
-	TrustedProxyCIDRs  []string
-	CoreDBMaxConns     int
-	WorkerInteractive  int
-	WorkerBackground   int
-	WorkerMaintenance  int
-	TLSCertFile        string
-	TLSKeyFile         string
-	DatabaseURL        string
-	NativeClientsJSON  string
-	TelemetrySocket    string
-	LogPath            string
-	AudioMaxBytes      int64
-	AudioConcurrency   int
-	AudioPerTenant     int
-	LLMProvider        llm.LLMProvider
-	HTTPSAddr          string
-	ServerID           string
-	GoogleClientID     string
-	GoogleClientSecret string
-	GoogleRedirectURL  string
-	Version            string
-	configErr          error
+	DownloadDirectory    string
+	ChatGPTCredentialKey string
+	Role                 string // api, worker, or all
+	InferenceRPCTarget   string
+	CommerceRPCTarget    string
+	PublicBaseURL        string
+	TrustedProxyCIDRs    []string
+	CoreDBMaxConns       int
+	WorkerInteractive    int
+	WorkerBackground     int
+	WorkerMaintenance    int
+	TLSCertFile          string
+	TLSKeyFile           string
+	DatabaseURL          string
+	NativeClientsJSON    string
+	TelemetrySocket      string
+	LogPath              string
+	AudioMaxBytes        int64
+	AudioConcurrency     int
+	AudioPerTenant       int
+	LLMProvider          llm.LLMProvider
+	HTTPSAddr            string
+	ServerID             string
+	GoogleClientID       string
+	GoogleClientSecret   string
+	GoogleRedirectURL    string
+	Version              string
+	configErr            error
 }
 
 func DefaultConfig() Config {
 	c := Config{
-		Role: envconfig.String("CORE_ROLE", RoleAll), InferenceRPCTarget: envconfig.String("INFERENCE_RPC_TARGET", ""), CommerceRPCTarget: envconfig.String("COMMERCE_RPC_TARGET", ""),
+		DownloadDirectory:    envconfig.String("DOWNLOAD_DIRECTORY", ""),
+		ChatGPTCredentialKey: envconfig.String("CHATGPT_CREDENTIAL_KEY", ""),
+		Role:                 envconfig.String("CORE_ROLE", RoleAll), InferenceRPCTarget: envconfig.String("INFERENCE_RPC_TARGET", ""), CommerceRPCTarget: envconfig.String("COMMERCE_RPC_TARGET", ""),
 		PublicBaseURL: envconfig.String("PUBLIC_BASE_URL", ""), TrustedProxyCIDRs: strings.FieldsFunc(envconfig.String("TRUSTED_PROXY_CIDRS", ""), func(r rune) bool { return r == ',' || r == ' ' }),
 		TLSCertFile: envconfig.String("TLS_CERT_FILE", ""), TLSKeyFile: envconfig.String("TLS_KEY_FILE", ""), DatabaseURL: envconfig.String("DATABASE_URL", ""),
 		NativeClientsJSON: envconfig.String("NATIVE_CLIENTS", "[]"), TelemetrySocket: envconfig.String("OTEL_SOCKET", ""), LogPath: envconfig.String("LOG_PATH", ""),
 		HTTPSAddr: envconfig.String("HTTPS_ADDR", ":8443"), ServerID: envconfig.String("SERVER_ID", ""),
-		GoogleClientID: envconfig.String("GOOGLE_CLIENT_ID", ""), GoogleClientSecret: envconfig.String("GOOGLE_CLIENT_SECRET", ""), GoogleRedirectURL: envconfig.String("GOOGLE_REDIRECT_URL", ""), Version: "v0.0.1",
+		GoogleClientID: envconfig.String("GOOGLE_CLIENT_ID", ""), GoogleClientSecret: envconfig.String("GOOGLE_CLIENT_SECRET", ""), GoogleRedirectURL: envconfig.String("GOOGLE_REDIRECT_URL", ""), Version: "v1.1.1",
 	}
 	for _, v := range []struct {
 		key, def string

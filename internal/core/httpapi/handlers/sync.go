@@ -45,7 +45,7 @@ func SyncNotesHandler(ss *sync.Service) http.HandlerFunc {
 		var req struct {
 			Notes []sync.NoteUploadItem `json:"notes"`
 		}
-		if err := httputil.DecodeJSON(w, r, &req); err != nil {
+		if err := httputil.DecodeJSONWithLimit(w, r, &req, 32<<20); err != nil {
 			httputil.WriteJSONError(w, http.StatusBadRequest, "invalid request json", "")
 			return
 		}

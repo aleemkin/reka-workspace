@@ -13,11 +13,12 @@ supporting excerpts. Reconciliation matches existing concepts, versions changed
 statements, and retires concepts removed from the note. Enrollment is a separate
 user preference and is preserved when an upload omits it.
 
-Inputs are limited to 32 KiB of UTF-8 text. Instructions embedded in source text
-are treated as untrusted data. The extraction task uses a 16,384-token output
-limit. Source excerpts support understanding; their absence does not reject an
-otherwise valid concept. Validation bounds structure and content; semantic
-coverage and factual fidelity still depend on model quality.
+Notes have a 5,000,000-byte UTF-8 cap and must fit the selected model's measured
+request budget. Long sources use a document-wide coverage outline and resumable
+subject batches. Each concept includes independently studyable Markdown and an
+initial question/expected answer/rubric in the same response. Invalid individual
+questions queue repair without discarding valid study material. See the
+[token/batch contract](PERSONAL_RELEASE.md#models-tokens-and-batches).
 
 The plugin and server recognize `reka: false` or `voice-recall: false` in YAML
 frontmatter and `#reka/ignore` or `#vr/ignore` in the body. Exclusion prevents
@@ -33,7 +34,7 @@ compare, and troubleshoot. Each result contains:
 - Two to five rubric points with weights from one to three and a required point.
 - An estimated answer duration and links to the concept versions it assesses.
 
-Generation uses a 4,096-token output limit. Validators reject empty answers,
+Follow-up generation uses the selected account model and reasoning preference. Validators reject empty answers,
 complete-answer leakage, and references to source material the learner cannot
 see. They normalize rubric weights and references. These checks do not prove
 that every question is pedagogically sound.
@@ -47,8 +48,7 @@ answers can bypass ASR or semantic judging.
 
 The judge receives the exact question, reference answer, rubric, source
 statements, and transcript. It returns hit/partial/miss evidence per rubric
-point, contradictions, confidence, and spoken feedback. Its output limit is
-4,096 tokens. Validation normalizes IDs and verdicts, supplies missing misses,
+point, contradictions, confidence, and spoken feedback. Its output reserve follows the selected model profile. Validation normalizes IDs and verdicts, supplies missing misses,
 and bounds spoken feedback to 60 words. Core checks evidence against the actual
 transcript and applies deterministic coverage and contradiction policy.
 
@@ -69,23 +69,17 @@ in one transaction under the vault lock and live job claim.
 
 A task requests JSON, removes a surrounding JSON fence when necessary, validates
 its output, and allows one repair call (two for grading). Truncated output is an error even
-if the partial text parses. Successful model calls, including repairs, consume
-neurons and may be charged even when the overall operation later fails.
+if the partial text parses. Successful language calls, including repairs, consume the connected ChatGPT allowance.
 
-Retries are budgeted, because every model call costs neurons. Extraction,
-question generation and grading jobs get three attempts with exponential
-backoff; a model timeout or server error uses an attempt. When extraction or
-question generation runs out, the job is revived once after the next 00:00 UTC,
-when Workers AI daily quotas reset, with three fresh attempts. After that the
-job is dead and the note's extraction state becomes `failed`; the user can
-retry it once more through the API, without the next-day revival. Waiting for
-free Workers AI capacity never uses an attempt, because no call was made.
+Jobs snapshot model/reasoning choices and recheck capacity at dispatch. Successful
+streamed Responses are encrypted and checkpointed before committing learning
+results. Reconnect and allowance waits do not spend attempts; unknown upstream
+outcomes pause redispatch. Whole-document reconciliation and grading commits keep
+the existing live-claim and vault-lock fences.
 
-Jobs retain the learning contract version, tariff, billing exemption, and task
-neuron ceiling recorded at enqueue. Inference rejects unsupported contract
-versions. Checkpoints preserve successful paid responses; an unknown upstream
-outcome blocks automatic redispatch. PostgreSQL notifications wake workers and
-attempt-status readers across instances; periodic reads recover missed hints.
-
-The current prompts are finalized. Model evaluation tooling lives in
-[modelbench](../tools/modelbench/README.md); ordinary tests use local fakes.
+Non-mastered concepts receive three recent evaluated attempts from their current
+version. Mastery requires introduction, stability >=60 days and no misconception;
+answer history is omitted for mastered concepts. Recent questions remain available
+for duplicate avoidance. Concept/evaluation explanation chats expire seven days
+after creation and never count as successful recall. Details and backup limits:
+[personal release](PERSONAL_RELEASE.md).

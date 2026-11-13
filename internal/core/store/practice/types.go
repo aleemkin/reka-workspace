@@ -27,6 +27,7 @@ type CandidateRow struct {
 
 // CandidateFilter configures candidate retrieval filtering.
 type CandidateFilter struct {
+	ConceptID  string
 	VaultID    string
 	NoteIDs    []string
 	NowMS      int64
@@ -79,25 +80,26 @@ type ConfidenceRecord struct {
 
 // Evaluation represents the LLM Judge verdict and deterministic grading results for an attempt.
 type Evaluation struct {
-	ID                string  `json:"id"`
-	AttemptID         string  `json:"attempt_id"`
-	Version           int     `json:"version"`
-	IsCurrent         bool    `json:"is_current"`
-	Overall           string  `json:"overall"`
-	Coverage          float64 `json:"coverage"`
-	Rating            int     `json:"rating"` // 1=Again, 2=Hard, 3=Good, 4=Easy
-	RatingSource      string  `json:"rating_source"`
-	ContradictionKind string  `json:"contradiction_kind"`
-	MisconceptionTags string  `json:"misconception_tags"`
-	Explanation       string  `json:"explanation"`
-	FeedbackSpoken    *string `json:"feedback_spoken,omitempty"`
-	Detail            string  `json:"detail"`
-	NeedsReview       bool    `json:"needs_review"`
-	NeedsReviewReason *string `json:"needs_review_reason,omitempty"`
-	Model             *string `json:"model,omitempty"`
-	PromptVersion     *string `json:"prompt_version,omitempty"`
-	Usage             *string `json:"usage,omitempty"`
-	CreatedAt         int64   `json:"created_at"`
+	GenerationMetadata string  `json:"generation_metadata,omitempty"`
+	ID                 string  `json:"id"`
+	AttemptID          string  `json:"attempt_id"`
+	Version            int     `json:"version"`
+	IsCurrent          bool    `json:"is_current"`
+	Overall            string  `json:"overall"`
+	Coverage           float64 `json:"coverage"`
+	Rating             int     `json:"rating"` // 1=Again, 2=Hard, 3=Good, 4=Easy
+	RatingSource       string  `json:"rating_source"`
+	ContradictionKind  string  `json:"contradiction_kind"`
+	MisconceptionTags  string  `json:"misconception_tags"`
+	Explanation        string  `json:"explanation"`
+	FeedbackSpoken     *string `json:"feedback_spoken,omitempty"`
+	Detail             string  `json:"detail"`
+	NeedsReview        bool    `json:"needs_review"`
+	NeedsReviewReason  *string `json:"needs_review_reason,omitempty"`
+	Model              *string `json:"model,omitempty"`
+	PromptVersion      *string `json:"prompt_version,omitempty"`
+	Usage              *string `json:"usage,omitempty"`
+	CreatedAt          int64   `json:"created_at"`
 }
 
 // ConceptResult records the individual concept mastery outcome within an evaluation.

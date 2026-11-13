@@ -26,8 +26,9 @@ type QueueLimits struct {
 
 // StartPracticeRequest specifies preferences when initiating a practice review session.
 type StartPracticeRequest struct {
-	VaultID string   `json:"vault_id"`
-	NoteIDs []string `json:"note_ids,omitempty"`
+	ConceptID string   `json:"concept_id,omitempty"`
+	VaultID   string   `json:"vault_id"`
+	NoteIDs   []string `json:"note_ids,omitempty"`
 }
 
 // StartPracticeResponse summarizes the practice session and returns live queue bounds.

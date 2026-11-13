@@ -1,0 +1,22 @@
+{
+  "name": "reka-obsidian",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Publish Obsidian notes to your Reka learning account.",
+  "type": "module",
+  "scripts": {
+    "dev": "node esbuild.config.mjs --watch",
+    "build": "npm run typecheck && node esbuild.config.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx test/run.ts",
+    "test:core": "../scripts/test-postgres.sh env REKA_TEST_OBSIDIAN=1 go test ./reka-core/tests/integration/httpapi -run TestObsidianPublisherBridge -count=1 -v",
+    "package": "npm run build && node tool/package.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "esbuild": "0.28.2",
+    "obsidian": "1.14.4",
+    "tsx": "4.23.15",
+    "typescript": "~5.9.3"
+  }
+}

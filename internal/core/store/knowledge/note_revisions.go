@@ -29,7 +29,7 @@ func (repository *NoteRepo) InsertRevision(ctx context.Context, revision *NoteRe
 func (repository *NoteRepo) GetLatestRevision(ctx context.Context, noteID string) (*NoteRevision, error) {
 	query := `
 		SELECT r.id, r.note_id, r.raw_hash, r.semantic_hash, r.word_count, r.minhash,
-		       r.content, r.client_mtime, r.observed_at, r.extraction_state
+		       r.content, r.client_mtime, r.observed_at, r.extraction_state, r.processing_progress
 		FROM note_revisions r
 		JOIN notes c ON c.current_revision_id = r.id
 		WHERE c.id = ?
@@ -38,7 +38,7 @@ func (repository *NoteRepo) GetLatestRevision(ctx context.Context, noteID string
 	var revision NoteRevision
 	err := row.Scan(
 		&revision.ID, &revision.NoteID, &revision.RawHash, &revision.SemanticHash, &revision.WordCount, &revision.Minhash,
-		&revision.Content, &revision.ClientMtime, &revision.ObservedAt, &revision.ExtractionState,
+		&revision.Content, &revision.ClientMtime, &revision.ObservedAt, &revision.ExtractionState, &revision.ProcessingProgress,
 	)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -63,7 +63,7 @@ func (repository *NoteRepo) UpdateNoteCurrentRevision(ctx context.Context, noteI
 func (repository *NoteRepo) GetRevisionByID(ctx context.Context, id string) (*NoteRevision, error) {
 	query := `
 		SELECT id, note_id, raw_hash, semantic_hash, word_count, minhash,
-		       content, client_mtime, observed_at, extraction_state
+		       content, client_mtime, observed_at, extraction_state, processing_progress
 		FROM note_revisions
 		WHERE id = ?
 	`
@@ -71,7 +71,7 @@ func (repository *NoteRepo) GetRevisionByID(ctx context.Context, id string) (*No
 	var revision NoteRevision
 	err := row.Scan(
 		&revision.ID, &revision.NoteID, &revision.RawHash, &revision.SemanticHash, &revision.WordCount, &revision.Minhash,
-		&revision.Content, &revision.ClientMtime, &revision.ObservedAt, &revision.ExtractionState,
+		&revision.Content, &revision.ClientMtime, &revision.ObservedAt, &revision.ExtractionState, &revision.ProcessingProgress,
 	)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {

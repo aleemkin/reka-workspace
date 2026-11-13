@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	llm "github.com/aleemkin/reka/internal/inference/tasks/runtime"
+	llm "github.com/aleemkin/reka/internal/learning/tasks/runtime"
 )
 
 // FakeProvider provides an in-memory mock implementation of llm.LLMProvider for unit testing.

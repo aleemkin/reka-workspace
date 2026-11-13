@@ -35,8 +35,8 @@ func (r *JobRepo) WithTx(tx db.DBTX) *JobRepo {
 
 func (r *JobRepo) Enqueue(ctx context.Context, j *Job) error {
 	_, err := r.Writer().ExecContext(ctx, `INSERT INTO jobs
- (id,kind,priority,payload,dedupe_key,status,attempts,max_attempts,run_after,lease_until,last_error,created_at,updated_at,lease_owner,claim_token,trace_parent,trace_state,task_version,tariff_version,hold_id,blocked_reason,tenant_id,billing_exempt,neuron_ceiling,max_revivals)
- VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`, j.ID, j.Kind, j.Priority, string(j.Payload), j.DedupeKey, j.Status, j.Attempts, j.MaxAttempts, j.RunAfter, j.LeaseUntil, j.LastError, j.CreatedAt, j.UpdatedAt, j.LeaseOwner, j.ClaimToken, j.TraceParent, j.TraceState, defaultTaskVersion(j.TaskVersion), j.TariffVersion, j.HoldID, j.BlockedReason, j.TenantID, boolFlag(j.BillingExempt), j.NeuronCeiling, j.MaxRevivals)
+ (id,kind,priority,payload,dedupe_key,status,attempts,max_attempts,run_after,lease_until,last_error,created_at,updated_at,lease_owner,claim_token,trace_parent,trace_state,task_version,tariff_version,hold_id,blocked_reason,tenant_id,billing_exempt,neuron_ceiling,max_revivals,ai_configuration)
+ VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`, j.ID, j.Kind, j.Priority, string(j.Payload), j.DedupeKey, j.Status, j.Attempts, j.MaxAttempts, j.RunAfter, j.LeaseUntil, j.LastError, j.CreatedAt, j.UpdatedAt, j.LeaseOwner, j.ClaimToken, j.TraceParent, j.TraceState, defaultTaskVersion(j.TaskVersion), j.TariffVersion, j.HoldID, j.BlockedReason, j.TenantID, boolFlag(j.BillingExempt), j.NeuronCeiling, j.MaxRevivals, j.AIConfiguration)
 	if err != nil {
 		return err
 	}
@@ -65,10 +65,10 @@ func (r *JobRepo) claim(ctx context.Context, o ClaimOptions, fair bool) (*Job, e
 		selection += ` FOR UPDATE OF j SKIP LOCKED`
 	}
 	query := `UPDATE jobs SET status='running',blocked_reason='',lease_until=?,attempts=attempts+1,updated_at=?,lease_owner=?,claim_token=? WHERE id=(` + selection + `) AND status='queued'
- RETURNING id,kind,priority,payload,dedupe_key,status,attempts,max_attempts,run_after,lease_until,last_error,created_at,updated_at,COALESCE(lease_owner,''),COALESCE(claim_token,''),COALESCE(trace_parent,''),COALESCE(trace_state,''),task_version,tariff_version,hold_id,blocked_reason,tenant_id,billing_exempt,neuron_ceiling`
+ RETURNING id,kind,priority,payload,dedupe_key,status,attempts,max_attempts,run_after,lease_until,last_error,created_at,updated_at,COALESCE(lease_owner,''),COALESCE(claim_token,''),COALESCE(trace_parent,''),COALESCE(trace_state,''),task_version,tariff_version,hold_id,blocked_reason,tenant_id,billing_exempt,neuron_ceiling,ai_configuration`
 	var j Job
 	var payload string
-	err := r.Writer().QueryRowContext(ctx, query, until, now, o.WorkerID, token, now, o.Priority).Scan(&j.ID, &j.Kind, &j.Priority, &payload, &j.DedupeKey, &j.Status, &j.Attempts, &j.MaxAttempts, &j.RunAfter, &j.LeaseUntil, &j.LastError, &j.CreatedAt, &j.UpdatedAt, &j.LeaseOwner, &j.ClaimToken, &j.TraceParent, &j.TraceState, &j.TaskVersion, &j.TariffVersion, &j.HoldID, &j.BlockedReason, &j.TenantID, &j.BillingExempt, &j.NeuronCeiling)
+	err := r.Writer().QueryRowContext(ctx, query, until, now, o.WorkerID, token, now, o.Priority).Scan(&j.ID, &j.Kind, &j.Priority, &payload, &j.DedupeKey, &j.Status, &j.Attempts, &j.MaxAttempts, &j.RunAfter, &j.LeaseUntil, &j.LastError, &j.CreatedAt, &j.UpdatedAt, &j.LeaseOwner, &j.ClaimToken, &j.TraceParent, &j.TraceState, &j.TaskVersion, &j.TariffVersion, &j.HoldID, &j.BlockedReason, &j.TenantID, &j.BillingExempt, &j.NeuronCeiling, &j.AIConfiguration)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}

@@ -77,6 +77,15 @@ func (worker *Service) GenerateQuestionForConcept(
 		Importance: conceptVersion.Importance,
 	}
 
+	schedule, err := worker.conceptRepo.GetSchedule(ctx, concept.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	mastered := schedule != nil && schedule.Reps > 0 && schedule.Stability >= 60 && !schedule.ActiveMisconception
+	primary.History, primary.RecentQuestions, err = worker.questionRepo.LearningHistory(ctx, concept.ID, conceptVersion.ID, !mastered)
+	if err != nil {
+		return nil, nil, err
+	}
 	ctx, err = worker.invocation(ctx, note.VaultID, "question:"+concept.ID)
 	if err != nil {
 		return nil, nil, err
@@ -103,19 +112,21 @@ func (worker *Service) GenerateQuestionForConcept(
 	rubricJSON, _ := json.Marshal(questionResponse.Rubric)
 	conceptVersionIDsJSON, _ := json.Marshal([]string{conceptVersion.ID})
 
+	metadata, _ := json.Marshal(questionResponse.Generation)
 	questionVersion := &curriculum.QuestionVersion{
-		ID:                questionVersionID,
-		QuestionID:        questionID,
-		Version:           1,
-		QuestionText:      questionResponse.QuestionText,
-		ExpectedAnswer:    questionResponse.ExpectedAnswer,
-		Rubric:            string(rubricJSON),
-		ConceptVersionIDs: string(conceptVersionIDsJSON),
-		EstAnswerSeconds:  &questionResponse.EstAnswerSeconds,
-		GenModel:          &modelName,
-		PromptVersion:     strPtr(llm.TaskVersion(ctx)),
-		TimesAsked:        0,
-		CreatedAt:         nowMS,
+		GenerationMetadata: string(metadata),
+		ID:                 questionVersionID,
+		QuestionID:         questionID,
+		Version:            1,
+		QuestionText:       questionResponse.QuestionText,
+		ExpectedAnswer:     questionResponse.ExpectedAnswer,
+		Rubric:             string(rubricJSON),
+		ConceptVersionIDs:  string(conceptVersionIDsJSON),
+		EstAnswerSeconds:   &questionResponse.EstAnswerSeconds,
+		GenModel:           &modelName,
+		PromptVersion:      strPtr(llm.TaskVersion(ctx)),
+		TimesAsked:         0,
+		CreatedAt:          nowMS,
 	}
 
 	link := &curriculum.QuestionVersionConcept{

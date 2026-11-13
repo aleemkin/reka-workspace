@@ -105,7 +105,9 @@ func (worker *Service) HandleExtractNote(ctx context.Context, payload []byte) er
 		keyTermsJSON, _ := json.Marshal(c.KeyTerms)
 		anchorsJSON, _ := json.Marshal(c.Anchors)
 		extractedInfos[i] = notes.ExtractedConceptInfo{
-			MatchKey:         c.MatchKey,
+			MatchKey:        c.MatchKey,
+			Generation:      c.Generation,
+			InitialQuestion: c.InitialQuestion, MissingPrerequisites: c.MissingPrerequisites,
 			Key:              c.Key,
 			Title:            c.Title,
 			Statement:        c.Statement,

@@ -3,6 +3,10 @@
 
 # Public hostname served through the Cloudflare Tunnel.
 hostname: reka.example.com
+
+# Optional read-only directory with signed public release artifacts.
+downloads:
+  hostPath: ""
 # UUID of a locally managed Cloudflare Tunnel.
 tunnelId: ""
 
@@ -75,7 +79,7 @@ commerce:
 
 billing:
   # off, shadow (measure without charging) or enforced.
-  mode: shadow
+  mode: off
   merchantName: ""
   # Upper bound for one paid Workers AI call; also sizes queued-work holds.
   maxCallNeurons: 20000
@@ -170,6 +174,8 @@ secrets:
     webhookSecret: ""
   # base64 of 32 random bytes; encrypts stored call checkpoints.
   billingCheckpointKey: ""
+  # Encrypts user ChatGPT connections; base64 of 32 random bytes.
+  chatGPTCredentialKey: ""
   backup:
     resticRepository: ""
     resticPassword: ""

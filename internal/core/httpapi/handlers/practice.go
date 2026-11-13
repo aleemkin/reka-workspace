@@ -40,7 +40,7 @@ func GetNextPracticeHandler(ps *practice.Service) http.HandlerFunc {
 				return
 			}
 		}
-		next, err := ps.GetNextItem(r.Context(), vaultID, noteIDs...)
+		next, err := ps.GetNextConceptItem(r.Context(), vaultID, r.URL.Query().Get("concept_id"), noteIDs...)
 		if err != nil {
 			httputil.WriteJSONError(w, http.StatusInternalServerError, "failed to get next practice item", err.Error())
 			return

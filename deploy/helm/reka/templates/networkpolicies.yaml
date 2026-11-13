@@ -14,7 +14,7 @@ spec:
 {{- /* component: [ingress from (component, port)], [egress to (component, port)], database, internet */}}
 {{- $rules := list
   (list "api" (list (list "tunnel" 8443)) (list (list "inference" 9091) (list "commerce" 9093)) true true)
-  (list "worker" (list) (list (list "inference" 9091) (list "commerce" 9093)) true false)
+  (list "worker" (list) (list (list "commerce" 9093)) true true)
   (list "inference" (list (list "api" 9091) (list "worker" 9091)) (list (list "commerce" 9093)) false true)
   (list "commerce" (list (list "api" 9093) (list "worker" 9093) (list "inference" 9093)) (list) true true)
   (list "tunnel" (list) (list (list "api" 8443)) false true)

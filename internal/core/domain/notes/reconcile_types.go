@@ -1,5 +1,7 @@
 package notes
 
+import "github.com/aleemkin/reka/internal/contracts/learning"
+
 // ExistingConceptInfo encapsulates the minimal snapshot of an existing concept
 // required to evaluate identity matches during note revision reconciliation.
 type ExistingConceptInfo struct {
@@ -12,15 +14,18 @@ type ExistingConceptInfo struct {
 
 // ExtractedConceptInfo represents an atomic concept parsed from note content by the LLM extraction task.
 type ExtractedConceptInfo struct {
-	MatchKey         *string // Optional key of an existing concept suggested by LLM as a match
-	Key              string  // Optional slug key suggested by LLM extraction
-	Title            string  // Concise descriptive title (e.g. "ATP Synthase Function")
-	Statement        string  // Atomic, self-contained statement (<= 150 words)
-	Kind             string  // "definition", "mechanism", "rule", or "fact"
-	Importance       string  // "core", "supporting", or "detail"
-	KeyTerms         string  // JSON array of key terminology objects
-	Anchors          string  // JSON array of verbatim source quotes
-	SourceRevisionID string  // ID of the source note revision
+	Generation           learning.GenerationMetadata
+	InitialQuestion      *learning.QuestionResponse
+	MissingPrerequisites []string
+	MatchKey             *string // Optional key of an existing concept suggested by LLM as a match
+	Key                  string  // Optional slug key suggested by LLM extraction
+	Title                string  // Concise descriptive title (e.g. "ATP Synthase Function")
+	Statement            string  // Atomic, self-contained statement (<= 150 words)
+	Kind                 string  // "definition", "mechanism", "rule", or "fact"
+	Importance           string  // "core", "supporting", or "detail"
+	KeyTerms             string  // JSON array of key terminology objects
+	Anchors              string  // JSON array of verbatim source quotes
+	SourceRevisionID     string  // ID of the source note revision
 }
 
 // MatchAction defines the persistence action to take for an extracted concept.

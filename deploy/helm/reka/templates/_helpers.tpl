@@ -173,6 +173,9 @@ livenessProbe:
 
 {{/* Settings shared by the api and worker processes. */}}
 {{- define "reka.coreEnv" -}}
+- name: CHATGPT_CREDENTIAL_KEY
+  valueFrom:
+    secretKeyRef: { name: reka-core-config, key: CHATGPT_CREDENTIAL_KEY }
 - name: INFERENCE_RPC_TARGET
   value: {{ printf "%s:9091" (include "reka.host" (dict "root" . "component" "inference")) | quote }}
 - name: COMMERCE_RPC_TARGET

@@ -57,17 +57,20 @@ func (repository *QuestionRepo) GetQuestionByID(ctx context.Context, id string) 
 
 // InsertQuestionVersion inserts a version of a question.
 func (repository *QuestionRepo) InsertQuestionVersion(ctx context.Context, qv *QuestionVersion) error {
+	if qv.GenerationMetadata == "" {
+		qv.GenerationMetadata = "{}"
+	}
 	query := `
 		INSERT INTO question_versions (
 			id, question_id, version, question_text, expected_answer,
 			rubric, concept_version_ids, est_answer_seconds, gen_model, prompt_version,
-			times_asked, last_asked_at, created_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			times_asked, last_asked_at, created_at, generation_metadata
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 	_, err := repository.Writer().ExecContext(ctx, query,
 		qv.ID, qv.QuestionID, qv.Version, qv.QuestionText, qv.ExpectedAnswer,
 		qv.Rubric, qv.ConceptVersionIDs, qv.EstAnswerSeconds, qv.GenModel, qv.PromptVersion,
-		qv.TimesAsked, qv.LastAskedAt, qv.CreatedAt,
+		qv.TimesAsked, qv.LastAskedAt, qv.CreatedAt, qv.GenerationMetadata,
 	)
 	if err != nil {
 		return fmt.Errorf("failed to insert question version: %w", err)
@@ -80,7 +83,7 @@ func (repository *QuestionRepo) GetQuestionVersionByID(ctx context.Context, id s
 	query := `
 		SELECT id, question_id, version, question_text, expected_answer,
 		       rubric, concept_version_ids, est_answer_seconds, gen_model, prompt_version,
-		       times_asked, last_asked_at, created_at
+		       times_asked, last_asked_at, created_at, generation_metadata
 		FROM question_versions WHERE id = ?
 	`
 	row := repository.Reader().QueryRowContext(ctx, query, id)
@@ -92,7 +95,7 @@ func (repository *QuestionRepo) GetQuestionVersionByID(ctx context.Context, id s
 	err := row.Scan(
 		&qv.ID, &qv.QuestionID, &qv.Version, &qv.QuestionText, &expAns,
 		&rubric, &cvIDs, &estSeconds, &genModel, &promptVer,
-		&qv.TimesAsked, &lastAsked, &qv.CreatedAt,
+		&qv.TimesAsked, &lastAsked, &qv.CreatedAt, &qv.GenerationMetadata,
 	)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -148,11 +151,11 @@ func (repository *QuestionRepo) GetActiveQuestionVersionByConceptID(ctx context.
 	query := `
 		SELECT qv.id, qv.question_id, qv.version, qv.question_text, qv.expected_answer,
 		       qv.rubric, qv.concept_version_ids, qv.est_answer_seconds, qv.gen_model, qv.prompt_version,
-		       qv.times_asked, qv.last_asked_at, qv.created_at
+		       qv.times_asked, qv.last_asked_at, qv.created_at, qv.generation_metadata
 		FROM question_versions qv
 		JOIN questions q ON q.id = qv.question_id
-		WHERE q.primary_concept_id = ? AND q.status = 'active'
-		ORDER BY qv.times_asked ASC, qv.version DESC
+		WHERE q.primary_concept_id = ? AND q.status = 'active' AND EXISTS (SELECT 1 FROM question_version_concepts link JOIN concepts co ON co.id=link.concept_id WHERE link.question_version_id=qv.id AND link.concept_id=q.primary_concept_id AND link.concept_version_id=co.current_version_id)
+		ORDER BY (qv.times_asked=0) DESC, qv.created_at DESC, qv.id DESC
 		LIMIT 1
 	`
 	row := repository.Reader().QueryRowContext(ctx, query, conceptID)
@@ -164,7 +167,7 @@ func (repository *QuestionRepo) GetActiveQuestionVersionByConceptID(ctx context.
 	err := row.Scan(
 		&qv.ID, &qv.QuestionID, &qv.Version, &qv.QuestionText, &expAns,
 		&rubric, &cvIDs, &estSeconds, &genModel, &promptVer,
-		&qv.TimesAsked, &lastAsked, &qv.CreatedAt,
+		&qv.TimesAsked, &lastAsked, &qv.CreatedAt, &qv.GenerationMetadata,
 	)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {

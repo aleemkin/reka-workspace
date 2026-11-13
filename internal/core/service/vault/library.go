@@ -9,12 +9,13 @@ import (
 )
 
 type NoteContent struct {
-	NoteID          string `json:"note_id"`
-	RevisionID      string `json:"revision_id"`
-	Content         string `json:"content"`
-	WordCount       int    `json:"word_count"`
-	ExtractionState string `json:"extraction_state"`
-	UpdatedAt       int64  `json:"updated_at"`
+	ProcessingProgress string `json:"processing_progress,omitempty"`
+	NoteID             string `json:"note_id"`
+	RevisionID         string `json:"revision_id"`
+	Content            string `json:"content"`
+	WordCount          int    `json:"word_count"`
+	ExtractionState    string `json:"extraction_state"`
+	UpdatedAt          int64  `json:"updated_at"`
 }
 
 func (s *Service) ReadNoteContent(ctx context.Context, id string) (*NoteContent, error) {
@@ -39,7 +40,7 @@ func (s *Service) ReadNoteContent(ctx context.Context, id string) (*NoteContent,
 	if err != nil {
 		return nil, err
 	}
-	return &NoteContent{NoteID: id, RevisionID: rev.ID, Content: string(rev.Content), WordCount: rev.WordCount, ExtractionState: rev.ExtractionState, UpdatedAt: note.UpdatedAt}, nil
+	return &NoteContent{ProcessingProgress: rev.ProcessingProgress, NoteID: id, RevisionID: rev.ID, Content: string(rev.Content), WordCount: rev.WordCount, ExtractionState: rev.ExtractionState, UpdatedAt: note.UpdatedAt}, nil
 }
 func (s *Service) ReadConcepts(ctx context.Context, id string, limit int, cursor string) ([]cognitive.LibraryConcept, string, error) {
 	if err := identity.AuthorizeVault(ctx, s.vaultRepo, id); err != nil {

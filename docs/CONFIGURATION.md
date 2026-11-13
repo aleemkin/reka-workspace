@@ -26,6 +26,15 @@ variables yourself (see `.env.example`).
 | `networkPolicies.*` | Enable default-deny policies |
 | `secrets.*` | Every credential; supply from a private file (see `deploy/secrets.example.yaml`) |
 
+## Personal ChatGPT deployment
+
+`CHATGPT_CREDENTIAL_KEY` (Helm `secrets.chatGPTCredentialKey`) must decode from
+base64 to exactly 32 bytes. Both Core roles receive it. Keep it outside PostgreSQL
+and retain it for restores. Language task defaults/profile details are documented
+in [Personal release](PERSONAL_RELEASE.md). `DOWNLOAD_DIRECTORY` optionally serves
+only fixed public release artifacts; Helm configures a read-only mount using
+`downloads.hostPath`. Payments use `billing.mode: off` in this release.
+
 ## Workers AI
 
 ### Accounts
@@ -66,16 +75,10 @@ In Helm, set the list as `secrets.workersAIAccounts`.
 | `WORKERS_AI_SPEECH_NEURONS_PER_MINUTE` | `workersAI.speechNeuronsPerMinute` | `47` |
 | `SPEECH_CONCURRENCY` | `workersAI.speechConcurrency` | `2` |
 
-The neuron estimate reserves account capacity before a language-model call:
-(prompt bytes ÷ 3 + the output limit, capped at 4,096 tokens) × the rate. It
-steers account selection and daily neuron limits; customer funds are held at
-the job's neuron ceiling. Settlement uses the neurons Cloudflare reports. Speech uses
-the per-minute rate for both reservation and settlement. Reasoning models
-think by default; listed models are asked not to, because a long extraction with
-reasoning can exceed Workers AI's request time limit (about 120 seconds for some
-models), which returns HTTP 408. Use
-[tools/modelbench](../tools/modelbench/README.md) to compare models before you
-change the routing.
+Only the speech model, per-minute quota rate and speech concurrency affect the
+personal release. Legacy language model values are retained for compatibility
+with historical tools; Core does not dispatch language gRPC calls. Whisper keeps
+the existing coordinator and quota/cooldown allocation.
 
 ## Environment variables
 

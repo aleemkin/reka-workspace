@@ -15,18 +15,20 @@ type Concept struct {
 
 // ConceptVersion represents an immutable historical revision of a concept's statement and anchors.
 type ConceptVersion struct {
-	ID               string `json:"id"`                 // Unique version ULID
-	ConceptID        string `json:"concept_id"`         // Parent concept ULID
-	Version          int    `json:"version"`            // 1-based sequential version integer
-	Title            string `json:"title"`              // Descriptive concept title
-	Statement        string `json:"statement"`          // Atomic, speakable knowledge statement (<= 60 words)
-	Kind             string `json:"kind"`               // "definition", "mechanism", "rule", or "fact"
-	Importance       string `json:"importance"`         // "core", "supporting", or "detail"
-	KeyTerms         string `json:"key_terms"`          // JSON array of required terminology strings
-	Anchors          string `json:"anchors"`            // JSON array of verbatim source quotes
-	ChangeKind       string `json:"change_kind"`        // "initial", "minor", or "major"
-	SourceRevisionID string `json:"source_revision_id"` // Note revision ULID that introduced this change
-	CreatedAt        int64  `json:"created_at"`         // Creation timestamp
+	GenerationMetadata   string `json:"generation_metadata,omitempty"`
+	MissingPrerequisites string `json:"missing_prerequisites"`
+	ID                   string `json:"id"`                 // Unique version ULID
+	ConceptID            string `json:"concept_id"`         // Parent concept ULID
+	Version              int    `json:"version"`            // 1-based sequential version integer
+	Title                string `json:"title"`              // Descriptive concept title
+	Statement            string `json:"statement"`          // Complete source-supported study explanation
+	Kind                 string `json:"kind"`               // "definition", "mechanism", "rule", or "fact"
+	Importance           string `json:"importance"`         // "core", "supporting", or "detail"
+	KeyTerms             string `json:"key_terms"`          // JSON array of required terminology strings
+	Anchors              string `json:"anchors"`            // JSON array of verbatim source quotes
+	ChangeKind           string `json:"change_kind"`        // "initial", "minor", or "major"
+	SourceRevisionID     string `json:"source_revision_id"` // Note revision ULID that introduced this change
+	CreatedAt            int64  `json:"created_at"`         // Creation timestamp
 }
 
 // ConceptWithVersion holds a concept joined with its active version.

@@ -32,6 +32,9 @@ spec:
           env:
             {{- include "reka.identityEnv" $c | nindent 12 }}
             {{- include "reka.coreEnv" . | nindent 12 }}
+            {{- if .Values.downloads.hostPath }}
+            - { name: DOWNLOAD_DIRECTORY, value: /etc/releases }
+            {{- end }}
             - { name: HTTPS_ADDR, value: ":8443" }
             - { name: PUBLIC_BASE_URL, value: {{ printf "https://%s" .Values.hostname | quote }} }
             - { name: GOOGLE_REDIRECT_URL, value: {{ printf "https://%s/api/v1/auth/google/callback" .Values.hostname | quote }} }
@@ -49,10 +52,17 @@ spec:
           {{- include "reka.containerSecurity" $c | nindent 10 }}
           {{- include "reka.probes" $c | nindent 10 }}
           volumeMounts:
+            {{- if .Values.downloads.hostPath }}
+            - { name: release-downloads, mountPath: /etc/releases, readOnly: true }
+            {{- end }}
             {{- include "reka.identityMounts" $c | nindent 12 }}
             - { name: postgres-ca, mountPath: /etc/postgres-ca, readOnly: true }
             {{- include "reka.telemetryMounts" . | nindent 12 }}
       volumes:
+        {{- if .Values.downloads.hostPath }}
+        - name: release-downloads
+          hostPath: { path: {{ .Values.downloads.hostPath | quote }}, type: Directory }
+        {{- end }}
         {{- include "reka.identityVolumes" $c | nindent 8 }}
         - name: postgres-ca
           secret:

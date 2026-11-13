@@ -34,6 +34,13 @@ spec:
           ports:
             - { name: grpc, containerPort: 9093 }
           env:
+            {{- if eq .Values.billing.mode "off" }}
+            # Credentials remain in the deployment Secret for later releases.
+            # The disabled payment runtime must receive no gateway credentials.
+            - { name: RAZORPAY_KEY_ID, value: "" }
+            - { name: RAZORPAY_KEY_SECRET, value: "" }
+            - { name: RAZORPAY_WEBHOOK_SECRET, value: "" }
+            {{- end }}
             {{- include "reka.identityEnv" $c | nindent 12 }}
             - { name: RPC_LISTEN, value: ":9093" }
             - { name: PGSSLROOTCERT, value: /etc/postgres-ca/ca.crt }

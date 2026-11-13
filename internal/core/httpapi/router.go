@@ -12,6 +12,7 @@ import (
 	"github.com/aleemkin/reka/internal/core/httpapi/handlers"
 	"github.com/aleemkin/reka/internal/core/httpapi/httputil"
 	"github.com/aleemkin/reka/internal/core/httpapi/middleware"
+	"github.com/aleemkin/reka/internal/core/service/ai"
 	"github.com/aleemkin/reka/internal/core/service/attempt"
 	"github.com/aleemkin/reka/internal/core/service/auth"
 	"github.com/aleemkin/reka/internal/core/service/billing"
@@ -24,6 +25,8 @@ import (
 
 // RouterConfig defines the parameters required to initialize the HTTP API router.
 type RouterConfig struct {
+	DownloadDirectory string
+	AIService         *ai.Service
 	Startup           func(context.Context) error
 	Liveness          func(context.Context) error
 	Readiness         func(context.Context) error
@@ -53,7 +56,11 @@ type RouterConfig struct {
 // NewRouter constructs the root http.Handler multiplexer for the server.
 func NewRouter(cfg RouterConfig) http.Handler {
 	mux := http.NewServeMux()
+	registerDownloads(mux, cfg.DownloadDirectory)
 
+	if cfg.AIService != nil {
+		cfg.AIService.Register(mux)
+	}
 	registerHealthRoutes(mux, cfg)
 	registerAuthRoutes(mux, cfg.AuthService)
 	registerBillingRoutes(mux, cfg)

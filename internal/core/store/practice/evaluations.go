@@ -27,14 +27,17 @@ func (r *EvaluationRepo) WithTx(tx db.DBTX) *EvaluationRepo {
 
 // InsertEvaluation inserts a new evaluation record.
 func (r *EvaluationRepo) InsertEvaluation(ctx context.Context, ev *Evaluation) error {
+	if ev.GenerationMetadata == "" {
+		ev.GenerationMetadata = "{}"
+	}
 	query := `
 		INSERT INTO evaluations (
 			id, attempt_id, version, is_current, overall,
 			coverage, rating, rating_source, contradiction_kind,
 			misconception_tags, explanation, feedback_spoken, detail,
 			needs_review, needs_review_reason, model, prompt_version,
-			usage, created_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			usage, created_at, generation_metadata
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 	isCur := 0
 	if ev.IsCurrent {
@@ -49,7 +52,7 @@ func (r *EvaluationRepo) InsertEvaluation(ctx context.Context, ev *Evaluation) e
 		ev.Coverage, ev.Rating, ev.RatingSource, ev.ContradictionKind,
 		ev.MisconceptionTags, ev.Explanation, ev.FeedbackSpoken, ev.Detail,
 		needsRev, ev.NeedsReviewReason, ev.Model, ev.PromptVersion,
-		ev.Usage, ev.CreatedAt,
+		ev.Usage, ev.CreatedAt, ev.GenerationMetadata,
 	)
 	if err != nil {
 		return fmt.Errorf("inserting evaluation: %w", err)
@@ -65,7 +68,7 @@ func (r *EvaluationRepo) GetCurrentEvaluationByAttemptID(ctx context.Context, at
 		       coverage, rating, rating_source, contradiction_kind,
 		       misconception_tags, explanation, feedback_spoken, detail,
 		       needs_review, needs_review_reason, model, prompt_version,
-		       usage, created_at
+		       usage, created_at, generation_metadata
 		FROM evaluations
 		WHERE attempt_id = ? AND is_current = 1
 		LIMIT 1
@@ -80,7 +83,7 @@ func (r *EvaluationRepo) GetCurrentEvaluationByAttemptID(ctx context.Context, at
 		&ev.Coverage, &ev.Rating, &ev.RatingSource, &ev.ContradictionKind,
 		&ev.MisconceptionTags, &ev.Explanation, &feedbackSpoken, &ev.Detail,
 		&needsRev, &reason, &modelStr, &promptVer,
-		&usageStr, &ev.CreatedAt,
+		&usageStr, &ev.CreatedAt, &ev.GenerationMetadata,
 	)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {

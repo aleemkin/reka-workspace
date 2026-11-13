@@ -132,8 +132,8 @@ func TestUploadContentAdmissionAndWhitespaceEdits(t *testing.T) {
 	}
 	// The same byte limit applies to either extension and counts Unicode bytes.
 	for _, path := range []string{"large.md", "large.txt"} {
-		result, err := env.syncSvc.UploadNotes(ctx, "owned", []sync.NoteUploadItem{{Path: path, Content: strings.Repeat("🙂", 8193)}})
-		if err != nil || result[0].Status != "failed" || !strings.Contains(result[0].Error, "32768") || !strings.Contains(result[0].Error, "32772") {
+		result, err := env.syncSvc.UploadNotes(ctx, "owned", []sync.NoteUploadItem{{Path: path, Content: strings.Repeat("🙂", learning.MaxContentBytes/4+1)}})
+		if err != nil || result[0].Status != "failed" || !strings.Contains(result[0].Error, "5000000") || !strings.Contains(result[0].Error, "5000004") {
 			t.Fatalf("admission: %+v %v", result, err)
 		}
 	}

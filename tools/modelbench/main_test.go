@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	learning "github.com/aleemkin/reka/internal/contracts/learning"
-	llm "github.com/aleemkin/reka/internal/inference/tasks/runtime"
+	llm "github.com/aleemkin/reka/internal/learning/tasks/runtime"
 )
 
 func TestClientPreservesJSONModeAndUsage(t *testing.T) {

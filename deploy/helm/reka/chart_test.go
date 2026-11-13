@@ -193,3 +193,74 @@ func TestChartFirstInstallAndSecretIsolation(t *testing.T) {
 		})
 	}
 }
+
+func TestDisabledPaymentsRetainSecretsWithoutInjectingGatewayCredentials(t *testing.T) {
+	for _, mode := range []string{"off", "shadow"} {
+		t.Run(mode, func(t *testing.T) {
+			output, err := helm(t, "template", "reka", ".", "-n", "reka", "-f", "ci/base.yaml", "--set", "billing.mode="+mode, "--set-string", "secrets.razorpay.keyId=retained-key", "--set-string", "secrets.razorpay.keySecret=retained-secret", "--set-string", "secrets.razorpay.webhookSecret=retained-webhook")
+			if err != nil {
+				t.Fatal(err, output)
+			}
+			decoder := yaml.NewDecoder(strings.NewReader(output))
+			foundSecret, foundRuntime := false, false
+			for {
+				var resource struct {
+					Kind     string `yaml:"kind"`
+					Metadata struct {
+						Name string `yaml:"name"`
+					} `yaml:"metadata"`
+					StringData map[string]string `yaml:"stringData"`
+					Spec       struct {
+						Template struct {
+							Spec struct {
+								Containers []struct {
+									Name string `yaml:"name"`
+									Env  []struct {
+										Name  string  `yaml:"name"`
+										Value *string `yaml:"value"`
+									} `yaml:"env"`
+								} `yaml:"containers"`
+							} `yaml:"spec"`
+						} `yaml:"template"`
+					} `yaml:"spec"`
+				}
+				err = decoder.Decode(&resource)
+				if err == io.EOF {
+					break
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				if resource.Kind == "Secret" && resource.Metadata.Name == "reka-commerce-config" {
+					foundSecret = true
+					if resource.StringData["RAZORPAY_KEY_ID"] != "retained-key" || resource.StringData["RAZORPAY_KEY_SECRET"] != "retained-secret" || resource.StringData["RAZORPAY_WEBHOOK_SECRET"] != "retained-webhook" {
+						t.Fatal("payment credentials were erased")
+					}
+				}
+				if resource.Kind == "Deployment" && resource.Metadata.Name == "reka-commerce" {
+					foundRuntime = true
+					overrides := map[string]bool{}
+					for _, container := range resource.Spec.Template.Spec.Containers {
+						if container.Name != "commerce" {
+							continue
+						}
+						for _, v := range container.Env {
+							if strings.HasPrefix(v.Name, "RAZORPAY_") {
+								if v.Value == nil || *v.Value != "" {
+									t.Fatal("disabled credential override is not empty")
+								}
+								overrides[v.Name] = true
+							}
+						}
+					}
+					if (len(overrides) == 3) != (mode == "off") {
+						t.Fatalf("incorrect gateway overrides for mode %s: %+v", mode, overrides)
+					}
+				}
+			}
+			if !foundSecret || !foundRuntime {
+				t.Fatal("missing secret or deployment")
+			}
+		})
+	}
+}

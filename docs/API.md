@@ -10,11 +10,12 @@ UTF-8 text, whether prose or Markdown; there is no format field or heading requi
 Titles use the filename without its extension. Opt-out tags and frontmatter
 settings (see [Learning](LEARNING.md#opting-notes-out)) are sync controls; the extraction pipeline does not parse document structure.
 
-Each document is limited to **32,768 UTF-8 bytes**, measured before normalization.
-The batch response remains HTTP 200 with per-item results. Rejected items have
-`status: "failed"` and an `error` containing actual and maximum byte sizes; they create
-no note, revision, or job. Other items in the batch are processed normally. Inference
-also enforces this limit and returns `InvalidArgument` for oversized RPC content.
+Each document is capped at **5,000,000 UTF-8 bytes** before normalization or
+tokenization. The JSON envelope is bounded to **32 MiB**. Model-aware admission
+includes instructions, references and source, output/reasoning reserve and a
+4,096-token margin. Failed per-item admission creates no note, revision or job;
+its error includes token counts or a connection-required code. Other items remain
+independent. Large notes should be uploaded individually.
 
 Raw hashes detect byte changes. The second (`semantic_hash`) hash collapses Unicode
 whitespace to single spaces and trims the ends, preserving every other character.
@@ -22,10 +23,32 @@ Only whitespace changes to successfully extracted content can skip extraction;
 markup, punctuation and code changes trigger it. Indentation and paragraph-only
 edits deliberately count as unchanged. Stored revisions preserve the original text.
 
-Extraction processes the complete document in one call, with up to 16,384 output
-tokens and bounded repair attempts. Incomplete or invalid extraction never applies
-partial concept changes. Successful whole-document reconciliation retires unmatched
-concepts and retains the existing identity/schedule rules for matched concepts.
+Extraction reconciles only after the complete source passes coverage and batch
+validation. Completed batches are checkpointed. `processing_progress` in note
+content reports the stage and completed/total batches.
+
+## ChatGPT and explanations
+
+All routes below require the current Google-authenticated Reka bearer session.
+
+| Method | Route | Behavior |
+|---|---|---|
+| GET | `/api/v1/ai/connection` | Connection metadata and four task settings; no provider tokens. |
+| POST | `/api/v1/ai/connection/start` | `{phone_host_id}` → session-bound ten-minute `{id,nonce,client_id,expires_at}`. |
+| POST | `/api/v1/ai/connection/import` | `{id,credentials}` → validate and consume once; VM owns refresh. |
+| POST | `/api/v1/ai/connection/check` | Small model-format request; records inference verification and wakes reconnect-paused jobs. |
+| DELETE | `/api/v1/ai/connection` | Remove credentials and pending imports. |
+| GET | `/api/v1/ai/models` | Account catalog with supported capability profiles. |
+| PATCH | `/api/v1/ai/settings/{task}` | `{model,reasoning}`; tasks `study`, `question`, `judge`, `chat`; validate before saving. |
+| POST | `/api/v1/ai/preflight` | `{title,content}` → content/request/context tokens, output reserve, margin, measurement, allowed and rejection reason. |
+| POST / GET | `/api/v1/chats` | Create with exactly one `{concept_id}` or `{evaluation_id}`; list owned, unexpired threads. |
+| GET / DELETE | `/api/v1/chats/{id}` | Read pinned thread + messages or delete. |
+| POST | `/api/v1/chats/{id}/messages` | `{id,content}` → SSE `ready`, `heartbeat`, `delta`, `done`/`error`; stable client ID makes completed replay idempotent. |
+
+Threads expire seven days after creation. `404` covers foreign, deleted and
+expired threads. Concurrent replies are serialized per thread. Reusing a message
+ID with different content returns `409`. No chat body is logged.
+
 
 ## Authentication
 

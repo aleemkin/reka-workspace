@@ -12,9 +12,9 @@ import (
 )
 
 func TestLifecycleReadinessFollowsRequiredDependenciesAndDrain(t *testing.T) {
+	database := testdb.Open(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	database := testdb.Open(t)
 	dependency := func() (func(context.Context) error, *atomic.Bool) {
 		available := &atomic.Bool{}
 		available.Store(true)

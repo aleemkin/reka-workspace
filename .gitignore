@@ -8,10 +8,25 @@ __pycache__/
 *.pyc
 .env
 .vscode/settings.json
-mobile_app/
-obsidian_plugin/
 /reka-core
 /reka-inference
 /reka-commerce
 /devcerts
 /temp/
+
+# Client sources are tracked; private and generated artifacts are not.
+mobile_app/build/
+mobile_app/.dart_tool/
+mobile_app/.flutter-plugins-dependencies
+mobile_app/android/build/
+mobile_app/android/app/build/
+mobile_app/android/.gradle/
+mobile_app/android/.kotlin/
+mobile_app/android/key.properties
+mobile_app/android/local.properties
+*.jks
+*.keystore
+obsidian_plugin/node_modules/
+obsidian_plugin/dist/
+obsidian_plugin/main.js
+obsidian_plugin/main.js.map

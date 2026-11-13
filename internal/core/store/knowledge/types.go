@@ -31,32 +31,34 @@ type VaultSettings struct {
 // Note represents a single text document synchronized into a vault.
 // A Note serves as the parent container for 1 to N atomic Concepts.
 type Note struct {
-	ID                string  `json:"id"`                         // Unique note ULID
-	VaultID           string  `json:"vault_id"`                   // Parent vault ULID
-	Path              string  `json:"path"`                       // Note path relative to vault root (e.g. "Biology/Mitosis.md")
-	Title             string  `json:"title"`                      // Note title derived from its filename
-	Lifecycle         string  `json:"lifecycle"`                  // "active", "archived" (deleted on client), or "excluded"
-	Enrolled          bool    `json:"enrolled"`                   // True if note is enrolled in active oral practice
-	KnowledgeState    string  `json:"knowledge_state"`            // Roll-up mastery: "unseen", "learning", "familiar", "mastered"
-	Importance        string  `json:"importance"`                 // Pedagogical importance: "core", "supporting", "detail"
-	MarkedForReviewAt *int64  `json:"marked_for_review_at"`       // Timestamp if manually marked for urgent review
-	CurrentRevisionID *string `json:"current_revision_id"`        // Active note_revisions record pointer
-	LastSeenAt        int64   `json:"last_seen_at"`               // Timestamp when last seen in client sync manifest
-	UpdatedAt         int64   `json:"updated_at"`                 // Timestamp of last note mutation
-	ArchivedAt        *int64  `json:"archived_at"`                // Timestamp when note was archived/deleted
-	ExtractionState   string  `json:"extraction_state,omitempty"` // Current revision's extraction state; set by note listings
+	ID                 string  `json:"id"`                   // Unique note ULID
+	VaultID            string  `json:"vault_id"`             // Parent vault ULID
+	Path               string  `json:"path"`                 // Note path relative to vault root (e.g. "Biology/Mitosis.md")
+	Title              string  `json:"title"`                // Note title derived from its filename
+	Lifecycle          string  `json:"lifecycle"`            // "active", "archived" (deleted on client), or "excluded"
+	Enrolled           bool    `json:"enrolled"`             // True if note is enrolled in active oral practice
+	KnowledgeState     string  `json:"knowledge_state"`      // Roll-up mastery: "unseen", "learning", "familiar", "mastered"
+	Importance         string  `json:"importance"`           // Pedagogical importance: "core", "supporting", "detail"
+	MarkedForReviewAt  *int64  `json:"marked_for_review_at"` // Timestamp if manually marked for urgent review
+	CurrentRevisionID  *string `json:"current_revision_id"`  // Active note_revisions record pointer
+	LastSeenAt         int64   `json:"last_seen_at"`         // Timestamp when last seen in client sync manifest
+	UpdatedAt          int64   `json:"updated_at"`           // Timestamp of last note mutation
+	ArchivedAt         *int64  `json:"archived_at"`          // Timestamp when note was archived/deleted
+	ProcessingProgress string  `json:"processing_progress,omitempty"`
+	ExtractionState    string  `json:"extraction_state,omitempty"` // Current revision's extraction state; set by note listings
 }
 
 // NoteRevision represents an immutable snapshot of note content at a specific version.
 type NoteRevision struct {
-	ID              string `json:"id"`               // Unique revision ULID
-	NoteID          string `json:"note_id"`          // Parent note ULID
-	RawHash         string `json:"raw_hash"`         // SHA-256 of raw file content for fast sync detection
-	SemanticHash    string `json:"semantic_hash"`    // SHA-256 of normalized text (ignores cosmetic whitespace)
-	WordCount       int    `json:"word_count"`       // Word count of the note text
-	Minhash         []byte `json:"minhash"`          // 256-byte MinHash locality-sensitive fingerprint
-	Content         []byte `json:"content"`          // Original UTF-8 text content for diff reconciliation
-	ClientMtime     int64  `json:"client_mtime"`     // Client file modification time
-	ObservedAt      int64  `json:"observed_at"`      // Server observation timestamp
-	ExtractionState string `json:"extraction_state"` // "pending", "running", "done", "failed", "skipped"
+	ProcessingProgress string `json:"processing_progress,omitempty"`
+	ID                 string `json:"id"`               // Unique revision ULID
+	NoteID             string `json:"note_id"`          // Parent note ULID
+	RawHash            string `json:"raw_hash"`         // SHA-256 of raw file content for fast sync detection
+	SemanticHash       string `json:"semantic_hash"`    // SHA-256 of normalized text (ignores cosmetic whitespace)
+	WordCount          int    `json:"word_count"`       // Word count of the note text
+	Minhash            []byte `json:"minhash"`          // 256-byte MinHash locality-sensitive fingerprint
+	Content            []byte `json:"content"`          // Original UTF-8 text content for diff reconciliation
+	ClientMtime        int64  `json:"client_mtime"`     // Client file modification time
+	ObservedAt         int64  `json:"observed_at"`      // Server observation timestamp
+	ExtractionState    string `json:"extraction_state"` // "pending", "running", "done", "failed", "skipped"
 }

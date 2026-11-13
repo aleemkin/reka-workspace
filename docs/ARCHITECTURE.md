@@ -5,9 +5,9 @@
 | Component | Scales with | State | Talks to |
 |---|---|---|---|
 | **api** (`reka-core api`) | HTTP requests | PostgreSQL | inference (speech), commerce |
-| **worker** (`reka-core worker`) | Job queue depth | PostgreSQL | inference (learning tasks), commerce |
-| **inference** (`reka-inference`) | Concurrent Workers AI calls | none | commerce, Workers AI |
-| **commerce** (`reka-commerce`) | Billing and admission calls | PostgreSQL | Razorpay |
+| **worker** (`reka-core worker`) | Job queue depth | PostgreSQL | ChatGPT Responses directly |
+| **inference** (`reka-inference`) | Concurrent Whisper calls | none | commerce, Workers AI |
+| **commerce** (`reka-commerce`) | Speech quota allocation | PostgreSQL | Workers AI quota records |
 
 Each runs as its own Kubernetes Deployment with its own replica count,
 optional CPU autoscaler and a disruption budget when replicas or autoscaling
@@ -21,16 +21,14 @@ flowchart TB
     Tunnel -->|verified TLS| API[api]
     subgraph Cluster[Private cluster network, mTLS]
         API -->|Transcribe| Inference[inference]
-        Worker[worker] -->|Extract / Question / Judge| Inference
-        API -->|billing| Commerce[commerce]
-        Worker -->|tariffs, holds| Commerce
-        Inference -->|reserve / settle| Commerce
+        Worker[worker] -->|Extract / Question / Judge| ChatGPT
+        API -->|explanations| ChatGPT
+        Inference -->|speech reserve / settle| Commerce[commerce]
     end
     API --> DB[(PostgreSQL)]
     Worker --> DB
     Commerce --> DB
     Inference --> WAI[Workers AI accounts]
-    Commerce --> Razorpay
     API --> Google[Google sign-in]
 ```
 
@@ -38,10 +36,12 @@ flowchart TB
 
 ```text
 cmd/reka-core         api, worker, migrate and token commands
-cmd/reka-inference    learning and speech gRPC service
+cmd/reka-inference    Whisper speech gRPC service
 cmd/reka-commerce     serve, migrate, activate and billing commands
 internal/core         HTTP API, learning domain, FSRS, grading, jobs, storage
-internal/inference    task prompts and validation, Workers AI client and dispatch
+internal/inference    Whisper Workers AI client and dispatch
+internal/learning     provider-independent learning prompts and validators
+internal/core/service/ai ChatGPT OAuth, token admission, Responses, checkpoints, chats
 internal/commerce     accounting, pricing, payments, Workers AI balancer
 internal/contracts    protobuf APIs and typed clients shared by services
 internal/platform     mTLS transport, probes, telemetry, schema checks, account pool parsing
@@ -62,29 +62,12 @@ and `migrations` packages, and binaries never link test helpers.
 
 ### Note sync and extraction
 
-```mermaid
-sequenceDiagram
-    participant C as Client
-    participant A as api
-    participant W as worker
-    participant I as inference
-    participant M as commerce
-    participant CF as Workers AI
-    C->>A: Upload changed notes
-    A->>A: Commit revision + extract_note job (one transaction)
-    W->>W: Claim job (lease + claim token)
-    W->>I: ExtractConcepts(note, tenant, job, tariff)
-    I->>M: Reserve: pick account, hold funds
-    I->>CF: Chat completion (JSON mode)
-    CF-->>I: Concepts + usage (neurons)
-    I->>M: Settle: record neurons, charge, store checkpoint
-    I-->>W: Validated concepts
-    W->>W: Reconcile with existing concepts, commit under live claim, enqueue questions
-```
-
-The worker commits only while it still holds the job's claim token, so a
-worker whose lease expired cannot overwrite a newer result. Network calls run
-outside database transactions. Question generation follows the same path.
+API measures the actual token budget before accepting a revision. Core workers
+call ChatGPT with the user's queued model/reasoning choice, using pure learning
+prompts. Long sources are outlined, batched and checkpointed; only complete
+coverage reconciles concept versions and retires old material. Concepts and first
+questions are committed together, with separate repair jobs for invalid questions.
+Live claims and vault locks fence all domain commits. See [personal release](PERSONAL_RELEASE.md).
 
 ### Spoken practice
 

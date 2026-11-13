@@ -17,10 +17,9 @@ import (
 	"github.com/aleemkin/reka/internal/core/httpapi"
 	"github.com/aleemkin/reka/internal/core/jobs"
 	"github.com/aleemkin/reka/internal/core/llm"
-	"github.com/aleemkin/reka/internal/core/llm/client"
+	"github.com/aleemkin/reka/internal/core/service/ai"
 	"github.com/aleemkin/reka/internal/core/service/attempt"
 	"github.com/aleemkin/reka/internal/core/service/auth"
-	"github.com/aleemkin/reka/internal/core/service/billing"
 	"github.com/aleemkin/reka/internal/core/service/practice"
 	"github.com/aleemkin/reka/internal/core/service/sync"
 	"github.com/aleemkin/reka/internal/core/service/vault"
@@ -100,18 +99,24 @@ func New(cfg Config, logger *slog.Logger) (*App, error) {
 	if err != nil {
 		return nil, fmt.Errorf("initializing commerce client: %w", err)
 	}
-	billingSvc := &billing.Service{Engine: commerceEngine, Database: database}
+	// Commerce is retained for Cloudflare speech coordination.
 
 	slog.SetDefault(logger)
 	clock := model.RealClock{}
 	idGen := model.NewULIDGen()
 	jobQueue := jobs.NewJobQueue(persistence.Jobs())
-	jobQueue.Commerce = commerceEngine
+	// ChatGPT learning is funded by the user subscription, not Commerce.
+	jobQueue.PersonalAI = true
+	aiService, err := ai.New(database, cfg.ChatGPTCredentialKey)
+	if err != nil {
+		return nil, err
+	}
 	jobQueue.NeuronCeilings = commerceEngine.Config().TaskNeuronCeilings
 	lifecycle := &lifecycleState{}
+
 	checks := []func(context.Context) error{func(ctx context.Context) error { return transport.Check(ctx, conn) }}
 
-	application := &App{lifecycle: lifecycle, logger: logger, db: database, telemetry: telemetryProvider, jobQueue: jobQueue, serverErrCh: make(chan error, 1)}
+	application := &App{aiService: aiService, lifecycle: lifecycle, logger: logger, db: database, telemetry: telemetryProvider, jobQueue: jobQueue, serverErrCh: make(chan error, 1)}
 
 	if cfg.RunsWorker() {
 		runner := jobs.NewRunner(jobQueue)
@@ -120,13 +125,7 @@ func New(cfg Config, logger *slog.Logger) (*App, error) {
 		runner.Pools[0], runner.Pools[1], runner.Pools[2] = cfg.WorkerInteractive, cfg.WorkerBackground, cfg.WorkerMaintenance
 		var llmProvider llm.LLMProvider = cfg.LLMProvider
 		if llmProvider == nil {
-			learning, err := client.NewGRPC(cfg.InferenceRPCTarget)
-			if err != nil {
-				return nil, err
-			}
-			rpcClosers = append(rpcClosers, learning)
-			checks = append(checks, learning.Ping)
-			llmProvider = learning
+			llmProvider = ai.Learning{Service: aiService}
 		}
 		worker.NewService(worker.Config{Store: persistence, LLMProvider: llmProvider, Clock: clock, IDGen: idGen, JobQueue: jobQueue}).Register(runner)
 		application.runner = runner
@@ -172,6 +171,16 @@ func New(cfg Config, logger *slog.Logger) (*App, error) {
 	speechService := speech.NewService(asrClient)
 	vaultSvc := vault.NewService(persistence.Vaults(), clock)
 	syncSvc := sync.NewService(persistence, jobQueue, idGen, clock, logger)
+	syncSvc.AdmitNote = func(ctx context.Context, vault, path, title, content string) error {
+		p, err := aiService.PreflightForNote(ctx, vault, path, title, content)
+		if err != nil {
+			return err
+		}
+		if !p.Allowed {
+			return fmt.Errorf("%s: request %d tokens + output %d + margin %d exceeds context %d", p.Reason, p.RequestTokens, p.OutputReserve, p.SafetyMargin, p.ContextTokens)
+		}
+		return nil
+	}
 	practiceSvc := practice.NewService(persistence)
 	attemptSvc := attempt.NewService(persistence, speechService, jobQueue, idGen, clock)
 	application.attemptNotifications = attempt.NewNotifications()
@@ -196,9 +205,9 @@ func New(cfg Config, logger *slog.Logger) (*App, error) {
 
 	readiness := lifecycle.readiness(database, checks)
 	application.readiness = readiness
-	router := httpapi.NewRouter(httpapi.RouterConfig{
+	router := httpapi.NewRouter(httpapi.RouterConfig{DownloadDirectory: cfg.DownloadDirectory,
 		Startup: lifecycle.startup, Liveness: lifecycle.live, Readiness: readiness, TrustedProxyCIDRs: cfg.TrustedProxyCIDRs,
-		BillingService: billingSvc, PublicBaseURL: cfg.PublicBaseURL, Hosted: true, Database: database,
+		AIService: aiService, BillingService: nil, PublicBaseURL: cfg.PublicBaseURL, Hosted: true, Database: database,
 		AudioMaxBytes: cfg.AudioMaxBytes, AudioConcurrency: cfg.AudioConcurrency, AudioPerTenant: cfg.AudioPerTenant,
 		ServerID:      serverID,
 		Version:       cfg.Version,

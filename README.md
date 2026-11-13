@@ -7,7 +7,8 @@ FSRS spaced-repetition algorithm.
 
 Clients are an [Android app](mobile_app/README.md) and an
 [Obsidian plugin](obsidian_plugin/README.md); each has its own build. This
-repository contains the server.
+repository tracks the server and both clients. The personal release connects your
+ChatGPT plan from Android; see [setup and validation](docs/PERSONAL_RELEASE.md).
 
 ## Components
 
@@ -17,19 +18,17 @@ The server consists of four independently scalable components, built from three 
 |---|---|---|
 | **api** | `reka-core api` | Public HTTPS API, sign-in, note sync, practice and audio upload |
 | **worker** | `reka-core worker` | Durable jobs: concept extraction, question generation and answer grading |
-| **inference** | `reka-inference` | Runs language model and speech tasks on Cloudflare Workers AI |
-| **commerce** | `reka-commerce` | Prepaid billing, payments, and the Workers AI account balancer |
+| **inference** | `reka-inference` | Cloudflare Whisper transcription |
+| **commerce** | `reka-commerce` | Cloudflare account balancing and quota bookkeeping (payments disabled) |
 
 ```mermaid
 flowchart LR
   Client -->|HTTPS via Cloudflare Tunnel| api
   api -->|speech| inference
-  worker -->|learning tasks| inference
-  api -->|billing| commerce
-  worker -->|billing| commerce
+  worker -->|learning tasks| ChatGPT
+  api -->|explanation chat| ChatGPT
   inference -->|admission and usage| commerce
   inference --> WorkersAI[Workers AI]
-  commerce --> Razorpay
   api --> PostgreSQL
   worker --> PostgreSQL
   commerce --> PostgreSQL

@@ -31,6 +31,9 @@ func (r *PracticeRepo) LoadCandidates(ctx context.Context, filter CandidateFilte
 	}
 	var result []CandidateRow
 	for _, row := range rows {
+		if filter.ConceptID != "" && row.ConceptID != filter.ConceptID {
+			continue
+		}
 		result = append(result, CandidateRow{
 			ConceptID: row.ConceptID, NoteID: row.NoteID, Position: int(row.Position),
 			Stability: row.Stability, Difficulty: row.Difficulty, DueAtMS: row.DueAt,

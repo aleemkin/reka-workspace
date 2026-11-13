@@ -17,9 +17,9 @@ import (
 	"github.com/aleemkin/reka/internal/core/app"
 )
 
-var version = "v0.0.1"
+var version = "v1.1.1"
 
-const usage = "usage: reka-core <api|worker|serve|migrate|token|health> [flags]"
+const usage = "usage: reka-core <api|worker|serve|migrate|token|health|reset-personal> [flags]"
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -43,6 +43,8 @@ func run(args []string) error {
 		return runMigrate(args[1:])
 	case "token":
 		return runTokenCommand(args[1:])
+	case "reset-personal":
+		return runResetPersonal(args[1:])
 	case "health":
 		return runHealth(args[1:])
 	}

@@ -4,6 +4,10 @@ Reka deploys to Kubernetes with the Helm chart in `deploy/helm/reka`. The chart
 works on a single node or a multi-node cluster; replicas of each component are
 spread across nodes when possible. PostgreSQL runs outside the cluster.
 
+For the Android ChatGPT release, follow the additional [connection, key,
+validation and reset gates](PERSONAL_RELEASE.md#deployment-and-gated-reset).
+Existing personal data must remain until the real phone connection milestone.
+
 ## Prerequisites
 
 - A Kubernetes cluster, 1.29 or newer. K3s works well; `deploy/host/bootstrap-host.sh`
@@ -63,7 +67,7 @@ images:
   commerce: ghcr.io/<you>/reka-commerce@sha256:<digest>
   backup: ghcr.io/<you>/reka-backup@sha256:<digest>
 billing:
-  mode: shadow
+  mode: off
   merchantName: Example Learning
 ```
 

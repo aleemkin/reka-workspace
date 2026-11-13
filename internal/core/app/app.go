@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/aleemkin/reka/internal/core/jobs"
+	"github.com/aleemkin/reka/internal/core/service/ai"
 	"github.com/aleemkin/reka/internal/core/service/attempt"
 	"github.com/aleemkin/reka/internal/core/store/db"
 	"github.com/aleemkin/reka/internal/core/tlsconfig"
@@ -19,6 +20,7 @@ import (
 
 // App holds a running Core process: its listeners, job runner and clients.
 type App struct {
+	aiService            *ai.Service
 	jobQueue             *jobs.JobQueue
 	attemptNotifications *attempt.Notifications
 	background           sync.WaitGroup

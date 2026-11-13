@@ -1,0 +1,4 @@
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/reka_launcher_background" />
+    <foreground android:drawable="@drawable/reka_mark" />
+</adaptive-icon>

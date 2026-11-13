@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/aleemkin/reka/internal/contracts/learning"
 	"github.com/aleemkin/reka/internal/core/domain/evaluation"
 	"github.com/aleemkin/reka/internal/core/domain/fsrs"
 	"github.com/aleemkin/reka/internal/core/domain/model"
@@ -30,33 +31,46 @@ func (worker *Service) commitEvaluation(
 	settings *knowledge.VaultSettings,
 	evaluationResult evaluation.EvaluationResult,
 	modelName string,
+	generation learning.GenerationMetadata,
 ) error {
 	now := worker.clock.Now()
 	nowMS := now.UnixMilli()
 
 	evalID := worker.idGen.NewID()
 	pointsJSON, _ := json.Marshal(evaluationResult.Points)
+	hit, missed := []string{}, []string{}
+	for _, point := range evaluationResult.Points {
+		if string(point.Verdict) == "hit" {
+			hit = append(hit, point.ID)
+		} else {
+			missed = append(missed, point.ID)
+		}
+	}
+	hitJSON, _ := json.Marshal(hit)
+	missedJSON, _ := json.Marshal(missed)
 	misconTagsJSON, _ := json.Marshal(evaluationResult.MisconductTags)
 
+	metadata, _ := json.Marshal(generation)
 	evalRecord := &practice.Evaluation{
-		ID:                evalID,
-		AttemptID:         attempt.ID,
-		Version:           1,
-		IsCurrent:         true,
-		Overall:           string(evaluationResult.Overall),
-		Coverage:          evaluationResult.Coverage,
-		Rating:            int(evaluationResult.Rating),
-		RatingSource:      string(evaluationResult.RatingSource),
-		ContradictionKind: string(evaluationResult.ContradictionKind),
-		MisconceptionTags: string(misconTagsJSON),
-		Explanation:       evaluationResult.FeedbackSpoken,
-		FeedbackSpoken:    &evaluationResult.FeedbackSpoken,
-		Detail:            string(pointsJSON),
-		NeedsReview:       evaluationResult.NeedsReview,
-		NeedsReviewReason: &evaluationResult.NeedsReviewReason,
-		Model:             &modelName,
-		PromptVersion:     strPtr(llm.TaskVersion(ctx)),
-		CreatedAt:         nowMS,
+		GenerationMetadata: string(metadata),
+		ID:                 evalID,
+		AttemptID:          attempt.ID,
+		Version:            1,
+		IsCurrent:          true,
+		Overall:            string(evaluationResult.Overall),
+		Coverage:           evaluationResult.Coverage,
+		Rating:             int(evaluationResult.Rating),
+		RatingSource:       string(evaluationResult.RatingSource),
+		ContradictionKind:  string(evaluationResult.ContradictionKind),
+		MisconceptionTags:  string(misconTagsJSON),
+		Explanation:        evaluationResult.FeedbackSpoken,
+		FeedbackSpoken:     &evaluationResult.FeedbackSpoken,
+		Detail:             string(pointsJSON),
+		NeedsReview:        evaluationResult.NeedsReview,
+		NeedsReviewReason:  &evaluationResult.NeedsReviewReason,
+		Model:              &modelName,
+		PromptVersion:      strPtr(llm.TaskVersion(ctx)),
+		CreatedAt:          nowMS,
 	}
 
 	err := worker.evalRepo.DB().WriteTx(ctx, func(tx *sql.Tx) error {
@@ -166,8 +180,8 @@ func (worker *Service) commitEvaluation(
 			Overall:           string(evaluationResult.Overall),
 			Coverage:          evaluationResult.Coverage,
 			Rating:            int(evaluationResult.Rating),
-			PointsHit:         "[]",
-			PointsMissed:      "[]",
+			PointsHit:         string(hitJSON),
+			PointsMissed:      string(missedJSON),
 			ContradictionKind: string(evaluationResult.ContradictionKind),
 			ReviewLogID:       &reviewLogID,
 		}
