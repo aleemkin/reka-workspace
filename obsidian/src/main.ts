@@ -13,7 +13,7 @@ import type { Binding } from './sync/types';
 import { VaultSync, queueRename } from './sync/vault';
 import { RekaSettingsTab } from './features/settings/tab';
 
-const SYNC_QUIET_MS = 1_000;
+const SYNC_QUIET_MS = 10_000;
 
 type RekaDestination =
   | { page: 'practice'; noteId?: string; file?: TFile }
