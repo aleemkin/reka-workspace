@@ -20,7 +20,6 @@ import (
 	"github.com/aleemkin/reka/internal/core/jobs"
 	"github.com/aleemkin/reka/internal/core/service/attempt"
 	"github.com/aleemkin/reka/internal/core/service/auth"
-	"github.com/aleemkin/reka/internal/core/service/billing"
 	"github.com/aleemkin/reka/internal/core/service/practice"
 	"github.com/aleemkin/reka/internal/core/service/sync"
 	"github.com/aleemkin/reka/internal/core/service/vault"
@@ -97,7 +96,7 @@ func newHTTPFixture(t *testing.T, options ...httpOptions) *httpFixture {
 		}
 		queue.Commerce = fixture.engine
 		routerConfig.Hosted, routerConfig.Database, routerConfig.PublicBaseURL = true, database, "https://reka.example"
-		routerConfig.BillingService = &billing.Service{Engine: remoteCommerce(t, fixture.engine), Database: database}
+		routerConfig.Billing = remoteCommerce(t, fixture.engine)
 	}
 	fixture.router = httpapi.NewRouter(routerConfig)
 	fixture.doRequest = func(method, path string, body []byte, authenticated bool) *httptest.ResponseRecorder {

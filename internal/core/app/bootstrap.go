@@ -27,7 +27,6 @@ import (
 	"github.com/aleemkin/reka/internal/core/llm/client"
 	"github.com/aleemkin/reka/internal/core/service/attempt"
 	"github.com/aleemkin/reka/internal/core/service/auth"
-	"github.com/aleemkin/reka/internal/core/service/billing"
 	"github.com/aleemkin/reka/internal/core/service/practice"
 	"github.com/aleemkin/reka/internal/core/service/sync"
 	"github.com/aleemkin/reka/internal/core/service/vault"
@@ -113,7 +112,6 @@ func New(cfg Config, logger *slog.Logger) (*App, error) {
 	}
 	paymentService := &payments.Service{Engine: engine, Gateway: gateway}
 	commerceEngine := &localbilling.Local{Engine: engine, Payments: paymentService}
-	billingSvc := &billing.Service{Engine: commerceEngine, Database: database}
 
 	slog.SetDefault(logger)
 	clock := model.RealClock{}
@@ -234,7 +232,7 @@ func New(cfg Config, logger *slog.Logger) (*App, error) {
 	application.readiness = readiness
 	router := httpapi.NewRouter(httpapi.RouterConfig{
 		Startup: lifecycle.startup, Liveness: lifecycle.live, Readiness: readiness, TrustedProxyCIDRs: cfg.TrustedProxyCIDRs,
-		BillingService: billingSvc, PublicBaseURL: cfg.PublicBaseURL, Hosted: true, Database: database,
+		Billing: commerceEngine, PublicBaseURL: cfg.PublicBaseURL, Hosted: true, Database: database,
 		AudioMaxBytes: cfg.AudioMaxBytes, AudioConcurrency: cfg.AudioConcurrency, AudioPerTenant: cfg.AudioPerTenant,
 		ServerID:      serverID,
 		Version:       cfg.Version,

@@ -12,8 +12,10 @@ import (
 	"github.com/aleemkin/reka/internal/contracts/commerce"
 	"github.com/aleemkin/reka/internal/core/httpapi/httputil"
 	"github.com/aleemkin/reka/internal/core/httpapi/middleware"
+	"github.com/aleemkin/reka/internal/core/identity"
+	"github.com/aleemkin/reka/internal/core/jobs"
 	"github.com/aleemkin/reka/internal/core/service/auth"
-	"github.com/aleemkin/reka/internal/core/service/billing"
+	"github.com/aleemkin/reka/internal/core/store/db"
 )
 
 func BillingHeaders(w http.ResponseWriter) {
@@ -24,9 +26,9 @@ func BillingHeaders(w http.ResponseWriter) {
 func billingError(w http.ResponseWriter, r *http.Request, err error) {
 	status, message := 500, "billing request failed"
 	switch {
-	case errors.Is(err, billing.ErrInvalidRequest):
+	case errors.Is(err, commerce.ErrInvalidRequest):
 		status, message = 400, "invalid billing request"
-	case errors.Is(err, billing.ErrPaymentsUnavailable):
+	case errors.Is(err, commerce.ErrPaymentsUnavailable):
 		status, message = 503, "payments unavailable"
 	case errors.Is(err, commerce.ErrBillingRequired):
 		status, message = 402, "billing_required"
@@ -46,7 +48,7 @@ func billingError(w http.ResponseWriter, r *http.Request, err error) {
 	}
 	httputil.WriteJSONError(w, status, message, "")
 }
-func BillingAPI(s *billing.Service, authSvc *auth.Service, origin string, kind string) http.HandlerFunc {
+func BillingAPI(backend commerce.Backend, authSvc *auth.Service, origin string, kind string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		BillingHeaders(w)
 		if r.Method != "GET" && strings.TrimSpace(r.Header.Get("Authorization")) == "" {
@@ -56,11 +58,12 @@ func BillingAPI(s *billing.Service, authSvc *auth.Service, origin string, kind s
 				return
 			}
 		}
-		user, e := s.User(r.Context())
+		p, e := identity.Require(r.Context())
 		if e != nil {
 			httputil.WriteJSONError(w, 401, "unauthorized", "")
 			return
 		}
+		user := p.UserID
 		limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 		if limit <= 0 || limit > 100 {
 			limit = 50
@@ -70,8 +73,8 @@ func BillingAPI(s *billing.Service, authSvc *auth.Service, origin string, kind s
 		switch kind {
 		case "prices":
 			var rates []commerce.RateCard
-			rates, e = s.Engine.ListRates(r.Context())
-			config := s.Engine.Config()
+			rates, e = backend.ListRates(r.Context())
+			config := backend.Config()
 			result = map[string]any{
 				"currency": "INR", "unit": "neuron", "rates": rates,
 				"gateway_key_id": config.GatewayKeyID, "payments_enabled": config.PaymentsEnabled,
@@ -80,13 +83,13 @@ func BillingAPI(s *billing.Service, authSvc *auth.Service, origin string, kind s
 				"billing_policy": "Each successful language model call is charged by the Workers AI neurons it used, including repairs and calls that precede an operation failure. Speech recognition is included.",
 			}
 		case "balance":
-			result, e = s.Engine.Balance(r.Context(), user)
+			result, e = backend.Balance(r.Context(), user)
 		case "usage":
-			result, e = s.Engine.ListUsage(r.Context(), user, page)
+			result, e = backend.ListUsage(r.Context(), user, page)
 		case "payments":
-			result, e = s.Engine.ListPayments(r.Context(), user, page)
+			result, e = backend.ListPayments(r.Context(), user, page)
 		case "receipts":
-			result, e = s.Engine.ListReceipts(r.Context(), user, page)
+			result, e = backend.ListReceipts(r.Context(), user, page)
 		case "checkout":
 			var req struct {
 				AmountPaise int64 `json:"amount_paise"`
@@ -100,7 +103,7 @@ func BillingAPI(s *billing.Service, authSvc *auth.Service, origin string, kind s
 				httputil.WriteJSONError(w, 400, "valid Idempotency-Key required", "")
 				return
 			}
-			result, e = s.Checkout(r.Context(), key, req.AmountPaise)
+			result, e = backend.Checkout(r.Context(), user, key, req.AmountPaise)
 		case "verify":
 			var req struct {
 				CheckoutID string `json:"checkout_id"`
@@ -111,7 +114,7 @@ func BillingAPI(s *billing.Service, authSvc *auth.Service, origin string, kind s
 				httputil.WriteJSONError(w, 400, "invalid billing request or Idempotency-Key", "")
 				return
 			}
-			result, e = s.VerifyIdempotent(r.Context(), r.Header.Get("Idempotency-Key"), req.CheckoutID, req.PaymentID, req.Signature)
+			result, e = backend.VerifyCheckout(r.Context(), user, r.Header.Get("Idempotency-Key"), req.CheckoutID, req.PaymentID, req.Signature)
 		}
 		if e != nil {
 			billingError(w, r, e)
@@ -131,7 +134,7 @@ func validBillingKey(s string) bool {
 	}
 	return true
 }
-func RazorpayWebhook(s *billing.Service) http.HandlerFunc {
+func RazorpayWebhook(backend commerce.Backend) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		BillingHeaders(w)
 		r.Body = http.MaxBytesReader(w, r.Body, 512<<10)
@@ -145,7 +148,7 @@ func RazorpayWebhook(s *billing.Service) http.HandlerFunc {
 			}
 			return
 		}
-		if e = s.Webhook(r.Context(), r.Header.Get("X-Razorpay-Event-Id"), b, r.Header.Get("X-Razorpay-Signature")); e != nil {
+		if e = backend.ReceiveWebhook(r.Context(), r.Header.Get("X-Razorpay-Event-Id"), b, r.Header.Get("X-Razorpay-Signature")); e != nil {
 			httputil.WriteJSONError(w, 400, "invalid webhook", "")
 			return
 		}
@@ -200,7 +203,7 @@ func fmtPaise(value int64) string {
 	}
 	return raw
 }
-func BillingPortal(s *billing.Service, authSvc *auth.Service, origin string) http.HandlerFunc {
+func BillingPortal(backend commerce.Backend, database db.Database, authSvc *auth.Service, origin string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		BillingHeaders(w)
 		cookie, e := r.Cookie("__Host-reka_billing")
@@ -236,19 +239,23 @@ func BillingPortal(s *billing.Service, authSvc *auth.Service, origin string) htt
 				return
 			case "/billing/checkout":
 				amount, e := amountPaise(r.PostForm.Get("amount_rupees"))
-				if e != nil || amount < 1 || amount > s.Engine.Config().MaxTopupPaise {
+				if e != nil || amount < 1 || amount > backend.Config().MaxTopupPaise {
 					http.Error(w, "invalid amount", 400)
 					return
 				}
-				c, e := s.Checkout(ctx, r.PostForm.Get("idempotency_key"), amount)
+				c, e := backend.Checkout(ctx, u.ID, r.PostForm.Get("idempotency_key"), amount)
 				if e != nil {
 					billingError(w, r, e)
 					return
 				}
-				renderCheckout(w, c, s.Engine.Config().GatewayKeyID, csrfCookie.Value)
+				renderCheckout(w, c, backend.Config().GatewayKeyID, csrfCookie.Value)
 				return
 			case "/billing/verify":
-				if _, e = s.Verify(ctx, r.PostForm.Get("checkout_id"), r.PostForm.Get("razorpay_payment_id"), r.PostForm.Get("razorpay_signature")); e != nil {
+				checkoutID := r.PostForm.Get("checkout_id")
+				paymentID := r.PostForm.Get("razorpay_payment_id")
+				signature := r.PostForm.Get("razorpay_signature")
+				key := "browser:" + checkoutID + ":" + paymentID
+				if _, e = backend.VerifyCheckout(ctx, u.ID, key, checkoutID, paymentID, signature); e != nil {
 					billingError(w, r, e)
 					return
 				}
@@ -256,35 +263,35 @@ func BillingPortal(s *billing.Service, authSvc *auth.Service, origin string) htt
 				return
 			}
 		}
-		balance, e := s.Engine.Balance(ctx, u.ID)
+		balance, e := backend.Balance(ctx, u.ID)
 		if e != nil {
 			billingError(w, r, e)
 			return
 		}
-		rates, e := s.Engine.ListRates(ctx)
+		rates, e := backend.ListRates(ctx)
 		if e != nil {
 			billingError(w, r, e)
 			return
 		}
-		usage, e := s.Engine.ListUsage(ctx, u.ID, commerce.Page{Limit: 50})
+		usage, e := backend.ListUsage(ctx, u.ID, commerce.Page{Limit: 50})
 		if e != nil {
 			billingError(w, r, e)
 			return
 		}
-		payments, e := s.Engine.ListPayments(ctx, u.ID, commerce.Page{Limit: 50})
+		payments, e := backend.ListPayments(ctx, u.ID, commerce.Page{Limit: 50})
 		if e != nil {
 			billingError(w, r, e)
 			return
 		}
-		receipts, e := s.Engine.ListReceipts(ctx, u.ID, commerce.Page{Limit: 50})
+		receipts, e := backend.ListReceipts(ctx, u.ID, commerce.Page{Limit: 50})
 		if e != nil {
 			billingError(w, r, e)
 			return
 		}
 		key, _ := auth.GenerateRandomState()
-		blocked, _ := s.BlockedJobs(ctx, u.ID)
+		blocked, _ := jobs.BlockedJobs(ctx, database, u.ID)
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_ = billingTemplate.Execute(w, map[string]any{"Email": u.Email, "Mode": s.Engine.Mode(), "Balance": balance, "Rates": rates, "Usage": usage, "Payments": payments, "Receipts": receipts, "CSRF": csrfCookie.Value, "Key": key, "Blocked": blocked, "MinTopup": displayPaise(s.Engine.Config().MinTopupPaise), "MaxTopup": displayPaise(s.Engine.Config().MaxTopupPaise)})
+		_ = billingTemplate.Execute(w, map[string]any{"Email": u.Email, "Mode": backend.Mode(), "Balance": balance, "Rates": rates, "Usage": usage, "Payments": payments, "Receipts": receipts, "CSRF": csrfCookie.Value, "Key": key, "Blocked": blocked, "MinTopup": displayPaise(backend.Config().MinTopupPaise), "MaxTopup": displayPaise(backend.Config().MaxTopupPaise)})
 	}
 }
 

@@ -14,7 +14,6 @@ import (
 	"github.com/aleemkin/reka/internal/core/httpapi/middleware"
 	"github.com/aleemkin/reka/internal/core/service/attempt"
 	"github.com/aleemkin/reka/internal/core/service/auth"
-	"github.com/aleemkin/reka/internal/core/service/billing"
 	"github.com/aleemkin/reka/internal/core/service/practice"
 	"github.com/aleemkin/reka/internal/core/service/sync"
 	"github.com/aleemkin/reka/internal/core/service/vault"
@@ -28,7 +27,7 @@ type RouterConfig struct {
 	Liveness          func(context.Context) error
 	Readiness         func(context.Context) error
 	TrustedProxyCIDRs []string
-	BillingService    *billing.Service
+	Billing           commerce.Backend
 	PublicBaseURL     string
 	Hosted            bool
 	Database          db.Database
@@ -62,7 +61,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	registerVaultRoutes(mux, cfg.VaultService)
 	registerSyncRoutes(mux, cfg.SyncService, cfg.VaultService)
 	registerPracticeRoutes(mux, cfg.PracticeService, cfg.VaultService)
-	registerAttemptRoutes(mux, cfg.AttemptService, audioLimits, cfg.BillingService)
+	registerAttemptRoutes(mux, cfg.AttemptService, audioLimits, cfg.Billing)
 
 	var handler http.Handler = mux
 	handler = middleware.AuthLimits(middleware.AuthLimitsConfig{})(handler)
@@ -158,7 +157,7 @@ func registerPracticeRoutes(mux *http.ServeMux, svc *practice.Service, vs *vault
 	}
 }
 
-func registerAttemptRoutes(mux *http.ServeMux, svc *attempt.Service, audioLimits func(http.Handler) http.Handler, billingSvc *billing.Service) {
+func registerAttemptRoutes(mux *http.ServeMux, svc *attempt.Service, audioLimits func(http.Handler) http.Handler, billing commerce.Backend) {
 	if svc != nil {
 		limitedUpload := audioLimits(handlers.UploadAudioHandler(svc))
 		mux.HandleFunc("POST /api/v1/attempts/{id}/audio", func(w http.ResponseWriter, r *http.Request) {
@@ -174,8 +173,8 @@ func registerAttemptRoutes(mux *http.ServeMux, svc *attempt.Service, audioLimits
 				httputil.WriteServiceError(w, authErr, "attempt not found")
 				return
 			}
-			if billingSvc != nil && billingSvc.Engine.Mode() != "off" {
-				ctx, release, err := svc.ReserveAudio(r.Context(), r.PathValue("id"), billingSvc.Engine)
+			if billing != nil && billing.Mode() != "off" {
+				ctx, release, err := svc.ReserveAudio(r.Context(), r.PathValue("id"), billing)
 				if err != nil {
 					if errors.Is(err, context.DeadlineExceeded) {
 						w.Header().Set("Retry-After", "2")
@@ -205,18 +204,18 @@ func registerAttemptRoutes(mux *http.ServeMux, svc *attempt.Service, audioLimits
 }
 
 func registerBillingRoutes(mux *http.ServeMux, cfg RouterConfig) {
-	if cfg.BillingService == nil || !cfg.Hosted {
+	if cfg.Billing == nil || !cfg.Hosted {
 		return
 	}
-	svc := cfg.BillingService
+	backend := cfg.Billing
 	for _, kind := range []string{"prices", "balance", "usage", "payments", "receipts"} {
-		mux.Handle("GET /api/v1/billing/"+kind, handlers.BillingAPI(svc, cfg.AuthService, cfg.PublicBaseURL, kind))
+		mux.Handle("GET /api/v1/billing/"+kind, handlers.BillingAPI(backend, cfg.AuthService, cfg.PublicBaseURL, kind))
 	}
-	mux.Handle("POST /api/v1/billing/checkouts", handlers.BillingAPI(svc, cfg.AuthService, cfg.PublicBaseURL, "checkout"))
-	mux.Handle("POST /api/v1/billing/verify", handlers.BillingAPI(svc, cfg.AuthService, cfg.PublicBaseURL, "verify"))
-	mux.Handle("POST /api/v1/billing/razorpay/webhook", handlers.RazorpayWebhook(svc))
+	mux.Handle("POST /api/v1/billing/checkouts", handlers.BillingAPI(backend, cfg.AuthService, cfg.PublicBaseURL, "checkout"))
+	mux.Handle("POST /api/v1/billing/verify", handlers.BillingAPI(backend, cfg.AuthService, cfg.PublicBaseURL, "verify"))
+	mux.Handle("POST /api/v1/billing/razorpay/webhook", handlers.RazorpayWebhook(backend))
 	if cfg.AuthService != nil {
-		portal := handlers.BillingPortal(svc, cfg.AuthService, cfg.PublicBaseURL)
+		portal := handlers.BillingPortal(backend, cfg.Database, cfg.AuthService, cfg.PublicBaseURL)
 		mux.Handle("GET /billing", portal)
 		for _, path := range []string{"checkout", "verify", "logout"} {
 			mux.Handle("POST /billing/"+path, portal)
