@@ -4,13 +4,12 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/aleemkin/reka/internal/core/service/attempt"
-	"github.com/aleemkin/reka/internal/core/service/practice"
-	"github.com/aleemkin/reka/internal/core/service/sync"
-	"github.com/aleemkin/reka/internal/core/service/vault"
+	"github.com/aleemkin/reka/internal/core/notes"
+	"github.com/aleemkin/reka/internal/core/practice"
 	"github.com/aleemkin/reka/internal/core/store/cognitive"
 	"github.com/aleemkin/reka/internal/core/store/knowledge"
 	storepractice "github.com/aleemkin/reka/internal/core/store/practice"
+	"github.com/aleemkin/reka/internal/core/vault"
 )
 
 func TestFullHTTPAPILifecycle(t *testing.T) {
@@ -39,16 +38,16 @@ func TestFullHTTPAPILifecycle(t *testing.T) {
 	}
 	base := "/api/v1/vaults/" + vaultID
 	fixture.json(t, "PATCH", base+"/settings", map[string]any{"desired_retention": 0.85}, nil)
-	var manifest sync.ManifestResponse
+	var manifest notes.ManifestResponse
 	enrolled := true
-	fixture.json(t, "POST", base+"/sync/manifest", sync.ManifestRequest{Full: true, Notes: []sync.ManifestNote{{Path: "Bio/Plant.md", RawHash: "hash123", Mtime: 1000, Enrolled: &enrolled}}}, &manifest)
+	fixture.json(t, "POST", base+"/sync/manifest", notes.ManifestRequest{Full: true, Notes: []notes.ManifestNote{{Path: "Bio/Plant.md", RawHash: "hash123", Mtime: 1000, Enrolled: &enrolled}}}, &manifest)
 	if len(manifest.NeedUpload) != 1 || manifest.NeedUpload[0] != "Bio/Plant.md" {
 		t.Fatalf("manifest: %+v", manifest)
 	}
 	var uploaded struct {
-		Results []sync.NoteUploadResult `json:"results"`
+		Results []notes.NoteUploadResult `json:"results"`
 	}
-	fixture.json(t, "POST", base+"/sync/notes", map[string]any{"notes": []sync.NoteUploadItem{{Path: "Bio/Plant.md", Content: "# Plant Biology\nPhotosynthesis converts light into chemical energy.", Mtime: 1000, Enrolled: &enrolled}}}, &uploaded)
+	fixture.json(t, "POST", base+"/sync/notes", map[string]any{"notes": []notes.NoteUploadItem{{Path: "Bio/Plant.md", Content: "# Plant Biology\nPhotosynthesis converts light into chemical energy.", Mtime: 1000, Enrolled: &enrolled}}}, &uploaded)
 	if len(uploaded.Results) != 1 || uploaded.Results[0].Status != "created" {
 		t.Fatalf("upload: %+v", uploaded)
 	}
@@ -95,13 +94,13 @@ func TestFullHTTPAPILifecycle(t *testing.T) {
 	if rec.Code != http.StatusAccepted {
 		t.Fatalf("audio upload: %d %s", rec.Code, rec.Body.String())
 	}
-	var status attempt.AttemptStatusResult
+	var status practice.AttemptStatusResult
 	fixture.json(t, "GET", "/api/v1/attempts/"+next.AttemptID+"/status?wait=0", nil, &status)
 	if status.Transcript == "" || status.PipelineState != "transcribed" || status.Status != "processing" {
 		t.Fatalf("accepted audio recovery: %+v", status)
 	}
 	evaluation := fixture.evaluate(t, next.AttemptID)
-	var details attempt.EvaluationDetails
+	var details practice.EvaluationDetails
 	fixture.json(t, "GET", "/api/v1/attempts/"+next.AttemptID+"/evaluation", nil, &details)
 	if details.Evaluation == nil || details.ID != evaluation.ID || details.Transcript == "" || len(details.Rubric) == 0 || details.Review == nil || details.Review.IntervalDays <= 0 {
 		t.Fatalf("feedback evidence/schedule: %+v", details)

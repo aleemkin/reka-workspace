@@ -7,8 +7,7 @@ import (
 	"github.com/aleemkin/reka/internal/contracts/learning"
 )
 
-// TaskIdentity returns the accounting identity for a learning task. Inference
-// chooses the model and assigns logical call IDs to each generation attempt.
+// TaskIdentity returns the invocation identity for a versioned learning task.
 func TaskIdentity(ctx context.Context, purpose string) invocation.Identity {
 	identity, _ := invocation.FromContext(ctx)
 	identity.Purpose = purpose

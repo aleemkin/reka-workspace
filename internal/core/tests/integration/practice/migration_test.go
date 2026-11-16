@@ -2,11 +2,12 @@ package practice_test
 
 import (
 	"database/sql"
-	"github.com/aleemkin/reka/internal/core/service/practice"
-	"github.com/aleemkin/reka/internal/core/store/testdb"
-	"github.com/aleemkin/reka/internal/core/testkit"
 	"os"
 	"testing"
+
+	"github.com/aleemkin/reka/internal/core/practice"
+	"github.com/aleemkin/reka/internal/core/store/testdb"
+	"github.com/aleemkin/reka/internal/core/testkit"
 )
 
 func TestForwardMigrationRetainsNewestValidPendingAndEnforcesUniqueness(t *testing.T) {

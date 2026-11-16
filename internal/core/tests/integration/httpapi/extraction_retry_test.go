@@ -6,11 +6,10 @@ import (
 	"testing"
 
 	"github.com/aleemkin/reka/internal/core/jobs"
-	"github.com/aleemkin/reka/internal/core/service/sync"
+	"github.com/aleemkin/reka/internal/core/notes"
 	"github.com/aleemkin/reka/internal/core/store/knowledge"
 	"github.com/aleemkin/reka/internal/core/store/system"
 	"github.com/aleemkin/reka/internal/core/testkit/fakes"
-	"github.com/aleemkin/reka/internal/core/worker"
 )
 
 // A note whose extraction job gives up is reported as failed, and the user can
@@ -20,9 +19,9 @@ func TestFailedExtractionIsVisibleAndRetryable(t *testing.T) {
 	base := "/api/v1/vaults/retry"
 	f.json(t, "POST", "/api/v1/vaults", map[string]string{"vault_id": "retry", "name": "Retry"}, nil)
 	var uploaded struct {
-		Results []sync.NoteUploadResult `json:"results"`
+		Results []notes.NoteUploadResult `json:"results"`
 	}
-	f.json(t, "POST", base+"/sync/notes", map[string]any{"notes": []sync.NoteUploadItem{{Path: "Bio/Cell.md", Content: "Mitochondria produce ATP.", Mtime: 1}}}, &uploaded)
+	f.json(t, "POST", base+"/sync/notes", map[string]any{"notes": []notes.NoteUploadItem{{Path: "Bio/Cell.md", Content: "Mitochondria produce ATP.", Mtime: 1}}}, &uploaded)
 	noteID := uploaded.Results[0].NoteID
 	retry := "/api/v1/notes/" + noteID + "/extraction/retry"
 	state := func() string {
@@ -48,7 +47,7 @@ func TestFailedExtractionIsVisibleAndRetryable(t *testing.T) {
 		t.Fatal(err)
 	}
 	job.Payload = []byte(payload)
-	service := worker.NewService(worker.Config{Store: f.repositories, LLMProvider: fakes.NewFakeProvider(), Clock: f.clock, JobQueue: jobs.NewJobQueue(f.repositories.Jobs())})
+	service := notes.NewExtractionWorker(f.repositories, fakes.NewFakeProvider(), jobs.NewJobQueue(f.repositories.Jobs()), f.clock, nil)
 	service.ExtractionDied(f.ctx, job)
 	if got := state(); got != "failed" {
 		t.Fatalf("dead extraction state = %q", got)

@@ -2,11 +2,12 @@ package app
 
 import (
 	"encoding/json"
-	"github.com/aleemkin/reka/internal/core/service/auth"
 	"net"
 	"net/http"
 	"net/url"
 	"time"
+
+	"github.com/aleemkin/reka/internal/core/auth"
 )
 
 // Development login is never registered for a hosted deployment. Config.Validate

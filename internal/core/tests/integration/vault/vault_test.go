@@ -4,11 +4,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aleemkin/reka/internal/core/service/vault"
+	"github.com/aleemkin/reka/internal/core/store"
 	"github.com/aleemkin/reka/internal/core/store/knowledge"
 	"github.com/aleemkin/reka/internal/core/store/testdb"
 	"github.com/aleemkin/reka/internal/core/testkit"
 	"github.com/aleemkin/reka/internal/core/testkit/fakes"
+	"github.com/aleemkin/reka/internal/core/vault"
 )
 
 func TestVaultService(t *testing.T) {
@@ -17,7 +18,7 @@ func TestVaultService(t *testing.T) {
 
 	clock := fakes.NewFakeClock(time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC))
 	vaultRepo := knowledge.NewVaultRepo(db)
-	svc := vault.NewService(vaultRepo, clock)
+	svc := vault.NewService(store.New(vaultRepo.DB()), clock)
 	owner := testkit.NewLearning(t, db).BuildUser()
 	ctx := owner.Context
 

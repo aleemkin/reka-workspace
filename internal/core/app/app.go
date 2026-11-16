@@ -10,9 +10,9 @@ import (
 	"net/http"
 	"sync"
 
+	"github.com/aleemkin/reka/internal/core/ai"
 	"github.com/aleemkin/reka/internal/core/jobs"
-	"github.com/aleemkin/reka/internal/core/service/ai"
-	"github.com/aleemkin/reka/internal/core/service/attempt"
+	"github.com/aleemkin/reka/internal/core/practice"
 	"github.com/aleemkin/reka/internal/core/store/db"
 	"github.com/aleemkin/reka/internal/core/tlsconfig"
 	"github.com/aleemkin/reka/internal/platform/telemetry"
@@ -24,7 +24,7 @@ type App struct {
 	maintenance          func(context.Context)
 	aiService            *ai.Service
 	jobQueue             *jobs.JobQueue
-	attemptNotifications *attempt.Notifications
+	attemptNotifications *practice.Notifications
 	background           sync.WaitGroup
 	readiness            func(context.Context) error
 	rpcClosers           []io.Closer

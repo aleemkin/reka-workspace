@@ -7,10 +7,10 @@ import (
 
 	"github.com/aleemkin/reka/internal/core/domain/model"
 	"github.com/aleemkin/reka/internal/core/jobs"
+	"github.com/aleemkin/reka/internal/core/practice"
 	"github.com/aleemkin/reka/internal/core/store/testdb"
 	"github.com/aleemkin/reka/internal/core/testkit"
 	"github.com/aleemkin/reka/internal/core/testkit/fakes"
-	"github.com/aleemkin/reka/internal/core/worker"
 )
 
 func TestWorkerService_HandleEvaluateAttempt(t *testing.T) {
@@ -41,10 +41,7 @@ func TestWorkerService_HandleEvaluateAttempt(t *testing.T) {
 	idGen := model.NewULIDGen()
 	queue := jobs.NewJobQueue(repositories.Jobs())
 
-	workerSvc := worker.NewService(worker.Config{
-		Store: repositories, LLMProvider: fakeLLM,
-		Clock: clock, IDGen: idGen, JobQueue: queue,
-	})
+	workerSvc := practice.NewWorkers(repositories, fakeLLM, queue, clock, idGen)
 	attemptRec := &fixture.Attempt
 	conceptID := fixture.Concept.ID
 	runner := jobs.NewRunner(queue)

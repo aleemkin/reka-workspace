@@ -2,12 +2,13 @@ package practice_test
 
 import (
 	"errors"
-	"github.com/aleemkin/reka/internal/core/service/practice"
-	"github.com/aleemkin/reka/internal/core/store/testdb"
-	"github.com/aleemkin/reka/internal/core/testkit"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/aleemkin/reka/internal/core/practice"
+	"github.com/aleemkin/reka/internal/core/store/testdb"
+	"github.com/aleemkin/reka/internal/core/testkit"
 )
 
 func TestAcquireResumesAcrossConcurrentCallsAndCooldown(t *testing.T) {

@@ -10,9 +10,9 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/aleemkin/reka/internal/core/auth"
 	"github.com/aleemkin/reka/internal/core/httpapi/httputil"
 	"github.com/aleemkin/reka/internal/core/identity"
-	"github.com/aleemkin/reka/internal/core/service/auth"
 )
 
 const oauthStateCookie = "__Host-reka_oauth_state"

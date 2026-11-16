@@ -4,9 +4,9 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/aleemkin/reka/internal/core/auth"
 	"github.com/aleemkin/reka/internal/core/httpapi/httputil"
 	"github.com/aleemkin/reka/internal/core/httpapi/middleware"
-	"github.com/aleemkin/reka/internal/core/service/auth"
 )
 
 func authResponseHeaders(w http.ResponseWriter) {

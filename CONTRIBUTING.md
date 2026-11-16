@@ -6,8 +6,9 @@ the server is one module.
 
 ## Boundaries and changes
 
-Core owns learning workflows, grading, scheduling, and HTTP. Inference owns model
-prompts, validation, speech, and upstream dispatch. Core's billing module owns money, payments,
+Core owns learning workflows, grading, scheduling, and HTTP. Pure learning prompts
+and validation live in `internal/learning`; Inference owns speech and Cloudflare
+dispatch. Core's billing module owns money, payments,
 checkpoints, and account balancing. Contracts and Platform provide shared APIs
 and runtime support. Architecture tests enforce production dependencies.
 

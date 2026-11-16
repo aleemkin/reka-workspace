@@ -10,6 +10,7 @@ import (
 	"time"
 
 	api "github.com/aleemkin/reka/internal/contracts/commerce"
+	"github.com/aleemkin/reka/internal/core/auth"
 	localbilling "github.com/aleemkin/reka/internal/core/billing"
 	commerce "github.com/aleemkin/reka/internal/core/billing/accounting"
 	"github.com/aleemkin/reka/internal/core/billing/migrations"
@@ -18,18 +19,15 @@ import (
 	"github.com/aleemkin/reka/internal/core/httpapi"
 	"github.com/aleemkin/reka/internal/core/identity"
 	"github.com/aleemkin/reka/internal/core/jobs"
-	"github.com/aleemkin/reka/internal/core/service/attempt"
-	"github.com/aleemkin/reka/internal/core/service/auth"
-	"github.com/aleemkin/reka/internal/core/service/practice"
-	"github.com/aleemkin/reka/internal/core/service/sync"
-	"github.com/aleemkin/reka/internal/core/service/vault"
+	"github.com/aleemkin/reka/internal/core/notes"
+	"github.com/aleemkin/reka/internal/core/practice"
 	"github.com/aleemkin/reka/internal/core/speech"
 	"github.com/aleemkin/reka/internal/core/store"
 	storepractice "github.com/aleemkin/reka/internal/core/store/practice"
 	"github.com/aleemkin/reka/internal/core/store/testdb"
 	"github.com/aleemkin/reka/internal/core/testkit"
 	"github.com/aleemkin/reka/internal/core/testkit/fakes"
-	"github.com/aleemkin/reka/internal/core/worker"
+	"github.com/aleemkin/reka/internal/core/vault"
 )
 
 type httpOptions struct {
@@ -45,7 +43,7 @@ type httpFixture struct {
 	doRequest     func(string, string, []byte, bool) *httptest.ResponseRecorder
 	repositories  *store.Store
 	authService   *auth.Service
-	syncService   *sync.Service
+	syncService   *notes.Service
 	vaultService  *vault.Service
 	asr           *fakes.FakeASREngine
 	engine        *commerce.Engine
@@ -59,7 +57,7 @@ func newHTTPFixture(t *testing.T, options ...httpOptions) *httpFixture {
 	}
 	repositories := store.New(testdb.Open(t))
 	database, clock, idGen := repositories.DB(), model.RealClock{}, model.NewULIDGen()
-	authService := auth.NewService(repositories.Auth(), repositories.Vaults(), config.oauth, idGen, clock)
+	authService := auth.NewService(repositories.Auth(), config.oauth, idGen, clock)
 	user, token, err := authService.CreateUserWithToken(context.Background(), "api@local", "API", "test")
 	if err != nil {
 		t.Fatal(err)
@@ -70,16 +68,16 @@ func newHTTPFixture(t *testing.T, options ...httpOptions) *httpFixture {
 		asr: &fakes.FakeASREngine{FixedTranscript: fakes.MockTranscript("Photosynthesis converts light into chemical energy.")},
 	}
 	queue := jobs.NewJobQueue(repositories.Jobs())
-	fixture.vaultService = vault.NewService(repositories.Vaults(), clock)
-	fixture.syncService = sync.NewService(repositories, queue, idGen, clock, nil)
+	fixture.vaultService = vault.NewService(repositories, clock)
+	fixture.syncService = notes.NewService(repositories, queue, idGen, clock, nil)
 	speechService := speech.NewService(fixture.asr)
 	routerConfig := httpapi.RouterConfig{
 		ServerID: "01JABCD1234567890ABCDEF012", AuthService: authService, AudioConcurrency: 1,
 		Version: "v1.0.0", SPKIPin: "pin123", Host: "127.0.0.1", StartTime: time.Now(),
 		SpeechService: speechService, ASRURL: "http://localhost:8178",
-		VaultService: fixture.vaultService, SyncService: fixture.syncService,
+		VaultService: fixture.vaultService, NotesService: fixture.syncService,
 		PracticeService: practice.NewService(repositories),
-		AttemptService:  attempt.NewService(repositories, speechService, queue, idGen, clock),
+		Submissions:     practice.NewSubmissions(repositories, speechService, queue, idGen, clock),
 	}
 	if config.commerce != nil {
 		if err := migrations.Apply(fixture.ctx, database.Writer()); err != nil {
@@ -132,14 +130,14 @@ func (fixture *httpFixture) json(t *testing.T, method, path string, body, respon
 	}
 }
 
-// evaluate runs the real evaluation service against the uploaded attempt. Queue
+// evaluate runs the real evaluation service against the uploaded practice. Queue
 // dispatch and lease fencing are exercised separately by worker integration tests.
 func (fixture *httpFixture) evaluate(t *testing.T, attemptID string) *storepractice.Evaluation {
 	t.Helper()
 	repositories := fixture.repositories
 	fake := fakes.NewFakeProvider()
 	fake.SetResponse("evaluate_attempt", []byte(`{"points":[{"id":"p1","verdict":"hit","evidence":"light","note":"correct"}],"contradictions":[],"judge_confidence":0.98,"feedback_spoken":"Correct.","no_answer":false}`))
-	service := worker.NewService(worker.Config{Store: repositories, LLMProvider: fake, Clock: fixture.clock, JobQueue: jobs.NewJobQueue(repositories.Jobs())})
+	service := practice.NewWorkers(repositories, fake, jobs.NewJobQueue(repositories.Jobs()), fixture.clock, nil)
 	payload, err := json.Marshal(map[string]string{"attempt_id": attemptID})
 	if err != nil {
 		t.Fatal(err)

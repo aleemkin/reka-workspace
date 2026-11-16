@@ -8,11 +8,11 @@ import (
 
 	"github.com/aleemkin/reka/internal/core/httpapi/httputil"
 	"github.com/aleemkin/reka/internal/core/identity"
-	"github.com/aleemkin/reka/internal/core/service/attempt"
+	"github.com/aleemkin/reka/internal/core/practice"
 )
 
 // UploadAudioHandler handles POST /api/v1/attempts/{id}/audio via AttemptService.
-func UploadAudioHandler(svc *attempt.Service) http.HandlerFunc {
+func UploadAudioHandler(svc *practice.Submissions) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		attemptID := r.PathValue("id")
@@ -34,7 +34,7 @@ func UploadAudioHandler(svc *attempt.Service) http.HandlerFunc {
 		defer cancel()
 		res, err := svc.SubmitAudio(ctx, attemptID, audioBytes)
 		if err != nil {
-			if errors.Is(err, attempt.ErrConflict) {
+			if errors.Is(err, practice.ErrConflict) {
 				httputil.WriteJSONError(w, http.StatusConflict, "attempt changed or already submitted", "")
 			} else if errors.Is(err, identity.ErrNotFound) {
 				httputil.WriteJSONError(w, http.StatusNotFound, "attempt not found", "")
@@ -49,7 +49,7 @@ func UploadAudioHandler(svc *attempt.Service) http.HandlerFunc {
 }
 
 // GetAttemptStatusHandler handles GET /api/v1/attempts/{id}/status via AttemptService.
-func GetAttemptStatusHandler(svc *attempt.Service) http.HandlerFunc {
+func GetAttemptStatusHandler(svc *practice.Submissions) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		attemptID := r.PathValue("id")
@@ -67,7 +67,7 @@ func GetAttemptStatusHandler(svc *attempt.Service) http.HandlerFunc {
 }
 
 // GetEvaluationHandler handles GET /api/v1/attempts/{id}/evaluation via AttemptService.
-func GetEvaluationHandler(svc *attempt.Service) http.HandlerFunc {
+func GetEvaluationHandler(svc *practice.Submissions) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		attemptID := r.PathValue("id")
@@ -85,7 +85,7 @@ func GetEvaluationHandler(svc *attempt.Service) http.HandlerFunc {
 }
 
 // FlagEvaluationHandler handles POST /api/v1/evaluations/{id}/flag via AttemptService.
-func FlagEvaluationHandler(svc *attempt.Service) http.HandlerFunc {
+func FlagEvaluationHandler(svc *practice.Submissions) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		evalID := r.PathValue("id")
 		var req struct {

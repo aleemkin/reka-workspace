@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	commerce "github.com/aleemkin/reka/internal/core/billing/accounting"
-	"github.com/aleemkin/reka/internal/core/billing/payment/razorpay"
+	"github.com/aleemkin/reka/internal/core/billing/razorpay"
 )
 
 type Service struct {

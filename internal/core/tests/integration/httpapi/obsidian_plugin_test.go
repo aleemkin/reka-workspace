@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aleemkin/reka/internal/core/service/auth"
+	"github.com/aleemkin/reka/internal/core/auth"
 )
 
 // The optional client compatibility check executes the actual TypeScript publisher

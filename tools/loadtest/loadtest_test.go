@@ -16,14 +16,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aleemkin/reka/internal/core/auth"
 	"github.com/aleemkin/reka/internal/core/domain/model"
 	"github.com/aleemkin/reka/internal/core/httpapi"
 	"github.com/aleemkin/reka/internal/core/jobs"
-	"github.com/aleemkin/reka/internal/core/service/attempt"
-	"github.com/aleemkin/reka/internal/core/service/auth"
-	"github.com/aleemkin/reka/internal/core/service/practice"
-	syncservice "github.com/aleemkin/reka/internal/core/service/sync"
-	"github.com/aleemkin/reka/internal/core/service/vault"
+	"github.com/aleemkin/reka/internal/core/notes"
+	"github.com/aleemkin/reka/internal/core/practice"
 	"github.com/aleemkin/reka/internal/core/speech"
 	"github.com/aleemkin/reka/internal/core/speech/asr"
 	"github.com/aleemkin/reka/internal/core/speech/audio"
@@ -31,7 +29,7 @@ import (
 	"github.com/aleemkin/reka/internal/core/store/testdb"
 	"github.com/aleemkin/reka/internal/core/testkit"
 	"github.com/aleemkin/reka/internal/core/testkit/fakes"
-	"github.com/aleemkin/reka/internal/core/worker"
+	"github.com/aleemkin/reka/internal/core/vault"
 )
 
 func TestK6(t *testing.T) {
@@ -46,7 +44,7 @@ func TestK6(t *testing.T) {
 	database := testdb.Open(t)
 	st := store.New(database)
 	clock, ids := model.RealClock{}, model.NewULIDGen()
-	authService := auth.NewService(st.Auth(), st.Vaults(), nil, ids, clock)
+	authService := auth.NewService(st.Auth(), nil, ids, clock)
 	var clients []map[string]string
 	for i := 0; i < users; i++ {
 		f := testkit.NewLearning(t, database).BuildQuestion()
@@ -65,7 +63,8 @@ func TestK6(t *testing.T) {
 	provider.SetResponse("generate_questions", []byte(`{"qtype":"explain","question_text":"How do mitochondria produce energy?","expected_answer":"Mitochondria produce ATP through cellular respiration.","est_answer_seconds":20,"rubric":[{"id":"r1","text":"ATP production","weight":2,"required":true,"concept_key":"mitochondria"},{"id":"r2","text":"Cellular respiration","weight":1,"concept_key":"mitochondria"}]}`))
 	provider.SetResponse("extract_note", []byte(`{"concepts":[{"key":"mitochondria","title":"Mitochondria","statement":"Mitochondria produce ATP through cellular respiration.","kind":"mechanism","importance":"core","key_terms":[{"term":"ATP"}],"anchors":[]}]}`))
 	runner := jobs.NewRunner(queue)
-	worker.NewService(worker.Config{Store: st, LLMProvider: provider, Clock: clock, IDGen: ids, JobQueue: queue}).Register(runner)
+	notes.NewExtractionWorker(st, provider, queue, clock, ids).Register(runner)
+	practice.NewWorkers(st, provider, queue, clock, ids).Register(runner)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	runner.Start(ctx)
@@ -75,16 +74,16 @@ func TestK6(t *testing.T) {
 		runner.Stop(stop)
 	}()
 	speechService := speech.NewService(loadASR{delay: time.Duration(positiveEnv(t, "REKA_LOAD_ASR_MS", 10)) * time.Millisecond})
-	attemptService := attempt.NewService(st, speechService, queue, ids, clock)
-	notifications := attempt.NewNotifications()
+	attemptService := practice.NewSubmissions(st, speechService, queue, ids, clock)
+	notifications := practice.NewNotifications()
 	attemptService.SetNotifications(notifications)
 	done := make(chan struct{})
 	go func() { defer close(done); notifications.Listen(ctx, database.Writer()) }()
 	defer func() { cancel(); <-done }()
 	router := httpapi.NewRouter(httpapi.RouterConfig{
 		AuthService: authService, Database: database,
-		VaultService: vault.NewService(st.Vaults(), clock), SyncService: syncservice.NewService(st, queue, ids, clock, nil),
-		PracticeService: practice.NewService(st), AttemptService: attemptService,
+		VaultService: vault.NewService(st, clock), NotesService: notes.NewService(st, queue, ids, clock, nil),
+		PracticeService: practice.NewService(st), Submissions: attemptService,
 		SpeechService: speechService, AudioConcurrency: positiveEnv(t, "REKA_LOAD_AUDIO_LIMIT", users), AudioPerTenant: 1,
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})

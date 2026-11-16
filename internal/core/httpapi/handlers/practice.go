@@ -5,7 +5,7 @@ import (
 	"net/http"
 
 	"github.com/aleemkin/reka/internal/core/httpapi/httputil"
-	"github.com/aleemkin/reka/internal/core/service/practice"
+	"github.com/aleemkin/reka/internal/core/practice"
 	storepractice "github.com/aleemkin/reka/internal/core/store/practice"
 )
 

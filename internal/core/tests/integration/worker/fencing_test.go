@@ -12,15 +12,15 @@ import (
 	"github.com/aleemkin/reka/internal/core/domain/model"
 	"github.com/aleemkin/reka/internal/core/jobs"
 	"github.com/aleemkin/reka/internal/core/llm"
+	"github.com/aleemkin/reka/internal/core/practice"
 	"github.com/aleemkin/reka/internal/core/store"
 	"github.com/aleemkin/reka/internal/core/store/curriculum"
 	"github.com/aleemkin/reka/internal/core/store/db"
-	"github.com/aleemkin/reka/internal/core/store/practice"
+	storepractice "github.com/aleemkin/reka/internal/core/store/practice"
 	"github.com/aleemkin/reka/internal/core/store/system"
 	"github.com/aleemkin/reka/internal/core/store/testdb"
 	"github.com/aleemkin/reka/internal/core/testkit"
 	"github.com/aleemkin/reka/internal/core/testkit/fakes"
-	"github.com/aleemkin/reka/internal/core/worker"
 )
 
 type gatedProvider struct {
@@ -73,7 +73,7 @@ func TestLostLeaseCannotCommitGeneratedQuestion(t *testing.T) {
 	st, fake := newWorkerFixture(t)
 	queue := jobs.NewJobQueue(st.Jobs())
 	blocked := &gatedProvider{provider: fake, entered: make(chan struct{}), release: make(chan struct{})}
-	svc := worker.NewService(worker.Config{Store: st, LLMProvider: blocked, JobQueue: queue})
+	svc := practice.NewWorkers(st, blocked, queue, nil, nil)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	handled := make(chan error, 1)
@@ -147,10 +147,10 @@ func TestEvaluationRejectsForeignQuestionBeforeProvider(t *testing.T) {
 		t.Fatal(err)
 	}
 	transcript := "Mitochondria produce ATP energy."
-	if err := st.Attempts().InsertAttempt(ctx, &practice.Attempt{ID: "attempt", VaultID: "vault", NoteID: "note", ConceptID: "concept", QuestionVersionID: "question-version", InputMode: "text", FeedbackMode: "deferred", PipelineState: string(model.PipeTranscribed), Transcript: &transcript, CreatedAt: now}); err != nil {
+	if err := st.Attempts().InsertAttempt(ctx, &storepractice.Attempt{ID: "attempt", VaultID: "vault", NoteID: "note", ConceptID: "concept", QuestionVersionID: "question-version", InputMode: "text", FeedbackMode: "deferred", PipelineState: string(model.PipeTranscribed), Transcript: &transcript, CreatedAt: now}); err != nil {
 		t.Fatal(err)
 	}
-	svc := worker.NewService(worker.Config{Store: st, LLMProvider: fake})
+	svc := practice.NewWorkers(st, fake, nil, nil, nil)
 	if err := svc.HandleEvaluateAttempt(ctx, []byte(`{"attempt_id":"attempt"}`)); err == nil {
 		t.Fatal("cross-vault question accepted")
 	}

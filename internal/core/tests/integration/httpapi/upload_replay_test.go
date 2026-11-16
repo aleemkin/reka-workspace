@@ -2,10 +2,11 @@ package httpapi_test
 
 import (
 	"bytes"
-	"github.com/aleemkin/reka/internal/core/service/practice"
-	"github.com/aleemkin/reka/internal/core/testkit"
 	"net/http"
 	"testing"
+
+	"github.com/aleemkin/reka/internal/core/practice"
+	"github.com/aleemkin/reka/internal/core/testkit"
 )
 
 func TestAcceptedUploadReplayDoesNotTranscribeOrEnqueueAgain(t *testing.T) {

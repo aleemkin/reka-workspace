@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/aleemkin/reka/internal/core/domain/notes"
+	noterules "github.com/aleemkin/reka/internal/core/domain/notes"
 	"github.com/aleemkin/reka/internal/core/identity"
-	"github.com/aleemkin/reka/internal/core/service/sync"
+	"github.com/aleemkin/reka/internal/core/notes"
 )
 
 func TestManifestOmittedEnrollmentPreservesPracticePreferences(t *testing.T) {
@@ -17,7 +17,7 @@ func TestManifestOmittedEnrollmentPreservesPracticePreferences(t *testing.T) {
 	}
 	enrolled := true
 	content := "An existing enrolled note."
-	uploads, err := env.syncSvc.UploadNotes(ctx, "owned", []sync.NoteUploadItem{{Path: "Recall.md", Content: content, Mtime: 1, Enrolled: &enrolled}})
+	uploads, err := env.syncSvc.UploadNotes(ctx, "owned", []notes.NoteUploadItem{{Path: "Recall.md", Content: content, Mtime: 1, Enrolled: &enrolled}})
 	if err != nil || len(uploads) != 1 || uploads[0].Status != "created" {
 		t.Fatalf("upload: %+v %v", uploads, err)
 	}
@@ -35,7 +35,7 @@ func TestManifestOmittedEnrollmentPreservesPracticePreferences(t *testing.T) {
 		{"repeated enrollment is unchanged", option(true), true, 0},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
-			response, err := env.syncSvc.SyncManifest(ctx, "owned", sync.ManifestRequest{Notes: []sync.ManifestNote{{Path: "Recall.md", RawHash: notes.RawHash(content), Mtime: 1, Enrolled: scenario.value}}})
+			response, err := env.syncSvc.SyncManifest(ctx, "owned", notes.ManifestRequest{Notes: []notes.ManifestNote{{Path: "Recall.md", RawHash: noterules.RawHash(content), Mtime: 1, Enrolled: scenario.value}}})
 			if err != nil {
 				t.Fatal(err)
 			}

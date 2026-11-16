@@ -8,11 +8,10 @@ import (
 	learning "github.com/aleemkin/reka/internal/contracts/learning"
 	"github.com/aleemkin/reka/internal/core/domain/model"
 	"github.com/aleemkin/reka/internal/core/jobs"
-	"github.com/aleemkin/reka/internal/core/service/sync"
+	"github.com/aleemkin/reka/internal/core/notes"
 	"github.com/aleemkin/reka/internal/core/store/testdb"
 	"github.com/aleemkin/reka/internal/core/testkit"
 	"github.com/aleemkin/reka/internal/core/testkit/fakes"
-	"github.com/aleemkin/reka/internal/core/worker"
 )
 
 // One persisted workflow covers extraction, scheduling and reconciliation of a
@@ -26,7 +25,7 @@ func TestIngestionCreatesAndReconcilesConcepts(t *testing.T) {
 	ctx, repositories := fixture.Context, fixture.Store
 	queue := jobs.NewJobQueue(repositories.Jobs())
 	fake := fakes.NewFakeProvider()
-	service := worker.NewService(worker.Config{Store: repositories, LLMProvider: fake, Clock: model.RealClock{}, IDGen: model.NewULIDGen(), JobQueue: queue})
+	service := notes.NewExtractionWorker(repositories, fake, queue, model.RealClock{}, model.NewULIDGen())
 	extracted := []learning.ExtractedConcept{
 		{Key: "mitochondria-energy", Title: "Mitochondria Function", Statement: "Mitochondria generate ATP chemical energy for the cell.", Kind: "mechanism", Importance: "core", KeyTerms: []learning.KeyTerm{{Term: "ATP"}}, Anchors: []learning.AnchorQuote{{Quote: "Mitochondria generate ATP"}}},
 		{Key: "nucleus", Title: "Nucleus Function", Statement: "The nucleus stores DNA genetic material.", Kind: "definition", Importance: "core", KeyTerms: []learning.KeyTerm{{Term: "DNA"}}, Anchors: []learning.AnchorQuote{{Quote: "The nucleus stores DNA"}}},
@@ -38,7 +37,7 @@ func TestIngestionCreatesAndReconcilesConcepts(t *testing.T) {
 			t.Fatal(err)
 		}
 		fake.SetResponse("extract_note", response)
-		payload, err := json.Marshal(sync.ExtractNoteJobPayload{NoteID: fixture.Note.ID, RevisionID: revisionID, VaultID: fixture.Vault.ID})
+		payload, err := json.Marshal(notes.ExtractNoteJobPayload{NoteID: fixture.Note.ID, RevisionID: revisionID, VaultID: fixture.Vault.ID})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -80,8 +79,8 @@ func TestIngestionCreatesAndReconcilesConcepts(t *testing.T) {
 
 	// A real second upload must version the retained concept and retire the
 	// removed concept across the whole document after Markdown headings disappear.
-	syncService := sync.NewService(repositories, queue, model.NewULIDGen(), model.RealClock{}, nil)
-	uploads, err := syncService.UploadNotes(ctx, fixture.Vault.ID, []sync.NoteUploadItem{{Path: fixture.Note.Path, Content: "Mitochondria generate ATP chemical energy for the eukaryotic cell.", Mtime: fixture.Revision.ClientMtime + 1}})
+	syncService := notes.NewService(repositories, queue, model.NewULIDGen(), model.RealClock{}, nil)
+	uploads, err := syncService.UploadNotes(ctx, fixture.Vault.ID, []notes.NoteUploadItem{{Path: fixture.Note.Path, Content: "Mitochondria generate ATP chemical energy for the eukaryotic cell.", Mtime: fixture.Revision.ClientMtime + 1}})
 	if err != nil || len(uploads) != 1 || uploads[0].RevisionID == "" || uploads[0].RevisionID == fixture.Revision.ID {
 		t.Fatalf("updated upload: %+v %v", uploads, err)
 	}
@@ -90,7 +89,7 @@ func TestIngestionCreatesAndReconcilesConcepts(t *testing.T) {
 	extracted[0].MatchKey = &matchKey
 	extracted[0].Statement = "Mitochondria generate ATP chemical energy for the eukaryotic cell."
 	fake.SetResponse("extract_note", []byte("truncated JSON"))
-	failedPayload, _ := json.Marshal(sync.ExtractNoteJobPayload{NoteID: fixture.Note.ID, RevisionID: uploads[0].RevisionID, VaultID: fixture.Vault.ID})
+	failedPayload, _ := json.Marshal(notes.ExtractNoteJobPayload{NoteID: fixture.Note.ID, RevisionID: uploads[0].RevisionID, VaultID: fixture.Vault.ID})
 	if err := service.HandleExtractNote(ctx, failedPayload); err == nil {
 		t.Fatal("failed extraction succeeded")
 	}
@@ -125,7 +124,7 @@ func TestIngestionCreatesAndReconcilesConcepts(t *testing.T) {
 		t.Fatalf("extracted revision: %+v %v", revision, err)
 	}
 	whitespace := "  Mitochondria\tgenerate ATP chemical energy for the eukaryotic cell.\n"
-	skipped, err := syncService.UploadNotes(ctx, fixture.Vault.ID, []sync.NoteUploadItem{{Path: fixture.Note.Path, Content: whitespace, Mtime: fixture.Revision.ClientMtime + 2}})
+	skipped, err := syncService.UploadNotes(ctx, fixture.Vault.ID, []notes.NoteUploadItem{{Path: fixture.Note.Path, Content: whitespace, Mtime: fixture.Revision.ClientMtime + 2}})
 	if err != nil || skipped[0].Status != "unchanged" {
 		t.Fatalf("whitespace edit: %+v %v", skipped, err)
 	}

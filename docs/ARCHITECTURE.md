@@ -78,3 +78,31 @@ One VM remains a single failure domain; replica counts do not create node HA.
 
 Keep boundaries in Go internal packages. Add another service or infrastructure
 component only for a concrete security, ownership or workload requirement.
+
+## Core source layout
+
+`cmd/reka-core` parses commands and flags. `internal/core/app` opens shared
+dependencies and wires API, worker, and billing startup in separate files; it
+also owns startup failure cleanup and graceful shutdown.
+
+Workflows live in feature packages directly under `internal/core`:
+
+- `auth` and `vault` own login, sessions, vault access, and learning settings.
+- `notes` owns publishing, immutable revisions, extraction jobs, and concept
+  reconciliation.
+- `practice` owns session acquisition, answer submissions, results, question
+  generation, and evaluation jobs. These use separate service and worker types.
+- `ai`, `speech`, and `billing` own their provider and accounting operations.
+
+`httpapi` owns route registration, handlers, JSON, and SSE. Feature packages
+do not import HTTP adapters or application startup. `jobs` provides the shared
+queue, leases, retries, and runner; feature workers register their handlers when
+the application is wired.
+
+`store` owns persistence models and queries, while `domain` contains pure
+algorithms and shared domain primitives. Neither imports feature workflows.
+Workflows coordinating multiple repositories keep a `*store.Store` and use
+`WriteTx` to obtain a scoped Store: all repositories, explicit SQL, and queued
+jobs inside that callback use the same transaction. Provider calls remain
+outside these transactions. Billing retains
+its own ledger operations and shares the caller's transaction for hold transfer.

@@ -9,17 +9,16 @@ import (
 	"time"
 
 	"github.com/aleemkin/reka/internal/contracts/commerce"
+	"github.com/aleemkin/reka/internal/core/ai"
+	"github.com/aleemkin/reka/internal/core/auth"
 	"github.com/aleemkin/reka/internal/core/httpapi/handlers"
 	"github.com/aleemkin/reka/internal/core/httpapi/httputil"
 	"github.com/aleemkin/reka/internal/core/httpapi/middleware"
-	"github.com/aleemkin/reka/internal/core/service/ai"
-	"github.com/aleemkin/reka/internal/core/service/attempt"
-	"github.com/aleemkin/reka/internal/core/service/auth"
-	"github.com/aleemkin/reka/internal/core/service/practice"
-	"github.com/aleemkin/reka/internal/core/service/sync"
-	"github.com/aleemkin/reka/internal/core/service/vault"
+	"github.com/aleemkin/reka/internal/core/notes"
+	"github.com/aleemkin/reka/internal/core/practice"
 	"github.com/aleemkin/reka/internal/core/speech"
 	"github.com/aleemkin/reka/internal/core/store/db"
+	"github.com/aleemkin/reka/internal/core/vault"
 )
 
 // RouterConfig defines the parameters required to initialize the HTTP API router.
@@ -47,9 +46,9 @@ type RouterConfig struct {
 	SpeechService     *speech.Service
 	ASRURL            string
 	VaultService      *vault.Service
-	SyncService       *sync.Service
+	NotesService      *notes.Service
 	PracticeService   *practice.Service
-	AttemptService    *attempt.Service
+	Submissions       *practice.Submissions
 }
 
 // NewRouter constructs the root http.Handler multiplexer for the server.
@@ -58,7 +57,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	registerDownloads(mux, cfg.DownloadDirectory)
 
 	if cfg.AIService != nil {
-		cfg.AIService.Register(mux)
+		handlers.RegisterAI(mux, cfg.AIService)
 	}
 
 	registerHealthRoutes(mux, cfg)
@@ -67,9 +66,9 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	audioLimits := middleware.AudioLimitsWithDatabase(cfg.AudioMaxBytes, cfg.AudioConcurrency, cfg.AudioPerTenant, cfg.Database)
 	registerAudioRoutes(mux, cfg, audioLimits)
 	registerVaultRoutes(mux, cfg.VaultService)
-	registerSyncRoutes(mux, cfg.SyncService, cfg.VaultService)
+	registerSyncRoutes(mux, cfg.NotesService, cfg.VaultService)
 	registerPracticeRoutes(mux, cfg.PracticeService, cfg.VaultService)
-	registerAttemptRoutes(mux, cfg.AttemptService, audioLimits, cfg.Billing)
+	registerAttemptRoutes(mux, cfg.Submissions, audioLimits, cfg.Billing)
 
 	var handler http.Handler = mux
 	handler = middleware.AuthLimits(middleware.AuthLimitsConfig{})(handler)
@@ -141,7 +140,7 @@ func registerVaultRoutes(mux *http.ServeMux, svc *vault.Service) {
 	}
 }
 
-func registerSyncRoutes(mux *http.ServeMux, svc *sync.Service, vs *vault.Service) {
+func registerSyncRoutes(mux *http.ServeMux, svc *notes.Service, vs *vault.Service) {
 	if svc != nil {
 		mux.Handle("POST /api/v1/vaults/{id}/sync/manifest", middleware.RequireVaultAccess(vs, handlers.SyncManifestHandler(svc)))
 		mux.Handle("POST /api/v1/vaults/{id}/sync/notes", middleware.RequireVaultAccess(vs, handlers.SyncNotesHandler(svc)))
@@ -165,7 +164,7 @@ func registerPracticeRoutes(mux *http.ServeMux, svc *practice.Service, vs *vault
 	}
 }
 
-func registerAttemptRoutes(mux *http.ServeMux, svc *attempt.Service, audioLimits func(http.Handler) http.Handler, billing commerce.Backend) {
+func registerAttemptRoutes(mux *http.ServeMux, svc *practice.Submissions, audioLimits func(http.Handler) http.Handler, billing commerce.Backend) {
 	if svc != nil {
 		limitedUpload := audioLimits(handlers.UploadAudioHandler(svc))
 		mux.HandleFunc("POST /api/v1/attempts/{id}/audio", func(w http.ResponseWriter, r *http.Request) {
@@ -187,7 +186,7 @@ func registerAttemptRoutes(mux *http.ServeMux, svc *attempt.Service, audioLimits
 					if errors.Is(err, context.DeadlineExceeded) {
 						w.Header().Set("Retry-After", "2")
 						httputil.WriteJSONError(w, 503, "billing admission unavailable", "")
-					} else if errors.Is(err, attempt.ErrConflict) {
+					} else if errors.Is(err, practice.ErrConflict) {
 						httputil.WriteJSONError(w, 409, "attempt changed or already submitted", "")
 					} else if errors.Is(err, commerce.ErrRecoveryPaused) {
 						httputil.WriteJSONError(w, 503, "billing temporarily paused", "")

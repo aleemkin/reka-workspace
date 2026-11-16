@@ -5,11 +5,11 @@ import (
 	"net/http"
 
 	"github.com/aleemkin/reka/internal/core/httpapi/httputil"
-	"github.com/aleemkin/reka/internal/core/service/sync"
+	"github.com/aleemkin/reka/internal/core/notes"
 )
 
 // SyncManifestHandler handles POST /api/v1/vaults/{id}/sync/manifest.
-func SyncManifestHandler(ss *sync.Service) http.HandlerFunc {
+func SyncManifestHandler(ss *notes.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		vaultID := r.PathValue("id")
 		if vaultID == "" {
@@ -17,7 +17,7 @@ func SyncManifestHandler(ss *sync.Service) http.HandlerFunc {
 			return
 		}
 
-		var req sync.ManifestRequest
+		var req notes.ManifestRequest
 		if err := httputil.DecodeJSON(w, r, &req); err != nil {
 			httputil.WriteJSONError(w, http.StatusBadRequest, "invalid request json", "")
 			return
@@ -34,7 +34,7 @@ func SyncManifestHandler(ss *sync.Service) http.HandlerFunc {
 }
 
 // SyncNotesHandler handles POST /api/v1/vaults/{id}/sync/notes.
-func SyncNotesHandler(ss *sync.Service) http.HandlerFunc {
+func SyncNotesHandler(ss *notes.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		vaultID := r.PathValue("id")
 		if vaultID == "" {
@@ -43,7 +43,7 @@ func SyncNotesHandler(ss *sync.Service) http.HandlerFunc {
 		}
 
 		var req struct {
-			Notes []sync.NoteUploadItem `json:"notes"`
+			Notes []notes.NoteUploadItem `json:"notes"`
 		}
 		if err := httputil.DecodeJSONWithLimit(w, r, &req, 32<<20); err != nil {
 			var tooLarge *http.MaxBytesError
@@ -66,7 +66,7 @@ func SyncNotesHandler(ss *sync.Service) http.HandlerFunc {
 }
 
 // RenameNoteHandler handles POST /api/v1/vaults/{id}/notes/rename.
-func RenameNoteHandler(ss *sync.Service) http.HandlerFunc {
+func RenameNoteHandler(ss *notes.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		vaultID := r.PathValue("id")
 		var req struct {
@@ -88,7 +88,7 @@ func RenameNoteHandler(ss *sync.Service) http.HandlerFunc {
 }
 
 // ArchiveNoteHandler handles DELETE /api/v1/vaults/{id}/notes.
-func ArchiveNoteHandler(ss *sync.Service) http.HandlerFunc {
+func ArchiveNoteHandler(ss *notes.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		vaultID := r.PathValue("id")
 		notePath := r.URL.Query().Get("path")
@@ -106,7 +106,7 @@ func ArchiveNoteHandler(ss *sync.Service) http.HandlerFunc {
 }
 
 // ListNotesHandler handles GET /api/v1/vaults/{id}/notes.
-func ListNotesHandler(ss *sync.Service) http.HandlerFunc {
+func ListNotesHandler(ss *notes.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		vaultID := r.PathValue("id")
 		limit := httputil.QueryInt(r, "limit", 50)
@@ -135,14 +135,14 @@ func ListNotesHandler(ss *sync.Service) http.HandlerFunc {
 }
 
 // PatchNoteHandler handles PATCH /api/v1/notes/{id}.
-func PatchNoteHandler(ss *sync.Service) http.HandlerFunc {
+func PatchNoteHandler(ss *notes.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		noteID := r.PathValue("id")
 		if _, err := ss.AuthorizeNote(r.Context(), noteID); err != nil {
 			httputil.WriteServiceError(w, err, "note not found")
 			return
 		}
-		var patch sync.NotePatch
+		var patch notes.NotePatch
 		if err := httputil.DecodeJSON(w, r, &patch); err != nil {
 			httputil.WriteJSONError(w, http.StatusBadRequest, "invalid request json", "")
 			return
@@ -159,11 +159,11 @@ func PatchNoteHandler(ss *sync.Service) http.HandlerFunc {
 
 // RetryExtractionHandler re-queues extraction of a note whose last extraction
 // failed. It answers 409 when the note's extraction has not failed.
-func RetryExtractionHandler(ss *sync.Service) http.HandlerFunc {
+func RetryExtractionHandler(ss *notes.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		err := ss.RetryExtraction(r.Context(), r.PathValue("id"))
 		switch {
-		case errors.Is(err, sync.ErrExtractionNotFailed):
+		case errors.Is(err, notes.ErrExtractionNotFailed):
 			httputil.WriteJSONError(w, http.StatusConflict, "extraction has not failed", "")
 		case err != nil:
 			httputil.WriteServiceError(w, err, "note not found")

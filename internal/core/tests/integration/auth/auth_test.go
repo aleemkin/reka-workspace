@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aleemkin/reka/internal/core/auth"
 	"github.com/aleemkin/reka/internal/core/domain/model"
 	"github.com/aleemkin/reka/internal/core/identity"
-	serviceAuth "github.com/aleemkin/reka/internal/core/service/auth"
 	storeAuth "github.com/aleemkin/reka/internal/core/store/auth"
 	storedb "github.com/aleemkin/reka/internal/core/store/db"
 	"github.com/aleemkin/reka/internal/core/store/knowledge"
@@ -16,8 +16,8 @@ import (
 
 type mockGoogleClient struct {
 	authCodeURLFunc func(state, codeChallenge string) string
-	exchangeFunc    func(ctx context.Context, code, codeVerifier string) (*serviceAuth.GoogleTokens, error)
-	userInfoFunc    func(ctx context.Context, accessToken string) (*serviceAuth.GoogleUserInfo, error)
+	exchangeFunc    func(ctx context.Context, code, codeVerifier string) (*auth.GoogleTokens, error)
+	userInfoFunc    func(ctx context.Context, accessToken string) (*auth.GoogleUserInfo, error)
 }
 
 func (m *mockGoogleClient) AuthCodeURL(state, codeChallenge string) string {
@@ -27,11 +27,11 @@ func (m *mockGoogleClient) AuthCodeURL(state, codeChallenge string) string {
 	return "https://accounts.google.com/o/oauth2/v2/auth?state=" + state
 }
 
-func (m *mockGoogleClient) Exchange(ctx context.Context, code, codeVerifier string) (*serviceAuth.GoogleTokens, error) {
+func (m *mockGoogleClient) Exchange(ctx context.Context, code, codeVerifier string) (*auth.GoogleTokens, error) {
 	if m.exchangeFunc != nil {
 		return m.exchangeFunc(ctx, code, codeVerifier)
 	}
-	return &serviceAuth.GoogleTokens{
+	return &auth.GoogleTokens{
 		AccessToken: "mock-access-token",
 		IDToken:     "mock-id-token",
 		TokenType:   "Bearer",
@@ -39,11 +39,11 @@ func (m *mockGoogleClient) Exchange(ctx context.Context, code, codeVerifier stri
 	}, nil
 }
 
-func (m *mockGoogleClient) UserInfo(ctx context.Context, accessToken string) (*serviceAuth.GoogleUserInfo, error) {
+func (m *mockGoogleClient) UserInfo(ctx context.Context, accessToken string) (*auth.GoogleUserInfo, error) {
 	if m.userInfoFunc != nil {
 		return m.userInfoFunc(ctx, accessToken)
 	}
-	return &serviceAuth.GoogleUserInfo{
+	return &auth.GoogleUserInfo{
 		Sub:           "google-sub-999",
 		Email:         "alex@example.com",
 		EmailVerified: true,
@@ -52,7 +52,7 @@ func (m *mockGoogleClient) UserInfo(ctx context.Context, accessToken string) (*s
 	}, nil
 }
 
-func setupTestAuthService(t *testing.T, googleClient serviceAuth.GoogleClient) (*serviceAuth.Service, *knowledge.VaultRepo, storedb.Database) {
+func setupTestAuthService(t *testing.T, googleClient auth.GoogleClient) (*auth.Service, *knowledge.VaultRepo, storedb.Database) {
 	t.Helper()
 
 	db := testdb.Open(t)
@@ -66,7 +66,7 @@ func setupTestAuthService(t *testing.T, googleClient serviceAuth.GoogleClient) (
 	clock := model.RealClock{}
 	idGen := model.NewULIDGen()
 
-	svc := serviceAuth.NewService(authRepo, vaultRepo, googleClient, idGen, clock)
+	svc := auth.NewService(authRepo, googleClient, idGen, clock)
 	return svc, vaultRepo, db
 }
 
@@ -81,7 +81,7 @@ func TestAuthService_GoogleOAuthFlow(t *testing.T) {
 	}
 
 	// 2. Initiate Google Login
-	authURL, state, err := svc.InitiateLogin(ctx, serviceAuth.LoginRequest{})
+	authURL, state, err := svc.InitiateLogin(ctx, auth.LoginRequest{})
 	if err != nil {
 		t.Fatalf("InitiateGoogleLogin: %v", err)
 	}

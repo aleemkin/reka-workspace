@@ -12,14 +12,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aleemkin/reka/internal/core/auth"
 	"github.com/aleemkin/reka/internal/core/billing/bootstrap"
 	"github.com/aleemkin/reka/internal/core/domain/model"
 	"github.com/aleemkin/reka/internal/core/identity"
-	serviceAuth "github.com/aleemkin/reka/internal/core/service/auth"
 	"github.com/aleemkin/reka/internal/core/store"
 	storeAuth "github.com/aleemkin/reka/internal/core/store/auth"
 	"github.com/aleemkin/reka/internal/core/store/db"
-	"github.com/aleemkin/reka/internal/core/store/knowledge"
 	"github.com/aleemkin/reka/internal/core/store/postgres"
 )
 
@@ -104,7 +103,7 @@ func printCreatedToken(user *storeAuth.User, token string) {
 	fmt.Printf("Token generated for %s (User ID: %s):\n\n  %s\n\nStore this token securely; it will not be displayed again.\n", user.Email, user.ID, token)
 }
 
-func initTokenStorage() (db.Database, *serviceAuth.Service, error) {
+func initTokenStorage() (db.Database, *auth.Service, error) {
 	dbPath := os.Getenv("DATABASE_URL")
 	if dbPath != "" {
 		if !strings.HasPrefix(dbPath, "postgres://") && !strings.HasPrefix(dbPath, "postgresql://") {
@@ -132,10 +131,10 @@ func initTokenStorage() (db.Database, *serviceAuth.Service, error) {
 	}
 
 	authRepo := storeAuth.NewAuthRepo(db)
-	vaultRepo := knowledge.NewVaultRepo(db)
+
 	clock := model.RealClock{}
 	idGen := model.NewULIDGen()
 
-	svc := serviceAuth.NewService(authRepo, vaultRepo, nil, idGen, clock)
+	svc := auth.NewService(authRepo, nil, idGen, clock)
 	return db, svc, nil
 }

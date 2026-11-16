@@ -3,7 +3,7 @@ package practice_test
 import (
 	"testing"
 
-	"github.com/aleemkin/reka/internal/core/service/practice"
+	"github.com/aleemkin/reka/internal/core/practice"
 	"github.com/aleemkin/reka/internal/core/store/testdb"
 	"github.com/aleemkin/reka/internal/core/testkit"
 )

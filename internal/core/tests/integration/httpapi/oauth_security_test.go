@@ -8,17 +8,16 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aleemkin/reka/internal/core/auth"
 	"github.com/aleemkin/reka/internal/core/domain/model"
 	"github.com/aleemkin/reka/internal/core/httpapi"
-	"github.com/aleemkin/reka/internal/core/service/auth"
 	storeAuth "github.com/aleemkin/reka/internal/core/store/auth"
-	"github.com/aleemkin/reka/internal/core/store/knowledge"
 	"github.com/aleemkin/reka/internal/core/store/testdb"
 )
 
 func TestBrowserBoundOAuthAndNativeCodeExchange(t *testing.T) {
 	database := testdb.Open(t)
-	svc := auth.NewService(storeAuth.NewAuthRepo(database), knowledge.NewVaultRepo(database), &mockOAuthClient{sub: "verified-subject", email: "verified@example.com"}, model.NewULIDGen(), model.RealClock{})
+	svc := auth.NewService(storeAuth.NewAuthRepo(database), &mockOAuthClient{sub: "verified-subject", email: "verified@example.com"}, model.NewULIDGen(), model.RealClock{})
 	if err := svc.SetNativeClients([]auth.NativeClient{{ClientID: "native", RedirectURIs: []string{"reka://oauth/callback"}}}); err != nil {
 		t.Fatal(err)
 	}

@@ -58,3 +58,17 @@ func TestCoreLanguageTasksRunInProcess(t *testing.T) {
 	forbid(t, "core language routing", []string{module + "cmd/reka-core"}, module+"internal/core/llm/client")
 	forbid(t, "pure learning tasks", []string{module + "internal/learning/..."}, "database/sql", module+"internal/core", module+"internal/inference")
 }
+
+func TestCoreFeaturesStayIndependentOfTransportAndStartup(t *testing.T) {
+	for _, feature := range []string{"auth", "vault", "notes", "practice", "ai", "speech", "jobs"} {
+		forbid(t, feature, []string{module + "internal/core/" + feature + "/..."},
+			module+"internal/core/app", module+"internal/core/httpapi")
+	}
+}
+
+func TestPersistenceAndAlgorithmsDoNotImportWorkflows(t *testing.T) {
+	forbid(t, "persistence and algorithms", []string{module + "internal/core/store/...", module + "internal/core/domain/..."},
+		module+"internal/core/app", module+"internal/core/httpapi", module+"internal/core/auth",
+		module+"internal/core/vault", module+"internal/core/notes", module+"internal/core/practice",
+		module+"internal/core/ai", module+"internal/core/jobs", module+"internal/core/llm")
+}

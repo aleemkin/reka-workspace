@@ -8,7 +8,7 @@ import (
 	"time"
 
 	commerce "github.com/aleemkin/reka/internal/core/billing/accounting"
-	"github.com/aleemkin/reka/internal/core/billing/payment/razorpay"
+	"github.com/aleemkin/reka/internal/core/billing/razorpay"
 	"github.com/aleemkin/reka/internal/platform/telemetry"
 )
 

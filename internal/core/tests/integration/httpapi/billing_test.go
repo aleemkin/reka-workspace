@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aleemkin/reka/internal/core/auth"
 	commerce "github.com/aleemkin/reka/internal/core/billing/accounting"
-	"github.com/aleemkin/reka/internal/core/service/auth"
 )
 
 func TestBillingBrowserSessionAndOAuthIntent(t *testing.T) {

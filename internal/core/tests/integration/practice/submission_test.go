@@ -3,19 +3,19 @@ package practice_test
 import (
 	"context"
 	"errors"
+	"math"
+	"sync/atomic"
+	"testing"
+	"time"
+
 	"github.com/aleemkin/reka/internal/core/jobs"
-	attemptservice "github.com/aleemkin/reka/internal/core/service/attempt"
-	"github.com/aleemkin/reka/internal/core/service/practice"
+	"github.com/aleemkin/reka/internal/core/practice"
 	"github.com/aleemkin/reka/internal/core/speech"
 	"github.com/aleemkin/reka/internal/core/speech/asr"
 	"github.com/aleemkin/reka/internal/core/speech/audio"
 	"github.com/aleemkin/reka/internal/core/store"
 	"github.com/aleemkin/reka/internal/core/store/testdb"
 	"github.com/aleemkin/reka/internal/core/testkit"
-	"math"
-	"sync/atomic"
-	"testing"
-	"time"
 )
 
 type gatedSpeech struct {
@@ -44,7 +44,7 @@ func TestTwoSubmittersDispatchTranscriptionOnce(t *testing.T) {
 	}
 	provider := &gatedSpeech{started: make(chan struct{}), release: make(chan struct{})}
 	queue := jobs.NewJobQueue(f.Store.Jobs())
-	service := attemptservice.NewService(f.Store, speech.NewService(provider), queue, nil, nil)
+	service := practice.NewSubmissions(f.Store, speech.NewService(provider), queue, nil, nil)
 	samples := make([]float32, 32000)
 	for i := 4000; i < 28000; i++ {
 		samples[i] = float32(.4 * math.Sin(2*math.Pi*400*float64(i)/16000))
@@ -62,8 +62,8 @@ func TestTwoSubmittersDispatchTranscriptionOnce(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("first dispatch did not start")
 	}
-	secondService := attemptservice.NewService(store.New(testdb.Peer(t, db)), speech.NewService(provider), queue, nil, nil)
-	if _, err := secondService.SubmitAudio(ctx, q.AttemptID, wav); !errors.Is(err, attemptservice.ErrConflict) {
+	secondService := practice.NewSubmissions(store.New(testdb.Peer(t, db)), speech.NewService(provider), queue, nil, nil)
+	if _, err := secondService.SubmitAudio(ctx, q.AttemptID, wav); !errors.Is(err, practice.ErrConflict) {
 		t.Errorf("second submitter accepted: %v", err)
 	}
 	close(provider.release)

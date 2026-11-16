@@ -4,7 +4,7 @@ import (
 	"net/http"
 
 	"github.com/aleemkin/reka/internal/core/httpapi/httputil"
-	"github.com/aleemkin/reka/internal/core/service/vault"
+	"github.com/aleemkin/reka/internal/core/vault"
 )
 
 // RequireVaultAccess wraps a vault-scoped handler func and validates that the authenticated

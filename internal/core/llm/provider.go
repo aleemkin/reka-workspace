@@ -7,7 +7,7 @@ import (
 	"github.com/aleemkin/reka/internal/contracts/learning"
 )
 
-// LLMProvider executes versioned learning tasks through the Inference service.
+// LLMProvider executes versioned learning tasks in process.
 type LLMProvider interface {
 	ExtractConcepts(ctx context.Context, title, content string, existing []learning.ExistingConceptRef) (*learning.ExtractionResponse, error)
 	GenerateQuestion(ctx context.Context, qtype string, primary learning.ConceptContext, related []learning.ConceptContext) (*learning.QuestionResponse, error)

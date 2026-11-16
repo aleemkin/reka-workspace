@@ -10,11 +10,11 @@ import (
 	"strings"
 
 	"github.com/aleemkin/reka/internal/contracts/commerce"
+	"github.com/aleemkin/reka/internal/core/auth"
 	"github.com/aleemkin/reka/internal/core/httpapi/httputil"
 	"github.com/aleemkin/reka/internal/core/httpapi/middleware"
 	"github.com/aleemkin/reka/internal/core/identity"
 	"github.com/aleemkin/reka/internal/core/jobs"
-	"github.com/aleemkin/reka/internal/core/service/auth"
 	"github.com/aleemkin/reka/internal/core/store/db"
 )
 

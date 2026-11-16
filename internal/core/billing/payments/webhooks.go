@@ -7,7 +7,7 @@ import (
 	"fmt"
 
 	commerce "github.com/aleemkin/reka/internal/core/billing/accounting"
-	"github.com/aleemkin/reka/internal/core/billing/payment/razorpay"
+	"github.com/aleemkin/reka/internal/core/billing/razorpay"
 )
 
 func (s *Service) Webhook(ctx context.Context, id string, body []byte, signature string) error {

@@ -7,10 +7,11 @@ import (
 
 	"github.com/aleemkin/reka/internal/core/domain/model"
 	"github.com/aleemkin/reka/internal/core/identity"
-	"github.com/aleemkin/reka/internal/core/service/vault"
+	"github.com/aleemkin/reka/internal/core/store"
 	"github.com/aleemkin/reka/internal/core/store/knowledge"
 	"github.com/aleemkin/reka/internal/core/store/testdb"
 	"github.com/aleemkin/reka/internal/core/testkit"
+	"github.com/aleemkin/reka/internal/core/vault"
 )
 
 func TestVaultPrincipalOwnershipAndUpsertIsolation(t *testing.T) {
@@ -21,7 +22,7 @@ func TestVaultPrincipalOwnershipAndUpsertIsolation(t *testing.T) {
 		fixture.User.ID = id
 		fixture.BuildUser()
 	}
-	svc := vault.NewService(repo, model.RealClock{})
+	svc := vault.NewService(store.New(repo.DB()), model.RealClock{})
 	owner := identity.WithPrincipal(context.Background(), identity.Principal{UserID: "owner"})
 	other := identity.WithPrincipal(context.Background(), identity.Principal{UserID: "other"})
 	if err := svc.UpsertVaultWithUser(owner, "owned", "owner", "Original"); err != nil {

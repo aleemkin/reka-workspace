@@ -5,12 +5,13 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+
 	"github.com/aleemkin/reka/internal/contracts/commerce"
 )
 
 // TransferHold attaches an admitted audio hold to a job in the caller's transaction.
 // Lock order matches Commerce: account before hold. A rollback leaves both unchanged.
-func TransferHold(ctx context.Context, tx *sql.Tx, tenant, id, jobID string) error {
+func TransferHold(ctx context.Context, tx DBTX, tenant, id, jobID string) error {
 	if tenant == "" || id == "" || jobID == "" {
 		return commerce.ErrInvalidRequest
 	}

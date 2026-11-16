@@ -1,9 +1,10 @@
 package handlers
 
 import (
-	"github.com/aleemkin/reka/internal/core/httpapi/httputil"
-	"github.com/aleemkin/reka/internal/core/service/vault"
 	"net/http"
+
+	"github.com/aleemkin/reka/internal/core/httpapi/httputil"
+	"github.com/aleemkin/reka/internal/core/vault"
 )
 
 func NoteContentHandler(s *vault.Service) http.HandlerFunc {

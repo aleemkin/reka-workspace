@@ -8,27 +8,27 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aleemkin/reka/internal/core/auth"
 	"github.com/aleemkin/reka/internal/core/domain/model"
 	"github.com/aleemkin/reka/internal/core/identity"
-	serviceAuth "github.com/aleemkin/reka/internal/core/service/auth"
 	storeAuth "github.com/aleemkin/reka/internal/core/store/auth"
 	storedb "github.com/aleemkin/reka/internal/core/store/db"
 	"github.com/aleemkin/reka/internal/core/testkit/fakes"
 )
 
-func nativeGrant(t *testing.T) (*serviceAuth.Service, storedb.Database, *fakes.FakeClock, string, string) {
+func nativeGrant(t *testing.T) (*auth.Service, storedb.Database, *fakes.FakeClock, string, string) {
 	t.Helper()
-	_, vaults, database := setupTestAuthService(t, &mockGoogleClient{})
+	_, _, database := setupTestAuthService(t, &mockGoogleClient{})
 	clock := fakes.NewFakeClock(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
-	svc := serviceAuth.NewService(storeAuth.NewAuthRepo(database), vaults, &mockGoogleClient{}, model.NewULIDGen(), clock)
-	if err := svc.SetNativeClients([]serviceAuth.NativeClient{{ClientID: "desktop", RedirectURIs: []string{"reka://auth/callback"}}}); err != nil {
+	svc := auth.NewService(storeAuth.NewAuthRepo(database), &mockGoogleClient{}, model.NewULIDGen(), clock)
+	if err := svc.SetNativeClients([]auth.NativeClient{{ClientID: "desktop", RedirectURIs: []string{"reka://auth/callback"}}}); err != nil {
 		t.Fatal(err)
 	}
-	verifier, challenge, err := serviceAuth.GeneratePKCE()
+	verifier, challenge, err := auth.GeneratePKCE()
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, state, err := svc.InitiateLogin(context.Background(), serviceAuth.LoginRequest{ClientID: "desktop", RedirectURI: "reka://auth/callback", ClientState: "client-csrf", CodeChallenge: challenge, CodeChallengeMethod: "S256"})
+	_, state, err := svc.InitiateLogin(context.Background(), auth.LoginRequest{ClientID: "desktop", RedirectURI: "reka://auth/callback", ClientState: "client-csrf", CodeChallenge: challenge, CodeChallengeMethod: "S256"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func nativeGrant(t *testing.T) (*serviceAuth.Service, storedb.Database, *fakes.F
 	if err := database.Reader().QueryRow(`SELECT code_hash FROM native_auth_grants`).Scan(&hash); err != nil {
 		t.Fatal(err)
 	}
-	if hash == result.Code || hash != serviceAuth.HashToken(result.Code) {
+	if hash == result.Code || hash != auth.HashToken(result.Code) {
 		t.Fatal("native code was not hashed at rest")
 	}
 	var tokens int
@@ -119,20 +119,20 @@ func TestExpiredLoginStateAndGrantCleanupIsBounded(t *testing.T) {
 
 func TestNativeLoginRequiresExactRegistrationAndS256(t *testing.T) {
 	svc, _, _ := setupTestAuthService(t, &mockGoogleClient{})
-	if err := svc.SetNativeClients([]serviceAuth.NativeClient{{ClientID: "native", RedirectURIs: []string{"reka://auth/callback"}}}); err != nil {
+	if err := svc.SetNativeClients([]auth.NativeClient{{ClientID: "native", RedirectURIs: []string{"reka://auth/callback"}}}); err != nil {
 		t.Fatal(err)
 	}
-	_, challenge, err := serviceAuth.GeneratePKCE()
+	_, challenge, err := auth.GeneratePKCE()
 	if err != nil {
 		t.Fatal(err)
 	}
-	valid := serviceAuth.LoginRequest{ClientID: "native", RedirectURI: "reka://auth/callback", ClientState: "client-state", CodeChallenge: challenge, CodeChallengeMethod: "S256"}
-	for _, change := range []func(*serviceAuth.LoginRequest){
-		func(r *serviceAuth.LoginRequest) { r.RedirectURI = "reka://auth/callback/other" },
-		func(r *serviceAuth.LoginRequest) { r.ClientID = "unregistered" },
-		func(r *serviceAuth.LoginRequest) { r.ClientState = "" },
-		func(r *serviceAuth.LoginRequest) { r.CodeChallengeMethod = "plain" },
-		func(r *serviceAuth.LoginRequest) { r.CodeChallenge = "invalid" },
+	valid := auth.LoginRequest{ClientID: "native", RedirectURI: "reka://auth/callback", ClientState: "client-state", CodeChallenge: challenge, CodeChallengeMethod: "S256"}
+	for _, change := range []func(*auth.LoginRequest){
+		func(r *auth.LoginRequest) { r.RedirectURI = "reka://auth/callback/other" },
+		func(r *auth.LoginRequest) { r.ClientID = "unregistered" },
+		func(r *auth.LoginRequest) { r.ClientState = "" },
+		func(r *auth.LoginRequest) { r.CodeChallengeMethod = "plain" },
+		func(r *auth.LoginRequest) { r.CodeChallenge = "invalid" },
 	} {
 		request := valid
 		change(&request)
@@ -209,7 +209,7 @@ func TestNativeGrantExpiryAndAtomicTokenFailure(t *testing.T) {
 func TestOAuthStateAtomicReplayAndIdentity(t *testing.T) {
 	svc, _, database := setupTestAuthService(t, &mockGoogleClient{})
 	ctx := context.Background()
-	_, state, err := svc.InitiateLogin(ctx, serviceAuth.LoginRequest{})
+	_, state, err := svc.InitiateLogin(ctx, auth.LoginRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -246,11 +246,11 @@ func TestOAuthStateAtomicReplayAndIdentity(t *testing.T) {
 }
 
 func TestGoogleRequiresVerifiedEmailAndSessionExpiry(t *testing.T) {
-	mock := &mockGoogleClient{userInfoFunc: func(context.Context, string) (*serviceAuth.GoogleUserInfo, error) {
-		return &serviceAuth.GoogleUserInfo{Sub: "sub", Email: "unverified@example.com"}, nil
+	mock := &mockGoogleClient{userInfoFunc: func(context.Context, string) (*auth.GoogleUserInfo, error) {
+		return &auth.GoogleUserInfo{Sub: "sub", Email: "unverified@example.com"}, nil
 	}}
 	svc, _, database := setupTestAuthService(t, mock)
-	_, state, err := svc.InitiateLogin(context.Background(), serviceAuth.LoginRequest{})
+	_, state, err := svc.InitiateLogin(context.Background(), auth.LoginRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -258,7 +258,7 @@ func TestGoogleRequiresVerifiedEmailAndSessionExpiry(t *testing.T) {
 		t.Fatal("unverified email accepted")
 	}
 	mock.userInfoFunc = nil
-	_, state, err = svc.InitiateLogin(context.Background(), serviceAuth.LoginRequest{})
+	_, state, err = svc.InitiateLogin(context.Background(), auth.LoginRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}

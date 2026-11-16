@@ -7,11 +7,11 @@ import (
 
 	"github.com/aleemkin/reka/internal/core/domain/model"
 	"github.com/aleemkin/reka/internal/core/jobs"
+	"github.com/aleemkin/reka/internal/core/practice"
 	"github.com/aleemkin/reka/internal/core/store"
 	"github.com/aleemkin/reka/internal/core/store/testdb"
 	"github.com/aleemkin/reka/internal/core/testkit"
 	"github.com/aleemkin/reka/internal/core/testkit/fakes"
-	"github.com/aleemkin/reka/internal/core/worker"
 )
 
 func TestIndependentEvaluationWorkers(t *testing.T) {
@@ -47,15 +47,12 @@ func TestIndependentEvaluationWorkers(t *testing.T) {
 			idGen := model.NewULIDGen()
 			queue := jobs.NewJobQueue(repositories.Jobs())
 
-			workerSvc := worker.NewService(worker.Config{
-				Store: repositories, LLMProvider: fakeLLM,
-				Clock: clock, IDGen: idGen, JobQueue: queue,
-			})
+			workerSvc := practice.NewWorkers(repositories, fakeLLM, queue, clock, idGen)
 			attemptRec := &fixture.Attempt
 			conceptID := fixture.Concept.ID
 
 			// Independent services own independent database pools.
-			second := worker.NewService(worker.Config{Store: store.New(testdb.Peer(t, db)), LLMProvider: fakeLLM, Clock: clock, IDGen: model.NewULIDGen(), JobQueue: queue})
+			second := practice.NewWorkers(store.New(testdb.Peer(t, db)), fakeLLM, queue, clock, model.NewULIDGen())
 			secondAttemptID := attemptRec.ID
 			expectedReps := 1
 			if !sameAttempt {

@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/aleemkin/reka/internal/contracts/learning"
-	"github.com/aleemkin/reka/internal/core/service/sync"
+	"github.com/aleemkin/reka/internal/core/notes"
 	"github.com/aleemkin/reka/internal/core/store/knowledge"
 )
 
@@ -18,9 +18,9 @@ func TestLargeNoteUploadAndProcessingProgress(t *testing.T) {
 	f.json(t, "POST", "/api/v1/vaults", map[string]string{"name": "Study"}, &created)
 	base := "/api/v1/vaults/" + created.Vault.ID
 	var uploaded struct {
-		Results []sync.NoteUploadResult `json:"results"`
+		Results []notes.NoteUploadResult `json:"results"`
 	}
-	f.json(t, "POST", base+"/sync/notes", map[string]any{"notes": []sync.NoteUploadItem{{Path: "large.md", Content: strings.Repeat("x", learning.MaxContentBytes), Mtime: 1}}}, &uploaded)
+	f.json(t, "POST", base+"/sync/notes", map[string]any{"notes": []notes.NoteUploadItem{{Path: "large.md", Content: strings.Repeat("x", learning.MaxContentBytes), Mtime: 1}}}, &uploaded)
 	if len(uploaded.Results) != 1 || uploaded.Results[0].Status != "created" {
 		t.Fatalf("large upload: %+v", uploaded)
 	}

@@ -14,33 +14,32 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/grpc"
+
 	"github.com/aleemkin/reka/internal/contracts/commerce"
 	"github.com/aleemkin/reka/internal/contracts/learning"
 	pb "github.com/aleemkin/reka/internal/contracts/rpc/v1"
 	localbilling "github.com/aleemkin/reka/internal/core/billing"
 	"github.com/aleemkin/reka/internal/core/billing/accounting"
+	commercerpc "github.com/aleemkin/reka/internal/core/billing/admission"
 	"github.com/aleemkin/reka/internal/core/billing/migrations"
 	payments "github.com/aleemkin/reka/internal/core/billing/payments"
-	commercerpc "github.com/aleemkin/reka/internal/core/billing/rpcserver"
 	commercepool "github.com/aleemkin/reka/internal/core/billing/workersai"
 	"github.com/aleemkin/reka/internal/core/domain/model"
 	"github.com/aleemkin/reka/internal/core/jobs"
 	"github.com/aleemkin/reka/internal/core/llm/client"
-	"github.com/aleemkin/reka/internal/core/service/attempt"
-	practiceService "github.com/aleemkin/reka/internal/core/service/practice"
-	"github.com/aleemkin/reka/internal/core/service/sync"
+	"github.com/aleemkin/reka/internal/core/notes"
+	"github.com/aleemkin/reka/internal/core/practice"
 	"github.com/aleemkin/reka/internal/core/speech"
 	"github.com/aleemkin/reka/internal/core/speech/asr"
 	"github.com/aleemkin/reka/internal/core/speech/audio"
 	"github.com/aleemkin/reka/internal/core/store/testdb"
 	"github.com/aleemkin/reka/internal/core/testkit"
-	"github.com/aleemkin/reka/internal/core/worker"
 	inferencerpc "github.com/aleemkin/reka/internal/inference/rpcserver"
 	"github.com/aleemkin/reka/internal/inference/workersai"
 	"github.com/aleemkin/reka/internal/platform/transport"
 	pki "github.com/aleemkin/reka/internal/platform/transport/testkit"
 	pool "github.com/aleemkin/reka/internal/platform/workersai"
-	"google.golang.org/grpc"
 )
 
 const (
@@ -197,9 +196,10 @@ func TestSpokenPracticeAcrossServices(t *testing.T) {
 	queue.Commerce = coreCommerce
 	queue.NeuronCeilings = coreCommerce.Config().TaskNeuronCeilings
 	runner := jobs.NewRunner(queue)
-	worker.NewService(worker.Config{Store: fixture.Store, LLMProvider: learningClient, Clock: model.RealClock{}, IDGen: model.NewULIDGen(), JobQueue: queue}).Register(runner)
+	notes.NewExtractionWorker(fixture.Store, learningClient, queue, model.RealClock{}, model.NewULIDGen()).Register(runner)
+	practice.NewWorkers(fixture.Store, learningClient, queue, model.RealClock{}, model.NewULIDGen()).Register(runner)
 
-	payload := sync.ExtractNoteJobPayload{NoteID: fixture.Note.ID, RevisionID: fixture.Revision.ID, VaultID: fixture.Vault.ID}
+	payload := notes.ExtractNoteJobPayload{NoteID: fixture.Note.ID, RevisionID: fixture.Revision.ID, VaultID: fixture.Vault.ID}
 	if err = queue.EnqueueTx(fixture.Context, queue.Repo, "extract_note", 1, payload, "extract:"+fixture.Revision.ID, 0); err != nil {
 		t.Fatal(err)
 	}
@@ -289,7 +289,7 @@ func TestSpokenPracticeAcrossServices(t *testing.T) {
 			}
 		}
 	}
-	next, err := practiceService.NewService(fixture.Store).GetNextItem(fixture.Context, fixture.Vault.ID)
+	next, err := practice.NewService(fixture.Store).GetNextItem(fixture.Context, fixture.Vault.ID)
 	if err != nil || next.Done || next.AttemptID == "" {
 		t.Fatalf("next=%+v err=%v", next, err)
 	}
@@ -298,8 +298,8 @@ func TestSpokenPracticeAcrossServices(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer asrClient.Close()
-	attemptsService := attempt.NewService(fixture.Store, speech.NewService(asrClient), queue, model.NewULIDGen(), model.RealClock{})
-	notifications := attempt.NewNotifications()
+	attemptsService := practice.NewSubmissions(fixture.Store, speech.NewService(asrClient), queue, model.NewULIDGen(), model.RealClock{})
+	notifications := practice.NewNotifications()
 	attemptsService.SetNotifications(notifications)
 	notificationDone := make(chan struct{})
 	go func() { defer close(notificationDone); notifications.Listen(runCtx, database.Writer()) }()

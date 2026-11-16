@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aleemkin/reka/internal/core/service/sync"
+	"github.com/aleemkin/reka/internal/core/notes"
 	"github.com/aleemkin/reka/internal/core/store/knowledge"
 )
 
@@ -166,7 +166,7 @@ func (fixture *httpFixture) assertTenantIsolation(t *testing.T, vaultID, noteID,
 		t.Fatalf("capacity leaked inaccessible attempt: code=%d", deniedResponse.Code)
 	}
 	// Owner mutations continue to work after denial checks, preserving note identity.
-	var renamed sync.RenameResponse
+	var renamed notes.RenameResponse
 	fixture.json(t, "POST", "/api/v1/vaults/"+vaultID+"/notes/rename", map[string]string{"old_path": "Bio/Plant.md", "new_path": "Bio/Renamed.md"}, &renamed)
 	if renamed.Path != "Bio/Renamed.md" || renamed.NoteID != noteID {
 		t.Fatalf("renamed note: %+v", renamed)

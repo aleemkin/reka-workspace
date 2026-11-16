@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	commerce "github.com/aleemkin/reka/internal/core/billing/accounting"
-	"github.com/aleemkin/reka/internal/core/service/attempt"
+	"github.com/aleemkin/reka/internal/core/practice"
 	"github.com/aleemkin/reka/internal/core/store/cognitive"
 	"github.com/aleemkin/reka/internal/core/store/knowledge"
 	"github.com/aleemkin/reka/internal/core/testkit"
@@ -83,7 +83,7 @@ func TestTerminalEvaluationStatusDoesNotExposeWorkerErrors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var state attempt.AttemptStatusResult
+	var state practice.AttemptStatusResult
 	response := f.doRequest("GET", "/api/v1/attempts/"+graph.Attempt.ID+"/status?wait=0", nil, true)
 	if err = json.Unmarshal(response.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)

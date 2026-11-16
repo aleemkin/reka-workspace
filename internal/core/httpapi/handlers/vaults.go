@@ -8,8 +8,8 @@ import (
 	"github.com/aleemkin/reka/internal/core/domain/model"
 	"github.com/aleemkin/reka/internal/core/httpapi/httputil"
 	"github.com/aleemkin/reka/internal/core/httpapi/middleware"
-	"github.com/aleemkin/reka/internal/core/service/vault"
 	"github.com/aleemkin/reka/internal/core/store/knowledge"
+	"github.com/aleemkin/reka/internal/core/vault"
 )
 
 // ListVaultsHandler handles GET /api/v1/vaults, returning all vaults owned by the authenticated user.
