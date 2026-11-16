@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "node esbuild.config.mjs --watch",
     "build": "npm run typecheck && node esbuild.config.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --test scripts/origin.test.mjs && node --import tsx test/run.ts"
   },
   "devDependencies": {
     "@types/node": "22.19.0",
