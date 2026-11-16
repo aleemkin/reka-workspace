@@ -2,6 +2,7 @@ package reconcile
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 
 	"github.com/aleemkin/reka/internal/core/domain/model"
@@ -35,19 +36,23 @@ func (s *Service) commitNewConcept(
 		return fmt.Errorf("inserting new concept %q: %w", item.Key, err)
 	}
 
+	prerequisites, _ := json.Marshal(item.Extracted.MissingPrerequisites)
+	metadata, _ := json.Marshal(item.Extracted.Generation)
 	cv := &cognitive.ConceptVersion{
-		ID:               versionID,
-		ConceptID:        conceptID,
-		Version:          1,
-		Title:            item.Extracted.Title,
-		Statement:        item.Extracted.Statement,
-		Kind:             item.Extracted.Kind,
-		Importance:       item.Extracted.Importance,
-		KeyTerms:         item.Extracted.KeyTerms,
-		Anchors:          item.Extracted.Anchors,
-		ChangeKind:       string(model.ChangeInitial),
-		SourceRevisionID: item.Extracted.SourceRevisionID,
-		CreatedAt:        now,
+		MissingPrerequisites: string(prerequisites),
+		GenerationMetadata:   string(metadata),
+		ID:                   versionID,
+		ConceptID:            conceptID,
+		Version:              1,
+		Title:                item.Extracted.Title,
+		Statement:            item.Extracted.Statement,
+		Kind:                 item.Extracted.Kind,
+		Importance:           item.Extracted.Importance,
+		KeyTerms:             item.Extracted.KeyTerms,
+		Anchors:              item.Extracted.Anchors,
+		ChangeKind:           string(model.ChangeInitial),
+		SourceRevisionID:     item.Extracted.SourceRevisionID,
+		CreatedAt:            now,
 	}
 	if err := s.conceptRepo.InsertConceptVersion(ctx, cv); err != nil {
 		return fmt.Errorf("inserting concept version: %w", err)
@@ -70,11 +75,15 @@ func (s *Service) commitNewConcept(
 		return fmt.Errorf("inserting initial schedule: %w", err)
 	}
 
-	if s.jobQueue != nil {
+	validInitial, err := s.commitInitialQuestion(ctx, noteID, conceptID, versionID, item, now)
+	if err != nil {
+		return err
+	}
+	if !validInitial && s.jobQueue != nil {
 		payload := map[string]string{
 			"concept_id": conceptID,
 		}
-		if err := s.jobQueue.EnqueueTx(ctx, s.jobRepo, "generate_questions", model.JobPriorityBackground, payload, "gen_q:"+conceptID, 0); err != nil {
+		if err := s.jobQueue.EnqueueTx(ctx, s.jobRepo, "generate_questions", model.JobPriorityBackground, payload, "gen_q:"+conceptID+":"+versionID, 0); err != nil {
 			return err
 		}
 	}

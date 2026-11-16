@@ -22,10 +22,10 @@ import (
 
 	"github.com/aleemkin/reka/internal/contracts/invocation"
 	learning "github.com/aleemkin/reka/internal/contracts/learning"
-	"github.com/aleemkin/reka/internal/inference/tasks/extract"
-	"github.com/aleemkin/reka/internal/inference/tasks/generate"
-	"github.com/aleemkin/reka/internal/inference/tasks/judge"
-	llm "github.com/aleemkin/reka/internal/inference/tasks/runtime"
+	"github.com/aleemkin/reka/internal/learning/tasks/extract"
+	"github.com/aleemkin/reka/internal/learning/tasks/generate"
+	"github.com/aleemkin/reka/internal/learning/tasks/judge"
+	llm "github.com/aleemkin/reka/internal/learning/tasks/runtime"
 	pool "github.com/aleemkin/reka/internal/platform/workersai"
 )
 

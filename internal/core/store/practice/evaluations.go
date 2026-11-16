@@ -22,6 +22,9 @@ func (r *EvaluationRepo) WithTx(tx db.DBTX) *EvaluationRepo {
 }
 
 func (r *EvaluationRepo) InsertEvaluation(ctx context.Context, evaluation *Evaluation) error {
+	if evaluation.GenerationMetadata == "" {
+		evaluation.GenerationMetadata = "{}"
+	}
 	if err := r.Query(ctx).Table("evaluations").Create(evaluation).Error; err != nil {
 		return err
 	}

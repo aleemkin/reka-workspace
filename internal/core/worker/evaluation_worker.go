@@ -132,7 +132,7 @@ func (worker *Service) HandleEvaluateAttempt(ctx context.Context, payload []byte
 	policyCfg := evaluation.DefaultPolicyConfig()
 	evaluationResult := evaluation.Apply(domainRubrics, judgeOutput, transcript, speechMS, confidence, policyCfg)
 
-	if err := worker.commitEvaluation(ctx, attempt, concept, conceptVersion, questionVersion, note, settings, evaluationResult, modelName); err != nil {
+	if err := worker.commitEvaluation(ctx, attempt, concept, conceptVersion, questionVersion, note, settings, evaluationResult, modelName, judgeResp.Generation); err != nil {
 		return err
 	}
 

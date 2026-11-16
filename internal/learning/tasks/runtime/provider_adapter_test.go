@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aleemkin/reka/internal/inference/provider"
-	llm "github.com/aleemkin/reka/internal/inference/tasks/runtime"
+	"github.com/aleemkin/reka/internal/learning/provider"
+	llm "github.com/aleemkin/reka/internal/learning/tasks/runtime"
 )
 
 type completionProvider struct {

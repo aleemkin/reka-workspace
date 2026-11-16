@@ -31,10 +31,13 @@ type JSONRequest struct {
 
 // Usage is the measured cost of one generation.
 type Usage struct {
-	Model        string `json:"model"`
-	InvocationID string `json:"invocation_id,omitempty"`
-	InputTokens  int    `json:"input_tokens"`
-	OutputTokens int    `json:"output_tokens"`
-	Neurons      int64  `json:"neurons"`
-	LatencyMs    int64  `json:"latency_ms"`
+	SelectedModel string
+	Reasoning     string
+	PromptVersion string
+	Model         string `json:"model"`
+	InvocationID  string `json:"invocation_id,omitempty"`
+	InputTokens   int    `json:"input_tokens"`
+	OutputTokens  int    `json:"output_tokens"`
+	Neurons       int64  `json:"neurons"`
+	LatencyMs     int64  `json:"latency_ms"`
 }

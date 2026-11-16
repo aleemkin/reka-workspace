@@ -14,14 +14,17 @@ type AnchorQuote struct {
 
 // ExtractedConcept represents an atomic learning element emitted by LLM extraction.
 type ExtractedConcept struct {
-	MatchKey   *string       `json:"match_key"`  // Matched existing concept key for reconciliation, or null
-	Key        string        `json:"key"`        // Unique slug key for the concept
-	Title      string        `json:"title"`      // Concise title
-	Statement  string        `json:"statement"`  // Standalone fact/rule statement (<= 150 words, no relative refs)
-	Kind       string        `json:"kind"`       // "definition", "mechanism", "rule", "fact"
-	Importance string        `json:"importance"` // "core", "supporting", "detail"
-	KeyTerms   []KeyTerm     `json:"key_terms"`  // Significant domain terminology
-	Anchors    []AnchorQuote `json:"anchors"`    // Source text grounding anchors
+	Generation           GenerationMetadata `json:"-"`
+	InitialQuestion      *QuestionResponse  `json:"initial_question,omitempty"`
+	MissingPrerequisites []string           `json:"missing_prerequisites,omitempty"`
+	MatchKey             *string            `json:"match_key"`  // Matched existing concept key for reconciliation, or null
+	Key                  string             `json:"key"`        // Unique slug key for the concept
+	Title                string             `json:"title"`      // Concise title
+	Statement            string             `json:"statement"`  // Complete independently studyable explanation
+	Kind                 string             `json:"kind"`       // "definition", "mechanism", "rule", "fact"
+	Importance           string             `json:"importance"` // "core", "supporting", "detail"
+	KeyTerms             []KeyTerm          `json:"key_terms"`  // Significant domain terminology
+	Anchors              []AnchorQuote      `json:"anchors"`    // Source text grounding anchors
 }
 
 // ExistingConceptRef provides context on existing concepts for reconciliation.
@@ -31,8 +34,17 @@ type ExistingConceptRef struct {
 	Statement string `json:"statement"` // Existing statement
 }
 
+// GenerationMetadata records routing choices separately from the provider's model.
+type GenerationMetadata struct {
+	SelectedModel string `json:"selected_model"`
+	Reasoning     string `json:"reasoning"`
+	PromptVersion string `json:"prompt_version"`
+	ActualModel   string `json:"actual_model"`
+}
+
 // ExtractionResponse represents the structured output of the concept extraction task.
 type ExtractionResponse struct {
+	Generation    GenerationMetadata `json:"-"`
 	Model         string             `json:"-"` // Actual provider model, supplied as response metadata.
 	Concepts      []ExtractedConcept `json:"concepts"`
 	SkippedReason *string            `json:"skipped_reason"`
@@ -40,11 +52,13 @@ type ExtractionResponse struct {
 
 // ConceptContext provides data on a concept for question generation.
 type ConceptContext struct {
-	Key        string    `json:"key"`        // Concept slug key
-	Title      string    `json:"title"`      // Concept title
-	Statement  string    `json:"statement"`  // Atomic concept statement
-	KeyTerms   []KeyTerm `json:"key_terms"`  // Identified key terms
-	Importance string    `json:"importance"` // Core, supporting, or detail
+	History         []AttemptContext `json:"history,omitempty"`
+	RecentQuestions []string         `json:"recent_questions,omitempty"`
+	Key             string           `json:"key"`        // Concept slug key
+	Title           string           `json:"title"`      // Concept title
+	Statement       string           `json:"statement"`  // Atomic concept statement
+	KeyTerms        []KeyTerm        `json:"key_terms"`  // Identified key terms
+	Importance      string           `json:"importance"` // Core, supporting, or detail
 }
 
 // RubricPoint defines a single granular grading criterion for evaluating spoken answers.
@@ -58,12 +72,13 @@ type RubricPoint struct {
 
 // QuestionResponse is the structured output from the question generation task.
 type QuestionResponse struct {
-	Model            string        `json:"-"`                  // Actual provider model, supplied as response metadata.
-	QType            string        `json:"qtype"`              // Pedagogical type: "explain", "apply", "compare", "troubleshoot"
-	QuestionText     string        `json:"question_text"`      // Question text (<= 45 words, speakable, no answer leakage)
-	ExpectedAnswer   string        `json:"expected_answer"`    // Canonical reference answer (<= 120 words)
-	Rubric           []RubricPoint `json:"rubric"`             // Grading criteria (2-5 points)
-	EstAnswerSeconds int           `json:"est_answer_seconds"` // Estimated verbal response duration (20-60s)
+	Generation       GenerationMetadata `json:"-"`
+	Model            string             `json:"-"`                  // Actual provider model, supplied as response metadata.
+	QType            string             `json:"qtype"`              // Pedagogical type: "explain", "apply", "compare", "troubleshoot"
+	QuestionText     string             `json:"question_text"`      // Question text (<= 45 words, speakable, no answer leakage)
+	ExpectedAnswer   string             `json:"expected_answer"`    // Canonical reference answer (<= 120 words)
+	Rubric           []RubricPoint      `json:"rubric"`             // Grading criteria (2-5 points)
+	EstAnswerSeconds int                `json:"est_answer_seconds"` // Estimated verbal response duration (20-60s)
 }
 
 // JudgeInput packages inputs required for the answer evaluation task.
@@ -94,12 +109,22 @@ type Contradiction struct {
 
 // JudgeResponse is the top-level structured output of the answer evaluation task.
 type JudgeResponse struct {
-	Model             string          `json:"-"`                            // Actual provider model, supplied as response metadata.
-	Points            []PointVerdict  `json:"points"`                       // Rubric point verdicts
-	Contradictions    []Contradiction `json:"contradictions"`               // Detected factual contradictions
-	BeyondSource      []string        `json:"beyond_source,omitempty"`      // Accurate assertions not covered by source note
-	MisconceptionTags []string        `json:"misconception_tags,omitempty"` // Diagnostic misconception category tags
-	JudgeConfidence   float64         `json:"judge_confidence"`             // Evaluator confidence in [0.0, 1.0]
-	FeedbackSpoken    string          `json:"feedback_spoken"`              // Spoken feedback delivered via TTS (<= 150 words)
-	NoAnswer          bool            `json:"no_answer"`                    // True if learner gave up, said nothing, or said "I don't know"
+	Generation        GenerationMetadata `json:"-"`
+	Model             string             `json:"-"`                            // Actual provider model, supplied as response metadata.
+	Points            []PointVerdict     `json:"points"`                       // Rubric point verdicts
+	Contradictions    []Contradiction    `json:"contradictions"`               // Detected factual contradictions
+	BeyondSource      []string           `json:"beyond_source,omitempty"`      // Accurate assertions not covered by source note
+	MisconceptionTags []string           `json:"misconception_tags,omitempty"` // Diagnostic misconception category tags
+	JudgeConfidence   float64            `json:"judge_confidence"`             // Evaluator confidence in [0.0, 1.0]
+	FeedbackSpoken    string             `json:"feedback_spoken"`              // Spoken feedback delivered via TTS (<= 150 words)
+	NoAnswer          bool               `json:"no_answer"`                    // True if learner gave up, said nothing, or said "I don't know"
+}
+
+// AttemptContext is version-scoped learning evidence, never factual source material.
+type AttemptContext struct {
+	Question       string `json:"question"`
+	Answer         string `json:"answer"`
+	ExpectedAnswer string `json:"expected_answer"`
+	Verdicts       string `json:"verdicts"`
+	Rubric         string `json:"rubric"`
 }

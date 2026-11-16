@@ -34,6 +34,8 @@ v.kind AS version_kind,
 v.importance AS version_importance,
 v.key_terms AS version_key_terms,
 v.anchors AS version_anchors,
+v.missing_prerequisites AS version_missing_prerequisites,
+v.generation_metadata AS version_generation_metadata,
 v.change_kind AS version_change_kind,
 v.source_revision_id AS version_source_revision_id,
 v.created_at AS version_created_at`).Joins("LEFT JOIN concept_versions v ON v.id=c.current_version_id").Where("c.note_id = ?", note).Order("c.position ASC,c.created_at ASC,c.id ASC").Scan(&rows).Error
@@ -54,6 +56,12 @@ func (r *ConceptRepo) InsertConcept(ctx context.Context, concept *Concept) error
 	return r.Query(ctx).Table("concepts").Create(concept).Error
 }
 func (r *ConceptRepo) InsertConceptVersion(ctx context.Context, version *ConceptVersion) error {
+	if version.GenerationMetadata == "" {
+		version.GenerationMetadata = "{}"
+	}
+	if version.MissingPrerequisites == "" {
+		version.MissingPrerequisites = "[]"
+	}
 	return r.Query(ctx).Table("concept_versions").Create(version).Error
 }
 func (r *ConceptRepo) GetLatestConceptVersion(ctx context.Context, concept string) (*ConceptVersion, error) {

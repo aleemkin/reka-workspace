@@ -14,11 +14,13 @@ import (
 
 // Config contains only Core-owned runtime settings. Includes local billing and private inference admission.
 type Config struct {
-	Development        bool
-	Role               string // api, worker, or all
-	InferenceRPCTarget string
-	AdmissionListen    string
-	PublicBaseURL      string
+	Development          bool
+	Role                 string // api, worker, or all
+	InferenceRPCTarget   string
+	AdmissionListen      string
+	DownloadDirectory    string
+	ChatGPTCredentialKey string
+	PublicBaseURL        string
 	TrustedProxyCIDRs  []string
 	CoreDBMaxConns     int
 	WorkerInteractive  int
@@ -44,8 +46,10 @@ type Config struct {
 
 func DefaultConfig() Config {
 	c := Config{
-		Development: envconfig.String("REKA_DEVELOPMENT", "") == "1",
-		Role:        envconfig.String("CORE_ROLE", RoleAll), InferenceRPCTarget: envconfig.String("INFERENCE_RPC_TARGET", ""), AdmissionListen: envconfig.String("ADMISSION_LISTEN", ":9093"),
+		Development:          envconfig.String("REKA_DEVELOPMENT", "") == "1",
+		DownloadDirectory:    envconfig.String("DOWNLOAD_DIRECTORY", ""),
+		ChatGPTCredentialKey: envconfig.String("CHATGPT_CREDENTIAL_KEY", ""),
+		Role:                 envconfig.String("CORE_ROLE", RoleAll), InferenceRPCTarget: envconfig.String("INFERENCE_RPC_TARGET", ""), AdmissionListen: envconfig.String("ADMISSION_LISTEN", ":9093"),
 		PublicBaseURL: envconfig.String("PUBLIC_BASE_URL", ""), TrustedProxyCIDRs: strings.FieldsFunc(envconfig.String("TRUSTED_PROXY_CIDRS", ""), func(r rune) bool { return r == ',' || r == ' ' }),
 		TLSCertFile: envconfig.String("TLS_CERT_FILE", ""), TLSKeyFile: envconfig.String("TLS_KEY_FILE", ""), DatabaseURL: envconfig.String("DATABASE_URL", ""),
 		NativeClientsJSON: envconfig.String("NATIVE_CLIENTS", "[]"), TelemetryEndpoint: envconfig.String("OTEL_EXPORTER_OTLP_ENDPOINT", ""),

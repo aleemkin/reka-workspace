@@ -6,11 +6,11 @@ import (
 	"testing"
 
 	learning "github.com/aleemkin/reka/internal/contracts/learning"
-	"github.com/aleemkin/reka/internal/inference/tasks/extract"
-	"github.com/aleemkin/reka/internal/inference/tasks/generate"
-	"github.com/aleemkin/reka/internal/inference/tasks/judge"
-	llm "github.com/aleemkin/reka/internal/inference/tasks/runtime"
 	"github.com/aleemkin/reka/internal/inference/testkit"
+	"github.com/aleemkin/reka/internal/learning/tasks/extract"
+	"github.com/aleemkin/reka/internal/learning/tasks/generate"
+	"github.com/aleemkin/reka/internal/learning/tasks/judge"
+	llm "github.com/aleemkin/reka/internal/learning/tasks/runtime"
 )
 
 // Exercise the common provider/parse/repair contract through each public task.

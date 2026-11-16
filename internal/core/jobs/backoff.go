@@ -53,6 +53,13 @@ func (r *Runner) failJob(ctx context.Context, job *system.Job, runErr error) {
 	}
 	var deferred interface{ RetryAt() time.Time }
 	if errors.As(runErr, &deferred) {
+		var paused interface{ PauseReason() string }
+		if errors.As(runErr, &paused) {
+			if err := r.queue.Repo.BlockForBilling(finalCtx, job.ID, job.ClaimToken, paused.PauseReason(), deferred.RetryAt().UnixMilli(), now); err != nil && !errors.Is(err, system.ErrLeaseLost) {
+				slog.ErrorContext(ctx, "AI deferral failed", "job_id", job.ID)
+			}
+			return
+		}
 		if err := r.queue.Repo.Defer(finalCtx, job.ID, job.ClaimToken, deferred.RetryAt().UnixMilli(), now); err != nil && !errors.Is(err, system.ErrLeaseLost) {
 			slog.ErrorContext(ctx, "job quota deferral failed", "job_id", job.ID)
 		}

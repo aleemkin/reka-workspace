@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	taskmodels "github.com/aleemkin/reka/internal/contracts/learning"
-	llm "github.com/aleemkin/reka/internal/inference/tasks/runtime"
+	llm "github.com/aleemkin/reka/internal/learning/tasks/runtime"
 )
 
 // SystemPrompt guides grading of spoken transcript against rubric points.
@@ -112,6 +112,7 @@ Key Term Hints Detected in Speech: %s
 		valErrors := Validate(&resp, expectedPointIDs)
 		if len(valErrors) == 0 {
 			resp.Model = usage.Model
+			resp.Generation = taskmodels.GenerationMetadata{SelectedModel: usage.SelectedModel, Reasoning: usage.Reasoning, PromptVersion: usage.PromptVersion, ActualModel: usage.Model}
 			return &resp, nil
 		}
 

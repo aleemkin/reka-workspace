@@ -10,7 +10,7 @@ import (
 	"math"
 
 	"github.com/aleemkin/reka/internal/contracts/commerce"
-	"github.com/aleemkin/reka/internal/inference/provider"
+	"github.com/aleemkin/reka/internal/learning/provider"
 )
 
 // DefaultMaxTokens applies when a task does not set an output limit.

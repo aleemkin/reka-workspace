@@ -10,8 +10,8 @@ import (
 
 	"github.com/aleemkin/reka/internal/contracts/learning"
 	pb "github.com/aleemkin/reka/internal/contracts/rpc/v1"
-	"github.com/aleemkin/reka/internal/inference/provider"
 	"github.com/aleemkin/reka/internal/inference/rpcserver"
+	"github.com/aleemkin/reka/internal/learning/provider"
 	"github.com/aleemkin/reka/internal/platform/transport"
 	"github.com/aleemkin/reka/internal/platform/transport/testkit"
 	"google.golang.org/grpc/codes"

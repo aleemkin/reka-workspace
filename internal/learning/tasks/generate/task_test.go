@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/aleemkin/reka/internal/contracts/learning"
-	"github.com/aleemkin/reka/internal/inference/tasks/generate"
 	"github.com/aleemkin/reka/internal/inference/testkit"
+	"github.com/aleemkin/reka/internal/learning/tasks/generate"
 )
 
 func TestQuestionEvidencePreservesTextWithoutChangingRequestFields(t *testing.T) {

@@ -9,20 +9,23 @@ import (
 // LibraryConcept is the current public definition and learning analysis of a concept.
 // It deliberately excludes prompts, grading rubrics and historical versions.
 type LibraryConcept struct {
-	ID               string          `json:"id"`
-	NoteID           string          `json:"note_id"`
-	NoteTitle        string          `json:"note_title"`
-	NotePath         string          `json:"note_path"`
-	Title            string          `json:"title"`
-	Statement        string          `json:"statement"`
-	Kind             string          `json:"kind"`
-	Importance       string          `json:"importance"`
-	VersionID        string          `json:"version_id"`
-	SourceRevisionID string          `json:"source_revision_id"`
-	Position         int             `json:"position"`
-	KeyTerms         json.RawMessage `json:"key_terms" gorm:"serializer:json"`
-	Anchors          json.RawMessage `json:"anchors" gorm:"serializer:json"`
-	Schedule         ConceptSchedule `json:"schedule" gorm:"embedded;embeddedPrefix:schedule_"`
+	ID                   string          `json:"id"`
+	NoteID               string          `json:"note_id"`
+	NoteTitle            string          `json:"note_title"`
+	NotePath             string          `json:"note_path"`
+	Title                string          `json:"title"`
+	Statement            string          `json:"statement"`
+	Kind                 string          `json:"kind"`
+	Importance           string          `json:"importance"`
+	VersionID            string          `json:"version_id"`
+	SourceRevisionID     string          `json:"source_revision_id"`
+	Position             int             `json:"position"`
+	KeyTerms             json.RawMessage `json:"key_terms" gorm:"serializer:json"`
+	Anchors              json.RawMessage `json:"anchors" gorm:"serializer:json"`
+	MissingPrerequisites json.RawMessage `json:"missing_prerequisites" gorm:"serializer:json"`
+	GenerationMetadata   json.RawMessage `json:"generation_metadata,omitempty" gorm:"serializer:json"`
+	Mastered             bool            `json:"mastered"`
+	Schedule             ConceptSchedule `json:"schedule" gorm:"embedded;embeddedPrefix:schedule_"`
 }
 
 func (r *ConceptRepo) ListLibraryConcepts(ctx context.Context, vaultID string, limit int, cursor string) ([]LibraryConcept, string, error) {
@@ -31,7 +34,7 @@ func (r *ConceptRepo) ListLibraryConcepts(ctx context.Context, vaultID string, l
 	}
 
 	out := make([]LibraryConcept, 0, limit)
-	err := r.Query(ctx).Table("concepts c").Select(`c.id,c.note_id,n.title AS note_title,n.path AS note_path,v.title,v.statement,v.kind,v.importance,v.id AS version_id,COALESCE(v.source_revision_id,'') AS source_revision_id,c.position,v.key_terms,v.anchors,
+	err := r.Query(ctx).Table("concepts c").Select(`c.id,c.note_id,n.title AS note_title,n.path AS note_path,v.title,v.statement,v.kind,v.importance,v.id AS version_id,COALESCE(v.source_revision_id,'') AS source_revision_id,c.position,v.key_terms,v.anchors,v.missing_prerequisites,v.generation_metadata,
  COALESCE(s.stability,0) AS schedule_stability,COALESCE(s.difficulty,0) AS schedule_difficulty,COALESCE(s.due_at,0) AS schedule_due_at,s.last_reviewed_at AS schedule_last_reviewed_at,
  COALESCE(s.reps,0) AS schedule_reps,COALESCE(s.lapses,0) AS schedule_lapses,COALESCE(s.state,'new') AS schedule_state,COALESCE(s.active_misconception,0) AS schedule_active_misconception,
  COALESCE(s.misconception_clear_streak,0) AS schedule_misconception_clear_streak,COALESCE(s.updated_at,0) AS schedule_updated_at`).
@@ -46,6 +49,7 @@ func (r *ConceptRepo) ListLibraryConcepts(ctx context.Context, vaultID string, l
 			return nil, "", fmt.Errorf("invalid stored concept metadata for %s", c.ID)
 		}
 		c.Schedule.ConceptID = c.ID
+		c.Mastered = c.Schedule.Reps > 0 && c.Schedule.Stability >= 60 && !c.Schedule.ActiveMisconception
 	}
 	next := ""
 	if len(out) > limit {

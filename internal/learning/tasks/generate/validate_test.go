@@ -2,7 +2,7 @@ package generate_test
 
 import (
 	"github.com/aleemkin/reka/internal/contracts/learning"
-	"github.com/aleemkin/reka/internal/inference/tasks/generate"
+	"github.com/aleemkin/reka/internal/learning/tasks/generate"
 	"testing"
 )
 

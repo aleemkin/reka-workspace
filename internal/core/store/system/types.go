@@ -3,9 +3,10 @@ package system
 
 // Job represents an asynchronous, durable background task in PostgreSQL.
 type Job struct {
-	NeuronCeiling int64   `json:"neuron_ceiling"`
-	TaskVersion   string  `json:"task_version"`
-	BillingExempt bool    `gorm:"serializer:flag" json:"-"`
+	AIConfiguration string  `json:"ai_configuration,omitempty"`
+	NeuronCeiling   int64   `json:"neuron_ceiling"`
+	TaskVersion     string  `json:"task_version"`
+	BillingExempt   bool    `gorm:"serializer:flag" json:"-"`
 	TenantID      string  `json:"-"`
 	TariffVersion string  `json:"tariff_version"`
 	HoldID        string  `json:"hold_id,omitempty"`

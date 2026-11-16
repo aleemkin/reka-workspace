@@ -53,3 +53,8 @@ func TestBinariesExcludeTestInfrastructure(t *testing.T) {
 		module+"internal/core/testkit", module+"internal/core/store/testdb", module+"internal/inference/testkit",
 		module+"internal/platform/testdb", module+"internal/platform/transport/testkit")
 }
+
+func TestCoreLanguageTasksRunInProcess(t *testing.T) {
+	forbid(t, "core language routing", []string{module + "cmd/reka-core"}, module+"internal/core/llm/client")
+	forbid(t, "pure learning tasks", []string{module + "internal/learning/..."}, "database/sql", module+"internal/core", module+"internal/inference")
+}

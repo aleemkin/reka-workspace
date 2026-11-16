@@ -13,8 +13,9 @@ type Question struct {
 
 // QuestionVersion represents an immutable revision of a question's text and rubric.
 type QuestionVersion struct {
-	ID                string  `json:"id"`
-	QuestionID        string  `json:"question_id"`
+	GenerationMetadata string  `json:"generation_metadata,omitempty"`
+	ID                 string  `json:"id"`
+	QuestionID         string  `json:"question_id"`
 	Version           int     `json:"version"`
 	QuestionText      string  `json:"question_text"`
 	ExpectedAnswer    string  `json:"expected_answer"`

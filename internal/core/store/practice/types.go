@@ -27,6 +27,7 @@ type CandidateRow struct {
 
 // CandidateFilter configures candidate retrieval filtering.
 type CandidateFilter struct {
+	ConceptID  string
 	VaultID    string
 	NoteIDs    []string
 	NowMS      int64
@@ -79,8 +80,9 @@ type ConfidenceRecord struct {
 
 // Evaluation represents the LLM Judge verdict and deterministic grading results for an attempt.
 type Evaluation struct {
-	ID                string  `json:"id"`
-	AttemptID         string  `json:"attempt_id"`
+	GenerationMetadata string  `json:"generation_metadata,omitempty"`
+	ID                 string  `json:"id"`
+	AttemptID          string  `json:"attempt_id"`
 	Version           int     `json:"version"`
 	IsCurrent         bool    `gorm:"serializer:flag" json:"is_current"`
 	Overall           string  `json:"overall"`

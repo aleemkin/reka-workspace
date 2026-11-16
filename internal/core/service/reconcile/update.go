@@ -28,19 +28,23 @@ func (s *Service) commitUpdatedConcept(
 	}
 
 	newVersionID := s.idGen.NewID()
+	prerequisites, _ := json.Marshal(item.Extracted.MissingPrerequisites)
+	metadata, _ := json.Marshal(item.Extracted.Generation)
 	cv := &cognitive.ConceptVersion{
-		ID:               newVersionID,
-		ConceptID:        conceptID,
-		Version:          nextVerNum,
-		Title:            item.Extracted.Title,
-		Statement:        item.Extracted.Statement,
-		Kind:             item.Extracted.Kind,
-		Importance:       item.Extracted.Importance,
-		KeyTerms:         item.Extracted.KeyTerms,
-		Anchors:          item.Extracted.Anchors,
-		ChangeKind:       item.ChangeKind,
-		SourceRevisionID: item.Extracted.SourceRevisionID,
-		CreatedAt:        now,
+		MissingPrerequisites: string(prerequisites),
+		GenerationMetadata:   string(metadata),
+		ID:                   newVersionID,
+		ConceptID:            conceptID,
+		Version:              nextVerNum,
+		Title:                item.Extracted.Title,
+		Statement:            item.Extracted.Statement,
+		Kind:                 item.Extracted.Kind,
+		Importance:           item.Extracted.Importance,
+		KeyTerms:             item.Extracted.KeyTerms,
+		Anchors:              item.Extracted.Anchors,
+		ChangeKind:           item.ChangeKind,
+		SourceRevisionID:     item.Extracted.SourceRevisionID,
+		CreatedAt:            now,
 	}
 	if err := s.conceptRepo.InsertConceptVersion(ctx, cv); err != nil {
 		return fmt.Errorf("inserting updated concept version: %w", err)
@@ -72,14 +76,17 @@ func (s *Service) commitUpdatedConcept(
 				return err
 			}
 		}
-		if s.jobQueue != nil {
-			qPayload, _ := json.Marshal(map[string]string{
-				"concept_id": conceptID,
-			})
-			if err := s.jobQueue.EnqueueTx(ctx, s.jobRepo, "generate_questions", model.JobPriorityBackground, qPayload, "genq:"+conceptID, 0); err != nil {
-				return err
-			}
-		}
+	}
+
+	if concept == nil {
+		return fmt.Errorf("updated concept is missing")
+	}
+	validInitial, err := s.commitInitialQuestion(ctx, concept.NoteID, conceptID, newVersionID, item, now)
+	if err != nil {
+		return err
+	}
+	if !validInitial && s.jobQueue != nil {
+		return s.jobQueue.EnqueueTx(ctx, s.jobRepo, "generate_questions", model.JobPriorityBackground, map[string]string{"concept_id": conceptID}, "genq:"+conceptID+":"+newVersionID, 0)
 	}
 
 	return nil

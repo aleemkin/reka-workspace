@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/aleemkin/reka/internal/contracts/invocation"
-	"github.com/aleemkin/reka/internal/inference/provider"
+	"github.com/aleemkin/reka/internal/learning/provider"
 )
 
 // Adapter lets the task repair loop call a provider.

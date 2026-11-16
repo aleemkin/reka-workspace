@@ -146,10 +146,6 @@ func run() error {
 		return err
 	}
 	defer admission.Close()
-	generator, err := workersai.NewGenerator(client, admission, cfg.NeuronsPer1KTokens)
-	if err != nil {
-		return err
-	}
 	transcriber, err := workersai.NewTranscriber(client, admission, cfg.SpeechModel, cfg.SpeechNeuronsPerMin)
 	if err != nil {
 		return err
@@ -158,10 +154,9 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	pb.RegisterLanguageModelServer(server, &rpcserver.Learning{Provider: generator, Models: cfg.Models})
 	pb.RegisterWhisperServer(server, rpcserver.NewSpeech(transcriber, cfg.SpeechConcurrency))
 	probeErrs := probes.Go(ctx, func(context.Context) error { return nil })
-	slog.Info("inference ready", "accounts", len(accounts), "extract_model", cfg.Models.Extract, "question_model", cfg.Models.Question, "judge_model", cfg.Models.Judge, "speech_model", cfg.SpeechModel)
+	slog.Info("speech inference ready", "accounts", len(accounts), "speech_model", cfg.SpeechModel)
 	if err := transport.Serve(ctx, server, health, cfg.Listen); err != nil {
 		return err
 	}

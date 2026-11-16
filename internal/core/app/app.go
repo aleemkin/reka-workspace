@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/aleemkin/reka/internal/core/jobs"
+	"github.com/aleemkin/reka/internal/core/service/ai"
 	"github.com/aleemkin/reka/internal/core/service/attempt"
 	"github.com/aleemkin/reka/internal/core/store/db"
 	"github.com/aleemkin/reka/internal/core/tlsconfig"
@@ -21,6 +22,7 @@ import (
 type App struct {
 	admission            func(context.Context) error
 	maintenance          func(context.Context)
+	aiService            *ai.Service
 	jobQueue             *jobs.JobQueue
 	attemptNotifications *attempt.Notifications
 	background           sync.WaitGroup

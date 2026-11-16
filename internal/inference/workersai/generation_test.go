@@ -12,7 +12,7 @@ import (
 
 	"github.com/aleemkin/reka/internal/contracts/commerce"
 	"github.com/aleemkin/reka/internal/contracts/invocation"
-	"github.com/aleemkin/reka/internal/inference/provider"
+	"github.com/aleemkin/reka/internal/learning/provider"
 )
 
 const chatOK = `{"model":"@cf/qwen/qwen3.8-27b","choices":[{"message":{"content":"{\"ok\":true}"},"finish_reason":"stop"}],"usage":{"prompt_tokens":1310,"completion_tokens":1403,"neurons":461.2}}`

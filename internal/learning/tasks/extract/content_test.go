@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/aleemkin/reka/internal/contracts/learning"
-	"github.com/aleemkin/reka/internal/inference/tasks/extract"
 	"github.com/aleemkin/reka/internal/inference/testkit"
+	"github.com/aleemkin/reka/internal/learning/tasks/extract"
 )
 
 // This checks that every corpus format reaches extraction intact. Semantic quality

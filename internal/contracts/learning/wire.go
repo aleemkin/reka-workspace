@@ -2,7 +2,7 @@ package learning
 
 import pb "github.com/aleemkin/reka/internal/contracts/rpc/v1"
 
-const TaskVersion = "learning-v5"
+const TaskVersion = "learning-v6"
 
 func mapSlice[T, U any](in []T, f func(T) U) []U {
 	if in == nil {

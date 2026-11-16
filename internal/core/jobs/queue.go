@@ -2,13 +2,16 @@ package jobs
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/aleemkin/reka/internal/contracts/commerce"
 	"github.com/aleemkin/reka/internal/contracts/learning"
 	"github.com/aleemkin/reka/internal/core/domain/model"
+	"github.com/aleemkin/reka/internal/core/store/db"
 	"github.com/aleemkin/reka/internal/core/store/system"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
@@ -17,6 +20,7 @@ import (
 // JobQueue manages the transactional enqueuing of durable background jobs into PostgreSQL
 // and coordinates instant wakeups for worker loops via an in-memory notification channel.
 type JobQueue struct {
+	PersonalAI     bool
 	NeuronCeilings commerce.TaskNeuronCeilings
 	Commerce       interface {
 		Mode() string
@@ -142,6 +146,18 @@ func (q *JobQueue) snapshot(ctx context.Context, repo *system.JobRepo, j *system
 	}
 	if err := repo.SQL().QueryRowContext(ctx, query, id).Scan(&j.TenantID); err != nil {
 		return fmt.Errorf("snapshot job owner: %w", err)
+	}
+	if q.PersonalAI {
+		task := map[string]string{"extract_note": "study", "generate_questions": "question", "evaluate_attempt": "judge"}[j.Kind]
+		model, reasoning := "gpt-6.1-sol", "low"
+		err := db.Bind(repo.SQL()).QueryRowContext(ctx, `SELECT model,reasoning FROM ai_settings WHERE user_id=? AND task=?`, j.TenantID, task).Scan(&model, &reasoning)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		config, _ := json.Marshal(map[string]string{"model": model, "reasoning": reasoning})
+		j.AIConfiguration = string(config)
+		j.BillingExempt = true
+		return nil
 	}
 	if parent := CurrentJob(ctx); parent != nil && parent.TariffVersion != "" {
 		j.TariffVersion = parent.TariffVersion

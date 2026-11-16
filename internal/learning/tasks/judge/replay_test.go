@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	taskmodels "github.com/aleemkin/reka/internal/contracts/learning"
-	"github.com/aleemkin/reka/internal/inference/tasks/judge"
 	"github.com/aleemkin/reka/internal/inference/testkit"
+	"github.com/aleemkin/reka/internal/learning/tasks/judge"
 )
 
 func TestJudgeSourceOrderingIsStableForCheckpointReplay(t *testing.T) {

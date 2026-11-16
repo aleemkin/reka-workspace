@@ -36,8 +36,8 @@ func Validate(response *learning.ExtractionResponse, _ string, existing []learni
 			errs = append(errs, prefix+": title is empty")
 		}
 		words := len(strings.Fields(concept.Statement))
-		if words == 0 || words > 250 {
-			errs = append(errs, prefix+": statement must contain 1-250 words")
+		if words == 0 {
+			errs = append(errs, prefix+": statement must not be empty")
 		}
 		statement := strings.ToLower(concept.Statement)
 		for _, reference := range []string{"this note", "the above", "as mentioned"} {

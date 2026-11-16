@@ -18,6 +18,7 @@ import (
 // Service orchestrates note syncing, diff calculation, note revisions,
 // and async job scheduling for plain-text or Markdown documents.
 type Service struct {
+	AdmitNote func(context.Context, string, string, string, string) error
 	db        db.Database
 	vaultRepo *knowledge.VaultRepo
 	noteRepo  *knowledge.NoteRepo
