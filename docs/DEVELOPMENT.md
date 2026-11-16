@@ -1,6 +1,6 @@
 # Development
 
-Use Go 1.26.11 (or a newer patched release), Node 22+, FFmpeg and Docker Compose. Helm 3/kubeconform are needed
+Use Go 1.27.4 (or a newer patched release), Node 22+, FFmpeg and Docker Compose. Helm 3/kubeconform are needed
 for chart validation; protobuf generation uses the pinned tools below.
 
 ## Local run

@@ -25,7 +25,7 @@ Actual microphone/TTS behavior needs verification on the intended devices.
 
 ## Work locally
 
-Requirements: Go 1.26.11 or a newer patched release, Node 22+, FFmpeg, Docker with Compose.
+Requirements: Go 1.27.4 or a newer patched release, Node 22+, FFmpeg, Docker with Compose.
 
 ```sh
 make dev                 # local database + fake speech + API/worker + inference

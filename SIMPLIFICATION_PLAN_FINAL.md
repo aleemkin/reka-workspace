@@ -63,7 +63,7 @@ cross-connection upload fencing, pending-question acquisition, and the version-2
 to version-3 migration with duplicate/stale pending attempts. Vet, staticcheck,
 deadcode and database query checks passed.
 
-Go is pinned to 1.26.11 in the module, CI and container builder after the scan
+Go is pinned to 1.27.4 in the module, CI and container builder after the scan
 identified [GO-2026-6859](https://pkg.go.dev/vuln/GO-2026-6859). The patched-toolchain
 race suite and vulnerability scan passed; no reachable vulnerabilities were
 reported. Protobuf regeneration also reproduced the checked-in output.

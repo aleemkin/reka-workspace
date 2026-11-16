@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/setup-go@0a12ed9d6a96ab950c8f026ed9f722fe0da7ef32
-        with: {go-version: '1.26.11', cache-dependency-path: go.sum}
+        with: {go-version: '1.27.4', cache-dependency-path: go.sum}
       - run: go vet ./...
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
       - run: go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...
@@ -44,7 +44,7 @@ jobs:
       - uses: azure/setup-helm@b9e51907a09c216f16ebe8536097933489208112
         with: {version: v3.17.3}
       - uses: actions/setup-go@0a12ed9d6a96ab950c8f026ed9f722fe0da7ef32
-        with: {go-version: '1.26.11', cache: false}
+        with: {go-version: '1.27.4', cache: false}
       - run: go install github.com/yannh/kubeconform/cmd/kubeconform@v0.6.7 && echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
       - run: make chart-test
   images:
