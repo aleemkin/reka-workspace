@@ -139,7 +139,7 @@ func (r *Runner) observeQueue(ctx context.Context) {
 	r.observeScaling(ctx)
 	sqlmetrics.DBPool(ctx, "writer", r.queue.Repo.DB().Writer().Stats())
 	sqlmetrics.DBPool(ctx, "reader", r.queue.Repo.DB().Reader().Stats())
-	rows, err := r.queue.Repo.Reader().QueryContext(ctx, `SELECT priority,COUNT(*),MIN(run_after) FROM jobs WHERE status='queued' AND run_after<=? AND blocked_reason='' GROUP BY priority`, time.Now().UnixMilli())
+	rows, err := r.queue.Repo.SQL().QueryContext(ctx, `SELECT priority,COUNT(*),MIN(run_after) FROM jobs WHERE status='queued' AND run_after<=? AND blocked_reason='' GROUP BY priority`, time.Now().UnixMilli())
 	if err != nil {
 		return
 	}

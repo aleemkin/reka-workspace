@@ -28,7 +28,7 @@ func TestProviderDeferralPreservesLastRetryAndClaimFence(t *testing.T) {
 	var state string
 	var attempts int
 	var after int64
-	if err := f.repo.Reader().QueryRowContext(ctx, "SELECT status,attempts,run_after FROM jobs WHERE id=$1", job.ID).Scan(&state, &attempts, &after); err != nil {
+	if err := f.repo.SQL().QueryRowContext(ctx, "SELECT status,attempts,run_after FROM jobs WHERE id=$1", job.ID).Scan(&state, &attempts, &after); err != nil {
 		t.Fatal(err)
 	}
 	if state != "queued" || attempts != 7 || after != retryAt.UnixMilli() {
@@ -64,7 +64,7 @@ func TestPaidFailureRevivesThenReportsDeath(t *testing.T) {
 	var state string
 	var attempts int
 	var after int64
-	if err := f.repo.Reader().QueryRowContext(ctx, "SELECT status,attempts,run_after FROM jobs WHERE id=$1", job.ID).Scan(&state, &attempts, &after); err != nil {
+	if err := f.repo.SQL().QueryRowContext(ctx, "SELECT status,attempts,run_after FROM jobs WHERE id=$1", job.ID).Scan(&state, &attempts, &after); err != nil {
 		t.Fatal(err)
 	}
 	midnight := now.UTC().Truncate(24 * time.Hour).Add(24 * time.Hour)

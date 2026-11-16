@@ -32,6 +32,12 @@ Inference uses six narrow Admission RPCs: configuration, checkpoint lookup/lates
 reservation, settlement and failure reporting. Payment/admin operations are local.
 Reservations include tenant, job claim, tariff, logical operation and fingerprint.
 
+Core's module queries use GORM on one shared PostgreSQL pool. One concrete store
+binds module queries to a transaction; GORM and explicit queue/accounting SQL share
+that connection. Models preserve the existing schema, integer flags and explicit
+millisecond timestamps. SQL migrations own schema changes. GORM does not migrate
+at startup, and there is no SQL query code generator or generic repository layer.
+
 A Core admission outage prevents new provider dispatch. Unknown upstream outcomes
 are persisted for recovery; they are not silently replayed. Startup/readiness does
 not recursively depend on the other service. Workload health and runtime provider

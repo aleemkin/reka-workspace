@@ -22,7 +22,7 @@ func TestScalingDemandExcludesDeferredUnfundedAndStaleWork(t *testing.T) {
 		{"stale", "running", "", 0, now - 1000, now - 1},
 		{"maintenance", "queued", "", 2, now - 1000, 0},
 	} {
-		_, err := repo.Writer().ExecContext(context.Background(), "INSERT INTO jobs(id,kind,priority,payload,status,run_after,lease_until,created_at,updated_at,blocked_reason) VALUES($1,'test',$2,'{}',$3,$4,$5,$6,$7,$8)", j.id, j.priority, j.status, j.after, j.lease, now, now, j.blocked)
+		_, err := repo.SQL().ExecContext(context.Background(), "INSERT INTO jobs(id,kind,priority,payload,status,run_after,lease_until,created_at,updated_at,blocked_reason) VALUES($1,'test',$2,'{}',$3,$4,$5,$6,$7,$8)", j.id, j.priority, j.status, j.after, j.lease, now, now, j.blocked)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -11,10 +11,12 @@ import (
 	"github.com/aleemkin/reka/internal/core/store/db"
 	"github.com/aleemkin/reka/internal/platform/telemetry"
 	_ "github.com/jackc/pgx/v5/stdlib"
+	"gorm.io/gorm"
 )
 
 type DB struct {
 	pool   *sql.DB
+	orm    *gorm.DB
 	logger *slog.Logger
 }
 
@@ -35,8 +37,14 @@ func Open(dsn string, logger *slog.Logger) (*DB, error) {
 		pool.Close()
 		return nil, fmt.Errorf("connecting PostgreSQL: %w", err)
 	}
-	return &DB{pool: pool, logger: logger}, nil
+	orm, err := db.OpenORM(pool)
+	if err != nil {
+		pool.Close()
+		return nil, err
+	}
+	return &DB{pool: pool, orm: orm, logger: logger}, nil
 }
+func (d *DB) ORM() *gorm.DB   { return d.orm }
 func (d *DB) Reader() *sql.DB { return d.pool }
 func (d *DB) Writer() *sql.DB { return d.pool }
 func (d *DB) Close() error    { return d.pool.Close() }

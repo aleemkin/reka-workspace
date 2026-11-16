@@ -27,7 +27,7 @@ import (
 type Learning struct {
 	reuseNote       bool
 	t               testing.TB
-	Store           store.Store
+	Store           *store.Store
 	Context         context.Context
 	User            auth.User
 	Vault           knowledge.Vault

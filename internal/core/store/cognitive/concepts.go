@@ -2,196 +2,67 @@ package cognitive
 
 import (
 	"context"
-	"database/sql"
-	"errors"
-	"fmt"
 
-	"github.com/aleemkin/reka/internal/core/store/base"
 	"github.com/aleemkin/reka/internal/core/store/db"
+	"gorm.io/gorm/clause"
 )
 
 // ConceptRepo provides data access for concepts, versions, and schedules.
 type ConceptRepo struct {
-	base.DBTXBase
+	db.Handle
 }
 
 // NewConceptRepo creates a new ConceptRepo.
-func NewConceptRepo(db db.Database) *ConceptRepo {
-	return &ConceptRepo{DBTXBase: base.NewDBTXBase(db)}
+func NewConceptRepo(database db.Database) *ConceptRepo {
+	return &ConceptRepo{Handle: db.NewHandle(database)}
 }
 
 // WithTx returns a ConceptRepo operating within an active transaction.
 func (r *ConceptRepo) WithTx(tx db.DBTX) *ConceptRepo {
-	return &ConceptRepo{DBTXBase: base.NewTxDBTXBase(r.DB(), tx)}
+	return &ConceptRepo{Handle: r.Handle.WithTx(tx)}
 }
 
-// GetConceptsByNoteID returns all concepts for a note with their current versions.
-func (r *ConceptRepo) GetConceptsByNoteID(ctx context.Context, noteID string) ([]ConceptWithVersion, error) {
-	query := `
-		SELECT c.id, c.note_id, c.key, c.status, COALESCE(c.current_version_id, ''), c.position, c.created_at, c.updated_at,
-		       cv.id, cv.concept_id, cv.version, cv.title, cv.statement, cv.kind, cv.importance,
-		       cv.key_terms, cv.anchors, cv.change_kind, COALESCE(cv.source_revision_id, ''), cv.created_at
-		FROM concepts c
-		LEFT JOIN concept_versions cv ON c.current_version_id = cv.id
-		WHERE c.note_id = ?
-		ORDER BY c.position ASC, c.created_at ASC, c.id ASC
-	`
-	rows, err := r.Reader().QueryContext(ctx, query, noteID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to query concepts: %w", err)
-	}
-	defer rows.Close()
-
-	var result []ConceptWithVersion
-	for rows.Next() {
-		var item ConceptWithVersion
-		var cvID, cvConceptID, cvTitle, cvStatement, cvKind, cvImportance, cvKeyTerms, cvAnchors, cvChangeKind, cvSrc sql.NullString
-		var cvVersion, cvCreatedAt sql.NullInt64
-
-		err := rows.Scan(
-			&item.Concept.ID, &item.Concept.NoteID, &item.Concept.Key, &item.Concept.Status,
-			&item.Concept.CurrentVersionID, &item.Concept.Position, &item.Concept.CreatedAt, &item.Concept.UpdatedAt,
-			&cvID, &cvConceptID, &cvVersion, &cvTitle, &cvStatement, &cvKind, &cvImportance,
-			&cvKeyTerms, &cvAnchors, &cvChangeKind, &cvSrc, &cvCreatedAt,
-		)
-		if err != nil {
-			return nil, fmt.Errorf("failed to scan concept: %w", err)
+func (r *ConceptRepo) GetConceptsByNoteID(ctx context.Context, note string) ([]ConceptWithVersion, error) {
+	var rows []ConceptWithVersion
+	err := r.Query(ctx).Table("concepts c").Select(`c.*,
+v.id AS version_id,
+v.concept_id AS version_concept_id,
+v.version AS version_version,
+v.title AS version_title,
+v.statement AS version_statement,
+v.kind AS version_kind,
+v.importance AS version_importance,
+v.key_terms AS version_key_terms,
+v.anchors AS version_anchors,
+v.change_kind AS version_change_kind,
+v.source_revision_id AS version_source_revision_id,
+v.created_at AS version_created_at`).Joins("LEFT JOIN concept_versions v ON v.id=c.current_version_id").Where("c.note_id = ?", note).Order("c.position ASC,c.created_at ASC,c.id ASC").Scan(&rows).Error
+	for i := range rows {
+		if rows[i].Version != nil && rows[i].Version.ID == "" {
+			rows[i].Version = nil
 		}
-		if cvID.Valid {
-			item.Version = &ConceptVersion{
-				ID:               cvID.String,
-				ConceptID:        cvConceptID.String,
-				Version:          int(cvVersion.Int64),
-				Title:            cvTitle.String,
-				Statement:        cvStatement.String,
-				Kind:             cvKind.String,
-				Importance:       cvImportance.String,
-				KeyTerms:         cvKeyTerms.String,
-				Anchors:          cvAnchors.String,
-				ChangeKind:       cvChangeKind.String,
-				SourceRevisionID: cvSrc.String,
-				CreatedAt:        cvCreatedAt.Int64,
-			}
-		}
-		result = append(result, item)
 	}
-	return result, rows.Err()
+	return rows, err
 }
-
-// GetConceptByID retrieves a concept by its primary ID.
 func (r *ConceptRepo) GetConceptByID(ctx context.Context, id string) (*Concept, error) {
-	query := `SELECT id, note_id, key, status, COALESCE(current_version_id, ''), position, created_at, updated_at FROM concepts WHERE id = ?`
-	row := r.Reader().QueryRowContext(ctx, query, id)
-	var c Concept
-	if err := row.Scan(&c.ID, &c.NoteID, &c.Key, &c.Status, &c.CurrentVersionID, &c.Position, &c.CreatedAt, &c.UpdatedAt); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, nil
-		}
-		return nil, fmt.Errorf("failed to get concept: %w", err)
-	}
-	return &c, nil
+	return db.Optional[Concept](r.Query(ctx).Table("concepts").Where("id = ?", id))
 }
-
-// UpsertConcept inserts or updates a concept.
-func (r *ConceptRepo) UpsertConcept(ctx context.Context, c *Concept) error {
-	query := `
-		INSERT INTO concepts (id, note_id, key, status, current_version_id, position, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT(note_id, key) DO UPDATE SET
-			status = excluded.status,
-			current_version_id = excluded.current_version_id,
-			position = excluded.position,
-			updated_at = excluded.updated_at
-	`
-	var curVer *string
-	if c.CurrentVersionID != "" {
-		curVer = &c.CurrentVersionID
-	}
-	_, err := r.Writer().ExecContext(ctx, query,
-		c.ID, c.NoteID, c.Key, c.Status, curVer, c.Position, c.CreatedAt, c.UpdatedAt,
-	)
-	if err != nil {
-		return fmt.Errorf("failed to upsert concept: %w", err)
-	}
-	return nil
+func (r *ConceptRepo) UpsertConcept(ctx context.Context, concept *Concept) error {
+	return r.Query(ctx).Table("concepts").Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "note_id"}, {Name: "key"}}, DoUpdates: clause.AssignmentColumns([]string{"status", "current_version_id", "position", "updated_at"})}).Create(concept).Error
 }
-
-// InsertConcept inserts a new concept record.
-func (r *ConceptRepo) InsertConcept(ctx context.Context, c *Concept) error {
-	query := `
-		INSERT INTO concepts (id, note_id, key, status, current_version_id, position, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-	`
-	var curVer *string
-	if c.CurrentVersionID != "" {
-		curVer = &c.CurrentVersionID
-	}
-	_, err := r.Writer().ExecContext(ctx, query,
-		c.ID, c.NoteID, c.Key, c.Status, curVer, c.Position, c.CreatedAt, c.UpdatedAt,
-	)
-	if err != nil {
-		return fmt.Errorf("failed to insert concept: %w", err)
-	}
-	return nil
+func (r *ConceptRepo) InsertConcept(ctx context.Context, concept *Concept) error {
+	return r.Query(ctx).Table("concepts").Create(concept).Error
 }
-
-// InsertConceptVersion inserts an immutable concept version snapshot.
-func (r *ConceptRepo) InsertConceptVersion(ctx context.Context, cv *ConceptVersion) error {
-	query := `
-		INSERT INTO concept_versions (
-			id, concept_id, version, title, statement, kind, importance,
-			key_terms, anchors, change_kind, source_revision_id, created_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-	`
-	var srcRev *string
-	if cv.SourceRevisionID != "" {
-		srcRev = &cv.SourceRevisionID
-	}
-	_, err := r.Writer().ExecContext(ctx, query,
-		cv.ID, cv.ConceptID, cv.Version, cv.Title, cv.Statement, cv.Kind, cv.Importance,
-		cv.KeyTerms, cv.Anchors, cv.ChangeKind, srcRev, cv.CreatedAt,
-	)
-	if err != nil {
-		return fmt.Errorf("failed to insert concept version: %w", err)
-	}
-	return nil
+func (r *ConceptRepo) InsertConceptVersion(ctx context.Context, version *ConceptVersion) error {
+	return r.Query(ctx).Table("concept_versions").Create(version).Error
 }
-
-// GetLatestConceptVersion returns the latest version for a concept.
-func (r *ConceptRepo) GetLatestConceptVersion(ctx context.Context, conceptID string) (*ConceptVersion, error) {
-	query := `
-		SELECT id, concept_id, version, title, statement, kind, importance,
-		       key_terms, anchors, change_kind, COALESCE(source_revision_id, ''), created_at
-		FROM concept_versions
-		WHERE concept_id = ?
-		ORDER BY version DESC
-		LIMIT 1
-	`
-	row := r.Reader().QueryRowContext(ctx, query, conceptID)
-	var cv ConceptVersion
-	err := row.Scan(
-		&cv.ID, &cv.ConceptID, &cv.Version, &cv.Title, &cv.Statement, &cv.Kind, &cv.Importance,
-		&cv.KeyTerms, &cv.Anchors, &cv.ChangeKind, &cv.SourceRevisionID, &cv.CreatedAt,
-	)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, nil
-		}
-		return nil, fmt.Errorf("failed to get latest concept version: %w", err)
-	}
-	return &cv, nil
+func (r *ConceptRepo) GetLatestConceptVersion(ctx context.Context, concept string) (*ConceptVersion, error) {
+	return db.Optional[ConceptVersion](r.Query(ctx).Table("concept_versions").Where("concept_id = ?", concept).Order("version DESC"))
 }
-
-// UpdateConcept updates a concept's status, current version reference, and modification timestamp.
-func (r *ConceptRepo) UpdateConcept(ctx context.Context, c *Concept) error {
-	query := `UPDATE concepts SET current_version_id = ?, status = ?, updated_at = ? WHERE id = ?`
-	var curVer *string
-	if c.CurrentVersionID != "" {
-		curVer = &c.CurrentVersionID
+func (r *ConceptRepo) UpdateConcept(ctx context.Context, concept *Concept) error {
+	var version any
+	if concept.CurrentVersionID != "" {
+		version = concept.CurrentVersionID
 	}
-	_, err := r.Writer().ExecContext(ctx, query, curVer, c.Status, c.UpdatedAt, c.ID)
-	if err != nil {
-		return fmt.Errorf("failed to update concept: %w", err)
-	}
-	return nil
+	return r.Query(ctx).Table("concepts").Where("id = ?", concept.ID).Updates(map[string]any{"current_version_id": version, "status": concept.Status, "updated_at": concept.UpdatedAt}).Error
 }

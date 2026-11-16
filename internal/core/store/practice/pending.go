@@ -8,7 +8,7 @@ import (
 
 func (r *AttemptRepo) Pending(ctx context.Context, vault string) (*Attempt, error) {
 	var id string
-	err := r.Reader().QueryRowContext(ctx, "SELECT id FROM attempts WHERE vault_id=$1 AND pipeline_state='awaiting_input'", vault).Scan(&id)
+	err := r.SQL().QueryRowContext(ctx, "SELECT id FROM attempts WHERE vault_id=$1 AND pipeline_state='awaiting_input'", vault).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -20,7 +20,7 @@ func (r *AttemptRepo) Pending(ctx context.Context, vault string) (*Attempt, erro
 
 // PendingDetails validates the pinned source version without disclosing answer material.
 func (r *AttemptRepo) PendingDetails(ctx context.Context, a *Attempt) (concept, note string, valid, uploading bool, err error) {
-	err = r.Reader().QueryRowContext(ctx, `SELECT cv.title,n.title,
+	err = r.SQL().QueryRowContext(ctx, `SELECT cv.title,n.title,
  n.lifecycle='active' AND n.enrolled=1 AND c.status='active' AND q.status='active'
  AND jsonb_exists(qv.concept_version_ids::jsonb,c.current_version_id) AND q.vault_id=a.vault_id AND q.primary_concept_id=c.id,
  a.upload_owner IS NOT NULL
@@ -29,6 +29,6 @@ func (r *AttemptRepo) PendingDetails(ctx context.Context, a *Attempt) (concept, 
 	return
 }
 func (r *AttemptRepo) ResolvePending(ctx context.Context, id, state string, now int64) error {
-	_, err := r.Writer().ExecContext(ctx, `UPDATE attempts SET pipeline_state=$2,resolved_at=$3,rev=rev+1 WHERE id=$1 AND pipeline_state='awaiting_input'`, id, state, now)
+	_, err := r.SQL().ExecContext(ctx, `UPDATE attempts SET pipeline_state=$2,resolved_at=$3,rev=rev+1 WHERE id=$1 AND pipeline_state='awaiting_input'`, id, state, now)
 	return err
 }

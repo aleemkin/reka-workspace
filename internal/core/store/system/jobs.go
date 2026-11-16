@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/aleemkin/reka/internal/contracts/learning"
-	"github.com/aleemkin/reka/internal/core/store/base"
 	"github.com/aleemkin/reka/internal/core/store/db"
 )
 
@@ -26,15 +25,15 @@ type ClaimOptions struct {
 // JobsChannel is the PostgreSQL notification channel signalled on enqueue.
 const JobsChannel = "reka_jobs"
 
-type JobRepo struct{ base.DBTXBase }
+type JobRepo struct{ db.Handle }
 
-func NewJobRepo(database db.Database) *JobRepo { return &JobRepo{DBTXBase: base.NewDBTXBase(database)} }
+func NewJobRepo(database db.Database) *JobRepo { return &JobRepo{Handle: db.NewHandle(database)} }
 func (r *JobRepo) WithTx(tx db.DBTX) *JobRepo {
-	return &JobRepo{DBTXBase: base.NewTxDBTXBase(r.DB(), tx)}
+	return &JobRepo{Handle: r.Handle.WithTx(tx)}
 }
 
 func (r *JobRepo) Enqueue(ctx context.Context, j *Job) error {
-	_, err := r.Writer().ExecContext(ctx, `INSERT INTO jobs
+	_, err := r.SQL().ExecContext(ctx, `INSERT INTO jobs
  (id,kind,priority,payload,dedupe_key,status,attempts,max_attempts,run_after,lease_until,last_error,created_at,updated_at,lease_owner,claim_token,trace_parent,trace_state,task_version,tariff_version,hold_id,blocked_reason,tenant_id,billing_exempt,neuron_ceiling,max_revivals)
  VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`, j.ID, j.Kind, j.Priority, string(j.Payload), j.DedupeKey, j.Status, j.Attempts, j.MaxAttempts, j.RunAfter, j.LeaseUntil, j.LastError, j.CreatedAt, j.UpdatedAt, j.LeaseOwner, j.ClaimToken, j.TraceParent, j.TraceState, defaultTaskVersion(j.TaskVersion), j.TariffVersion, j.HoldID, j.BlockedReason, j.TenantID, boolFlag(j.BillingExempt), j.NeuronCeiling, j.MaxRevivals)
 	if err != nil {
@@ -42,7 +41,7 @@ func (r *JobRepo) Enqueue(ctx context.Context, j *Job) error {
 	}
 	// Inside a transaction the notification is delivered only on commit, so
 	// workers in other processes never wake for uncommitted work.
-	_, err = r.Writer().ExecContext(ctx, "SELECT pg_notify('"+JobsChannel+"','')")
+	_, err = r.SQL().ExecContext(ctx, "SELECT pg_notify('"+JobsChannel+"','')")
 	return err
 }
 func (r *JobRepo) Claim(ctx context.Context, o ClaimOptions) (*Job, error) {
@@ -68,7 +67,7 @@ func (r *JobRepo) claim(ctx context.Context, o ClaimOptions, fair bool) (*Job, e
  RETURNING id,kind,priority,payload,dedupe_key,status,attempts,max_attempts,run_after,lease_until,last_error,created_at,updated_at,COALESCE(lease_owner,''),COALESCE(claim_token,''),COALESCE(trace_parent,''),COALESCE(trace_state,''),task_version,tariff_version,hold_id,blocked_reason,tenant_id,billing_exempt,neuron_ceiling`
 	var j Job
 	var payload string
-	err := r.Writer().QueryRowContext(ctx, query, until, now, o.WorkerID, token, now, o.Priority).Scan(&j.ID, &j.Kind, &j.Priority, &payload, &j.DedupeKey, &j.Status, &j.Attempts, &j.MaxAttempts, &j.RunAfter, &j.LeaseUntil, &j.LastError, &j.CreatedAt, &j.UpdatedAt, &j.LeaseOwner, &j.ClaimToken, &j.TraceParent, &j.TraceState, &j.TaskVersion, &j.TariffVersion, &j.HoldID, &j.BlockedReason, &j.TenantID, &j.BillingExempt, &j.NeuronCeiling)
+	err := r.SQL().QueryRowContext(ctx, query, until, now, o.WorkerID, token, now, o.Priority).Scan(&j.ID, &j.Kind, &j.Priority, &payload, &j.DedupeKey, &j.Status, &j.Attempts, &j.MaxAttempts, &j.RunAfter, &j.LeaseUntil, &j.LastError, &j.CreatedAt, &j.UpdatedAt, &j.LeaseOwner, &j.ClaimToken, &j.TraceParent, &j.TraceState, &j.TaskVersion, &j.TariffVersion, &j.HoldID, &j.BlockedReason, &j.TenantID, &j.BillingExempt, &j.NeuronCeiling)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -92,7 +91,7 @@ func fenced(result sql.Result, err error) error {
 	return nil
 }
 func (r *JobRepo) Complete(ctx context.Context, id, token string, now int64) error {
-	return fenced(r.Writer().ExecContext(ctx, `UPDATE jobs SET status='done',lease_until=0,lease_owner=NULL,claim_token=NULL,updated_at=? WHERE id=? AND claim_token=? AND status='running' AND lease_until>?`, now, id, token, now))
+	return fenced(r.SQL().ExecContext(ctx, `UPDATE jobs SET status='done',lease_until=0,lease_owner=NULL,claim_token=NULL,updated_at=? WHERE id=? AND claim_token=? AND status='running' AND lease_until>?`, now, id, token, now))
 }
 
 // Fail records a failed attempt and returns the job's new status. A job whose
@@ -104,7 +103,7 @@ func (r *JobRepo) Fail(ctx context.Context, id, token, description string, retry
 		flag = 1
 	}
 	var status string
-	err := r.Writer().QueryRowContext(ctx, `UPDATE jobs SET `+exhaustedTransition+`,last_error=?,lease_until=0,lease_owner=NULL,claim_token=NULL,updated_at=? WHERE id=? AND claim_token=? AND status='running' AND lease_until>? RETURNING status`,
+	err := r.SQL().QueryRowContext(ctx, `UPDATE jobs SET `+exhaustedTransition+`,last_error=?,lease_until=0,lease_owner=NULL,claim_token=NULL,updated_at=? WHERE id=? AND claim_token=? AND status='running' AND lease_until>? RETURNING status`,
 		flag, flag, flag, reviveAt, retryAt, description, now, id, token, now).Scan(&status)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", ErrLeaseLost
@@ -121,14 +120,14 @@ const exhaustedTransition = `status=CASE WHEN ?=1 THEN 'dead' WHEN attempts<max_
 	`run_after=CASE WHEN attempts>=max_attempts AND revivals<max_revivals THEN ?::BIGINT ELSE ?::BIGINT END`
 
 func (r *JobRepo) Defer(ctx context.Context, id, token string, retryAt, now int64) error {
-	return fenced(r.Writer().ExecContext(ctx, `UPDATE jobs SET status='queued',attempts=CASE WHEN attempts>0 THEN attempts-1 ELSE 0 END,run_after=?,lease_until=0,lease_owner=NULL,claim_token=NULL,updated_at=? WHERE id=? AND claim_token=? AND status='running' AND lease_until>?`, retryAt, now, id, token, now))
+	return fenced(r.SQL().ExecContext(ctx, `UPDATE jobs SET status='queued',attempts=CASE WHEN attempts>0 THEN attempts-1 ELSE 0 END,run_after=?,lease_until=0,lease_owner=NULL,claim_token=NULL,updated_at=? WHERE id=? AND claim_token=? AND status='running' AND lease_until>?`, retryAt, now, id, token, now))
 }
 
 // ReclaimExpiredLeases requeues jobs whose workers stopped renewing their
 // lease, reviving or killing those with no attempts left, and returns the jobs
 // that became dead.
 func (r *JobRepo) ReclaimExpiredLeases(ctx context.Context, now, reviveAt int64) ([]Job, error) {
-	rows, err := r.Writer().QueryContext(ctx, `UPDATE jobs SET `+exhaustedTransition+`,lease_until=0,lease_owner=NULL,claim_token=NULL,updated_at=? WHERE status='running' AND lease_until<=? RETURNING id,kind,payload,status`,
+	rows, err := r.SQL().QueryContext(ctx, `UPDATE jobs SET `+exhaustedTransition+`,lease_until=0,lease_owner=NULL,claim_token=NULL,updated_at=? WHERE status='running' AND lease_until<=? RETURNING id,kind,payload,status`,
 		0, 0, 0, reviveAt, now, now, now)
 	if err != nil {
 		return nil, err
@@ -149,7 +148,7 @@ func (r *JobRepo) ReclaimExpiredLeases(ctx context.Context, now, reviveAt int64)
 	return dead, rows.Err()
 }
 func (r *JobRepo) ExtendLease(ctx context.Context, id, token string, until, now int64) error {
-	return fenced(r.Writer().ExecContext(ctx, `UPDATE jobs SET lease_until=?,updated_at=? WHERE id=? AND claim_token=? AND status='running' AND lease_until>?`, until, now, id, token, now))
+	return fenced(r.SQL().ExecContext(ctx, `UPDATE jobs SET lease_until=?,updated_at=? WHERE id=? AND claim_token=? AND status='running' AND lease_until>?`, until, now, id, token, now))
 }
 
 // AssertLease must run in the same short transaction as the protected domain writes.
@@ -157,7 +156,7 @@ func (r *JobRepo) AssertLease(ctx context.Context, id, token string, now int64) 
 	query := `SELECT claim_token,status,lease_until FROM jobs WHERE id=? FOR UPDATE`
 	var current, status string
 	var until int64
-	if err := r.Writer().QueryRowContext(ctx, query, id).Scan(&current, &status, &until); err != nil {
+	if err := r.SQL().QueryRowContext(ctx, query, id).Scan(&current, &status, &until); err != nil {
 		return ErrLeaseLost
 	}
 	if current != token || status != "running" || until <= now {
@@ -168,7 +167,7 @@ func (r *JobRepo) AssertLease(ctx context.Context, id, token string, now int64) 
 
 // BlockForBilling preserves the retry budget while exposing a durable reason.
 func (r *JobRepo) BlockForBilling(ctx context.Context, id, token, reason string, retryAt, now int64) error {
-	return fenced(r.Writer().ExecContext(ctx, `UPDATE jobs SET status='queued',blocked_reason=?,attempts=CASE WHEN attempts>0 THEN attempts-1 ELSE 0 END,run_after=?,lease_until=0,lease_owner=NULL,claim_token=NULL,updated_at=? WHERE id=? AND claim_token=? AND status='running' AND lease_until>?`, reason, retryAt, now, id, token, now))
+	return fenced(r.SQL().ExecContext(ctx, `UPDATE jobs SET status='queued',blocked_reason=?,attempts=CASE WHEN attempts>0 THEN attempts-1 ELSE 0 END,run_after=?,lease_until=0,lease_owner=NULL,claim_token=NULL,updated_at=? WHERE id=? AND claim_token=? AND status='running' AND lease_until>?`, reason, retryAt, now, id, token, now))
 }
 
 // ClaimFair applies a persistent 3:1 pool schedule and round-robin tenant turns.

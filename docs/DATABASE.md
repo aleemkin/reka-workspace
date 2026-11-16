@@ -33,9 +33,12 @@ External calls occur outside transactions. A committed transcript, grading job
 and its billing hold move together. Financial settlement/checkpoints use the
 same authoritative ledger rather than process-local usage counters.
 
-Practice selection/history/analytics SQL uses committed sqlc output alongside
-its queries. After editing schema/queries, run `make generate-sql`; CI rejects
-stale bindings with `make check-sql`.
+Core uses GORM over the existing PostgreSQL pool. Models map the existing schema;
+runtime never runs `AutoMigrate`. Module queries use explicit conflict/update
+columns so false values, zero counters and immutable ownership retain their
+meaning. A small shared handle binds GORM and explicit SQL to the same transaction.
+Complex eligibility, aggregation, queue and accounting operations keep explicit
+SQL. Query code is maintained directly; there is no SQL code generator.
 
 Connection budgeting includes query pools, notification listeners, maximum
 replicas, rollout surge and administrative capacity. Keep recovery credentials

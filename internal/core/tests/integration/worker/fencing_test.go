@@ -57,7 +57,7 @@ func (p *gatedProvider) JudgeAttempt(ctx context.Context, input learning.JudgeIn
 	}
 	return p.provider.JudgeAttempt(ctx, input)
 }
-func newWorkerFixture(t *testing.T) (store.Store, *fakes.FakeProvider) {
+func newWorkerFixture(t *testing.T) (*store.Store, *fakes.FakeProvider) {
 	t.Helper()
 	fixture := testkit.NewLearning(t, testdb.Open(t))
 	fixture.User.ID, fixture.User.GoogleID = "owner", "sub-owner"

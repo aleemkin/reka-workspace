@@ -6,9 +6,9 @@ type Question struct {
 	ID               string `json:"id"`
 	VaultID          string `json:"vault_id"`
 	PrimaryConceptID string `json:"primary_concept_id"`
-	QType            string `json:"qtype"`
+	QType            string `gorm:"column:qtype" json:"qtype"`
 	Status           string `json:"status"`
-	CreatedAt        int64  `json:"created_at"`
+	CreatedAt        int64  `gorm:"autoCreateTime:false;autoUpdateTime:false" json:"created_at"`
 }
 
 // QuestionVersion represents an immutable revision of a question's text and rubric.
@@ -25,7 +25,7 @@ type QuestionVersion struct {
 	PromptVersion     *string `json:"prompt_version,omitempty"`
 	TimesAsked        int     `json:"times_asked"`
 	LastAskedAt       *int64  `json:"last_asked_at,omitempty"`
-	CreatedAt         int64   `json:"created_at"`
+	CreatedAt         int64   `gorm:"autoCreateTime:false;autoUpdateTime:false" json:"created_at"`
 }
 
 // QuestionVersionConcept maps a question version to a tested concept.

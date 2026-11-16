@@ -7,7 +7,6 @@ import (
 
 	"github.com/aleemkin/reka/internal/core/domain/model"
 	"github.com/aleemkin/reka/internal/core/jobs"
-	dbpkg "github.com/aleemkin/reka/internal/core/store/db"
 	"github.com/aleemkin/reka/internal/core/store/testdb"
 	"github.com/aleemkin/reka/internal/core/testkit"
 	"github.com/aleemkin/reka/internal/core/testkit/fakes"
@@ -72,7 +71,7 @@ func TestWorkerService_HandleGenerateQuestions(t *testing.T) {
 	}
 
 	var qType string
-	if err := db.Writer().QueryRow(dbpkg.Rebind("SELECT qtype FROM questions WHERE primary_concept_id = $1"), conceptID).Scan(&qType); err != nil {
+	if err := db.Writer().QueryRow("SELECT qtype FROM questions WHERE primary_concept_id = $1", conceptID).Scan(&qType); err != nil {
 		t.Fatalf("failed to query question: %v", err)
 	}
 	if qType != "explain" {

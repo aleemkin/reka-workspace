@@ -44,7 +44,7 @@ type httpFixture struct {
 	router        http.Handler
 	token, userID string
 	doRequest     func(string, string, []byte, bool) *httptest.ResponseRecorder
-	repositories  store.Store
+	repositories  *store.Store
 	authService   *auth.Service
 	syncService   *sync.Service
 	vaultService  *vault.Service

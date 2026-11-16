@@ -50,7 +50,7 @@ func TestQueuedCommercialEraAndDescendantTariffRemainImmutable(t *testing.T) {
 	}{{"historical", "v1", learning.TaskVersion, true}, {"paid", "v2", learning.TaskVersion, false}, {"historical-child", "v1", "learning-v2", true}} {
 		var tariff, version string
 		var exempt bool
-		if err = queue.Repo.Reader().QueryRowContext(ctx, "SELECT tariff_version,task_version,billing_exempt FROM jobs WHERE dedupe_key=$1", test.key).Scan(&tariff, &version, &exempt); err != nil {
+		if err = queue.Repo.SQL().QueryRowContext(ctx, "SELECT tariff_version,task_version,billing_exempt FROM jobs WHERE dedupe_key=$1", test.key).Scan(&tariff, &version, &exempt); err != nil {
 			t.Fatal(err)
 		}
 		if tariff != test.tariff || version != test.version || exempt != test.exempt {
@@ -70,7 +70,7 @@ func TestEnqueueSnapshotsTaskNeuronCeiling(t *testing.T) {
 	}
 	f.queue.NeuronCeilings.Extract = 4321
 	var ceiling int64
-	if err := f.queue.Repo.Reader().QueryRowContext(fixture.Context, "SELECT neuron_ceiling FROM jobs WHERE dedupe_key='ceiling'").Scan(&ceiling); err != nil || ceiling != 1234 {
+	if err := f.queue.Repo.SQL().QueryRowContext(fixture.Context, "SELECT neuron_ceiling FROM jobs WHERE dedupe_key='ceiling'").Scan(&ceiling); err != nil || ceiling != 1234 {
 		t.Fatalf("ceiling=%d err=%v", ceiling, err)
 	}
 }

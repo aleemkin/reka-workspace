@@ -1,4 +1,4 @@
-// Package store_test tests the unified Store, TxStore transaction isolation, and domain repositories.
+// Package store_test tests the concrete store, transaction isolation, and module queries.
 package store_test
 
 import (
@@ -14,7 +14,7 @@ import (
 	"github.com/aleemkin/reka/internal/core/store/testdb"
 )
 
-func setupTestStore(t *testing.T) store.Store {
+func setupTestStore(t *testing.T) *store.Store {
 	t.Helper()
 	return store.New(testdb.Open(t))
 }
@@ -26,7 +26,7 @@ func TestStoreWriteTxCommit(t *testing.T) {
 	now := time.Now().UTC().UnixMilli()
 
 	// Perform multi-repo atomic mutation inside WriteTx
-	err := st.WriteTx(ctx, func(tx store.TxStore) error {
+	err := st.WriteTx(ctx, func(tx *store.Store) error {
 		if tx.Tx() == nil {
 			return errors.New("expected non-nil tx handle")
 		}
@@ -112,7 +112,7 @@ func TestStoreWriteTxRollback(t *testing.T) {
 	now := time.Now().UTC().UnixMilli()
 	testErr := errors.New("simulated failure")
 
-	err := st.WriteTx(ctx, func(tx store.TxStore) error {
+	err := st.WriteTx(ctx, func(tx *store.Store) error {
 		if err := tx.Vaults().UpsertVault(ctx, "v_fail_1", "Fail Vault", now); err != nil {
 			return err
 		}
@@ -136,7 +136,7 @@ func TestStoreReadTx(t *testing.T) {
 
 	_ = st.Vaults().UpsertVault(ctx, "v_read_1", "Read Vault", now)
 
-	err := st.ReadTx(ctx, func(tx store.TxStore) error {
+	err := st.ReadTx(ctx, func(tx *store.Store) error {
 		v, err := tx.Vaults().GetVault(ctx, "v_read_1")
 		if err != nil {
 			return err
@@ -151,16 +151,16 @@ func TestStoreReadTx(t *testing.T) {
 	}
 }
 
-func TestTxStoreBindsRawExecutor(t *testing.T) {
+func TestTransactionBindsRawExecutor(t *testing.T) {
 	st := setupTestStore(t)
 	ctx := context.Background()
-	if err := st.WriteTx(ctx, func(tx store.TxStore) error {
+	if err := st.WriteTx(ctx, func(tx *store.Store) error {
 		_, err := tx.Tx().ExecContext(ctx, "INSERT INTO vaults(id,name,created_at) VALUES($1,$2,$3)", "raw-executor", "Bound SQL", int64(1))
 		return err
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.ReadTx(ctx, func(tx store.TxStore) error {
+	if err := st.ReadTx(ctx, func(tx *store.Store) error {
 		var name string
 		if err := tx.Tx().QueryRowContext(ctx, "SELECT name FROM vaults WHERE id=$1", "raw-executor").Scan(&name); err != nil {
 			return err

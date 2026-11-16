@@ -1,8 +1,6 @@
 .DEFAULT_GOAL := test
 
-.PHONY: test test-unit vet race lint build images chart-test generate generate-sql check-sql load-test dev-certs clean
-
-SQLC := go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
+.PHONY: test test-unit vet race lint build images chart-test generate load-test dev-certs clean
 
 # Full suite against a disposable PostgreSQL (or REKA_TEST_POSTGRES_DSN).
 test:
@@ -39,13 +37,6 @@ chart-test:
 # Regenerates protobuf code (requires buf, protoc-gen-go and protoc-gen-go-grpc).
 generate:
 	cd internal/contracts && buf generate
-
-# SQL query code is committed; normal builds do not run the generator.
-generate-sql:
-	$(SQLC) generate
-
-check-sql:
-	$(SQLC) diff
 
 # Disposable PostgreSQL, real HTTP handlers, and fake inference. Requires k6.
 load-test:

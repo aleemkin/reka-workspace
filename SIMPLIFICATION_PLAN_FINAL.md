@@ -61,7 +61,7 @@ The complete Go suite and the actual TypeScript-to-Core publisher/auth bridge
 passed against isolated PostgreSQL. The backend race suite passed, including
 cross-connection upload fencing, pending-question acquisition, and the version-2
 to version-3 migration with duplicate/stale pending attempts. Vet, staticcheck,
-deadcode and the generated SQL comparison passed.
+deadcode and database query checks passed.
 
 Go is pinned to 1.26.11 in the module, CI and container builder after the scan
 identified [GO-2026-6859](https://pkg.go.dev/vuln/GO-2026-6859). The patched-toolchain
@@ -81,6 +81,30 @@ FSRS update. The five-second k6 fixture completed 18 practice flows with 162/162
 checks passing and zero HTTP failures. This is a functional smoke check, not a
 production capacity measurement. The disposable PostgreSQL helper also created
 and removed its own container successfully.
+
+## Persistence simplification
+
+Core now uses GORM 1.31.2 with the PostgreSQL driver 1.6.3. The SQL generator,
+generated query package, configuration, Make targets and CI generation check are
+deleted. Common CRUD uses mapped models and explicit conflict/update columns;
+complex queue, eligibility, aggregation and financial operations keep explicit
+SQL. One concrete store replaces duplicate store interfaces/implementations. A
+small transaction handle shares the same connection between ORM and explicit SQL.
+The custom query placeholder lexer and unused repository methods are removed.
+
+No schema migration is required. Existing tables, BIGINT flags, millisecond
+timestamps, migration histories and transaction guarantees are preserved. SQL
+values are not logged; GORM operations keep content-free telemetry spans.
+
+Using the same source-line counter and exclusions, handwritten application code
+fell from **21,302 to 20,055 lines**, a reduction of **1,247 lines (5.85%)**.
+These counts exclude comments, blank lines, generated bindings, tests, tools,
+dependencies and documentation; SQL definitions are included.
+
+The full Go race suite (including the actual Obsidian/Core bridge) passed.
+Additional PostgreSQL checks cover false/zero/null writes, timestamp preservation,
+JSON and missing-schedule mappings, shared single-connection rollback and read-only
+transactions. Existing tenant, job fencing, payment and quota tests are retained.
 
 Local code/artifact checks do not deploy Azure. Actual installed Obsidian,
 Google browser return and device microphone/TTS checks remain operational

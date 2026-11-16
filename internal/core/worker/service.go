@@ -14,7 +14,7 @@ import (
 
 // Config supplies the store and external dependencies for background work.
 type Config struct {
-	Store       store.Store
+	Store       *store.Store
 	LLMProvider llm.LLMProvider
 	Clock       model.Clock
 	IDGen       model.IDGen

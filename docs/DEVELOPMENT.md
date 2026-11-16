@@ -50,7 +50,6 @@ make race          # backend race detector with PostgreSQL
 make lint          # vet/staticcheck/deadcode
 make build
 make chart-test    # Helm regression tests, lint and kubeconform: none/cloud
-make check-sql
 cd obsidian_plugin
 npm run build
 npm test
@@ -66,8 +65,9 @@ not reset production data. `make clean` removes generated builds, not source or 
 ## Changing contracts
 
 - **SQL:** add numbered forward migrations under `internal/core/store/postgres/migrations`.
-  Update `billing/bootstrap.CoreSchemaVersion`; run `make generate-sql` (sqlc 1.31.1)
-  after editing the schema/queries, and commit generated output.
+  Update `billing/bootstrap.CoreSchemaVersion` when the schema changes. Map GORM
+  fields to the existing columns and run the PostgreSQL integration tests after
+  editing models/queries. Keep explicit update columns and transaction bindings.
 - **Billing schema:** retain the existing migration history under
   `internal/core/billing/migrations`. `reka-core migrate` applies both and activates.
 - **RPC:** edit `internal/contracts/rpc/v1/*.proto`, run `make generate` using

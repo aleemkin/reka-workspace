@@ -175,7 +175,7 @@ func (s *Service) GetEvaluationDetails(ctx context.Context, id string) (*Evaluat
 		rubric = json.RawMessage(q.Rubric)
 	}
 	var sourcePath string
-	if err := s.attemptRepo.Reader().QueryRowContext(ctx, "SELECT path FROM notes WHERE id=$1", a.NoteID).Scan(&sourcePath); err != nil {
+	if err := s.attemptRepo.SQL().QueryRowContext(ctx, "SELECT path FROM notes WHERE id=$1", a.NoteID).Scan(&sourcePath); err != nil {
 		return nil, err
 	}
 	return &EvaluationDetails{Evaluation: ev, Transcript: transcript, Rubric: rubric, Review: review, SourcePath: sourcePath}, nil

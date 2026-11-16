@@ -51,7 +51,7 @@ type Service struct {
 }
 
 // NewService constructs the attempt service from its store and external dependencies.
-func NewService(st store.Store, speechService *speech.Service, jobQueue *jobs.JobQueue, idGen model.IDGen, clock model.Clock) *Service {
+func NewService(st *store.Store, speechService *speech.Service, jobQueue *jobs.JobQueue, idGen model.IDGen, clock model.Clock) *Service {
 	if idGen == nil {
 		idGen = model.NewULIDGen()
 	}

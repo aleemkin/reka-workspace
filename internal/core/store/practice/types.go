@@ -8,18 +8,18 @@ type CandidateRow struct {
 	Position            int     `json:"position"`
 	Stability           float64 `json:"stability"`
 	Difficulty          float64 `json:"difficulty"`
-	DueAtMS             int64   `json:"due_at"`
-	LastReviewedAtMS    int64   `json:"last_reviewed_at"`
+	DueAtMS             int64   `gorm:"column:due_at" json:"due_at"`
+	LastReviewedAtMS    int64   `gorm:"column:last_reviewed_at" json:"last_reviewed_at"`
 	Reps                int     `json:"reps"`
 	State               string  `json:"state"`
-	ActiveMisconception bool    `json:"active_misconception"`
+	ActiveMisconception bool    `gorm:"serializer:flag" json:"active_misconception"`
 	Importance          string  `json:"importance"`
 	MarkedForReview     bool    `json:"marked_for_review"`
 	ConceptVersionID    string  `json:"concept_version_id"`
 	Title               string  `json:"title"`
 	Statement           string  `json:"statement"`
-	KeyTermsJSON        string  `json:"key_terms"`
-	AnchorsJSON         string  `json:"anchors"`
+	KeyTermsJSON        string  `gorm:"column:key_terms" json:"key_terms"`
+	AnchorsJSON         string  `gorm:"column:anchors" json:"anchors"`
 	NoteTitle           string  `json:"note_title"`
 	NotePath            string  `json:"note_path"`
 	InCooldown          bool    `json:"in_cooldown"`
@@ -51,7 +51,7 @@ type Attempt struct {
 	SpeechMeta        *string `json:"speech_meta,omitempty"`
 	Error             *string `json:"error,omitempty"`
 	IdempotencyKey    *string `json:"idempotency_key,omitempty"`
-	CreatedAt         int64   `json:"created_at"`
+	CreatedAt         int64   `gorm:"autoCreateTime:false;autoUpdateTime:false" json:"created_at"`
 	SubmittedAt       *int64  `json:"submitted_at,omitempty"`
 	TranscribedAt     *int64  `json:"transcribed_at,omitempty"`
 	EvaluatedAt       *int64  `json:"evaluated_at,omitempty"`
@@ -66,7 +66,7 @@ type AttemptTake struct {
 	DurationMS *int    `json:"duration_ms,omitempty"`
 	Transcript *string `json:"transcript,omitempty"`
 	ASRMeta    *string `json:"asr_meta,omitempty"`
-	CreatedAt  int64   `json:"created_at"`
+	CreatedAt  int64   `gorm:"autoCreateTime:false;autoUpdateTime:false" json:"created_at"`
 }
 
 // ConfidenceRecord stores a learner's self-assessed confidence level for an attempt.
@@ -82,7 +82,7 @@ type Evaluation struct {
 	ID                string  `json:"id"`
 	AttemptID         string  `json:"attempt_id"`
 	Version           int     `json:"version"`
-	IsCurrent         bool    `json:"is_current"`
+	IsCurrent         bool    `gorm:"serializer:flag" json:"is_current"`
 	Overall           string  `json:"overall"`
 	Coverage          float64 `json:"coverage"`
 	Rating            int     `json:"rating"` // 1=Again, 2=Hard, 3=Good, 4=Easy
@@ -92,12 +92,12 @@ type Evaluation struct {
 	Explanation       string  `json:"explanation"`
 	FeedbackSpoken    *string `json:"feedback_spoken,omitempty"`
 	Detail            string  `json:"detail"`
-	NeedsReview       bool    `json:"needs_review"`
+	NeedsReview       bool    `gorm:"serializer:flag" json:"needs_review"`
 	NeedsReviewReason *string `json:"needs_review_reason,omitempty"`
 	Model             *string `json:"model,omitempty"`
 	PromptVersion     *string `json:"prompt_version,omitempty"`
 	Usage             *string `json:"usage,omitempty"`
-	CreatedAt         int64   `json:"created_at"`
+	CreatedAt         int64   `gorm:"autoCreateTime:false;autoUpdateTime:false" json:"created_at"`
 }
 
 // ConceptResult records the individual concept mastery outcome within an evaluation.
@@ -145,7 +145,7 @@ type PracticeHistoryEntry struct {
 	NoteID         string  `json:"note_id"`
 	NoteTitle      string  `json:"note_title"`
 	QuestionText   string  `json:"question_text"`
-	QType          string  `json:"qtype"`
+	QType          string  `gorm:"column:qtype" json:"qtype"`
 	Rating         int     `json:"rating"`
 	StateBefore    string  `json:"state_before"`
 	StabilityAfter float64 `json:"stability_after"`
@@ -189,6 +189,6 @@ type VaultAnalytics struct {
 	ConsolidatingCount    int                 `json:"consolidating_count"`
 	CrystallizedCount     int                 `json:"crystallized_count"`
 	MisconceptionsCount   int                 `json:"misconceptions_count"`
-	Forecast7D            []DailyForecast     `json:"forecast_7d"`
-	TopStrugglingConcepts []StrugglingConcept `json:"top_struggling_concepts"`
+	Forecast7D            []DailyForecast     `gorm:"-" json:"forecast_7d"`
+	TopStrugglingConcepts []StrugglingConcept `gorm:"-" json:"top_struggling_concepts"`
 }

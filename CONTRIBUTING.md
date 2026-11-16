@@ -16,6 +16,11 @@ snapshots, checkpoint replay, and accounting invariants when changing a workflow
 Keep external calls outside domain transactions and commit related state together.
 Use explicit model/provider fakes at external boundaries in tests.
 
+Core uses GORM for module queries and explicit SQL for complex transactions.
+Use the transaction-bound query handle throughout a workflow. Specify conflict
+and update columns, preserve writes of false/zero/null values and use numbered
+SQL migrations; never enable automatic schema migration or query-value logging.
+
 Prefer descriptive business names and cohesive responsibilities. Note, Concept,
 Question, Attempt, and Evaluation have distinct meanings. An LLM prompt is not a
 learner-facing question. Avoid aliases, historical migration comments, duplicate

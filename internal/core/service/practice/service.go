@@ -23,7 +23,7 @@ type Service struct {
 }
 
 // NewService constructs the practice service from its repositories.
-func NewService(st store.Store) *Service {
+func NewService(st *store.Store) *Service {
 	return &Service{
 		practiceRepo: st.Practice(),
 		questionRepo: st.Questions(),

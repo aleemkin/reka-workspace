@@ -26,7 +26,7 @@ func (s *Service) item(ctx context.Context, vaultID string, create bool, noteIDs
 	if err = identity.AuthorizeVault(ctx, s.vaultRepo, vaultID); err != nil {
 		return nil, err
 	}
-	err = store.New(s.vaultRepo.DB()).WriteTx(ctx, func(tx store.TxStore) error {
+	err = store.New(s.vaultRepo.DB()).WriteTx(ctx, func(tx *store.Store) error {
 		if err := tx.Vaults().LockVault(ctx, vaultID); err != nil {
 			return err
 		}
@@ -176,7 +176,7 @@ func (s *Service) Skip(ctx context.Context, vault, id string) error {
 	if err := identity.AuthorizeVault(ctx, s.vaultRepo, vault); err != nil {
 		return err
 	}
-	return store.New(s.vaultRepo.DB()).WriteTx(ctx, func(tx store.TxStore) error {
+	return store.New(s.vaultRepo.DB()).WriteTx(ctx, func(tx *store.Store) error {
 		if err := tx.Vaults().LockVault(ctx, vault); err != nil {
 			return err
 		}

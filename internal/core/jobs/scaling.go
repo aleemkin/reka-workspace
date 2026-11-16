@@ -17,7 +17,7 @@ func (r *Runner) observeScaling(ctx context.Context) {
 type scalingStats struct{ demand, headroom, billing, future int64 }
 
 func (r *Runner) collectScaling(ctx context.Context) scalingStats {
-	reader := r.queue.Repo.Reader()
+	reader := r.queue.Repo.SQL()
 	now := time.Now()
 	ms := now.UnixMilli()
 	var demand, billing, future int64

@@ -5,7 +5,7 @@ package system
 type Job struct {
 	NeuronCeiling int64   `json:"neuron_ceiling"`
 	TaskVersion   string  `json:"task_version"`
-	BillingExempt bool    `json:"-"`
+	BillingExempt bool    `gorm:"serializer:flag" json:"-"`
 	TenantID      string  `json:"-"`
 	TariffVersion string  `json:"tariff_version"`
 	HoldID        string  `json:"hold_id,omitempty"`
@@ -26,8 +26,8 @@ type Job struct {
 	RunAfter      int64   `json:"run_after"`
 	LeaseUntil    int64   `json:"lease_until"`
 	LastError     *string `json:"last_error"`
-	CreatedAt     int64   `json:"created_at"`
-	UpdatedAt     int64   `json:"updated_at"`
+	CreatedAt     int64   `gorm:"autoCreateTime:false;autoUpdateTime:false" json:"created_at"`
+	UpdatedAt     int64   `gorm:"autoCreateTime:false;autoUpdateTime:false" json:"updated_at"`
 }
 
 // FlaggedItem tracks user-reported problems regarding generated questions, grading, or transcription.
@@ -39,6 +39,6 @@ type FlaggedItem struct {
 	Reason            string  `json:"reason"`
 	Note              *string `json:"note"`
 	Status            string  `json:"status"`
-	CreatedAt         int64   `json:"created_at"`
+	CreatedAt         int64   `gorm:"autoCreateTime:false;autoUpdateTime:false" json:"created_at"`
 	ResolvedAt        *int64  `json:"resolved_at"`
 }

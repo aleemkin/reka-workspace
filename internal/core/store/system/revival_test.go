@@ -32,7 +32,7 @@ func TestExhaustedJobIsRevivedOnceThenDies(t *testing.T) {
 	}
 	state := func() (attempts, revivals, runAfter int64) {
 		t.Helper()
-		if err := repo.Reader().QueryRowContext(ctx, `SELECT attempts,revivals,run_after FROM jobs WHERE id='j'`).Scan(&attempts, &revivals, &runAfter); err != nil {
+		if err := repo.SQL().QueryRowContext(ctx, `SELECT attempts,revivals,run_after FROM jobs WHERE id='j'`).Scan(&attempts, &revivals, &runAfter); err != nil {
 			t.Fatal(err)
 		}
 		return

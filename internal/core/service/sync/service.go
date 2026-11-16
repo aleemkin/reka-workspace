@@ -29,7 +29,7 @@ type Service struct {
 }
 
 // NewService constructs the sync service from its store and runtime dependencies.
-func NewService(st store.Store, jobQueue *jobs.JobQueue, idGen model.IDGen, clock model.Clock, logger *slog.Logger) *Service {
+func NewService(st *store.Store, jobQueue *jobs.JobQueue, idGen model.IDGen, clock model.Clock, logger *slog.Logger) *Service {
 	if logger == nil {
 		logger = slog.Default()
 	}

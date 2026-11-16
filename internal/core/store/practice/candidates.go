@@ -2,45 +2,42 @@ package practice
 
 import (
 	"context"
-	"fmt"
+	"database/sql"
 
-	"github.com/aleemkin/reka/internal/core/store/base"
 	"github.com/aleemkin/reka/internal/core/store/db"
-	practicequeries "github.com/aleemkin/reka/internal/core/store/practice/queries"
+	"github.com/lib/pq"
 )
 
 // PracticeRepo provides data access for practice item ranking and candidate selection.
-type PracticeRepo struct{ base.DBTXBase }
+type PracticeRepo struct{ db.Handle }
 
 func NewPracticeRepo(database db.Database) *PracticeRepo {
-	return &PracticeRepo{DBTXBase: base.NewDBTXBase(database)}
+	return &PracticeRepo{Handle: db.NewHandle(database)}
 }
 
 func (r *PracticeRepo) WithTx(tx db.DBTX) *PracticeRepo {
-	return &PracticeRepo{DBTXBase: base.NewTxDBTXBase(r.DB(), tx)}
+	return &PracticeRepo{Handle: r.Handle.WithTx(tx)}
 }
 
-// LoadCandidates retrieves eligible concepts through the current transaction or reader pool.
+// LoadCandidates preserves source eligibility and uses the transaction-bound GORM session.
 func (r *PracticeRepo) LoadCandidates(ctx context.Context, filter CandidateFilter) ([]CandidateRow, error) {
-	rows, err := practicequeries.New(r.Reader()).ListPracticeCandidates(ctx, practicequeries.ListPracticeCandidatesParams{
-		VaultID: filter.VaultID, CooldownThreshold: filter.NowMS - filter.CooldownMS,
-		FilterNotes: len(filter.NoteIDs) > 0, NoteIDs: filter.NoteIDs,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("querying candidates: %w", err)
-	}
-	var result []CandidateRow
-	for _, row := range rows {
-		result = append(result, CandidateRow{
-			ConceptID: row.ConceptID, NoteID: row.NoteID, Position: int(row.Position),
-			Stability: row.Stability, Difficulty: row.Difficulty, DueAtMS: row.DueAt,
-			LastReviewedAtMS: row.LastReviewedAt, Reps: int(row.Reps), State: row.State,
-			ActiveMisconception: row.ActiveMisconception, Importance: row.Importance,
-			MarkedForReview: row.MarkedForReview, ConceptVersionID: row.ConceptVersionID,
-			Title: row.Title, Statement: row.Statement, KeyTermsJSON: row.KeyTerms,
-			AnchorsJSON: row.Anchors, NoteTitle: row.NoteTitle, NotePath: row.NotePath,
-			InCooldown: row.InCooldown,
-		})
-	}
-	return result, nil
+	var rows []CandidateRow
+	err := r.Query(ctx).Raw(`SELECT c.id AS concept_id, c.note_id, c.position,
+       cs.stability, cs.difficulty, cs.due_at,
+       COALESCE(cs.last_reviewed_at, 0)::bigint AS last_reviewed_at,
+       cs.reps, cs.state, (cs.active_misconception = 1)::boolean AS active_misconception,
+       cv.importance, (note.marked_for_review_at IS NOT NULL)::boolean AS marked_for_review,
+       cv.id AS concept_version_id, cv.title, cv.statement, cv.key_terms, cv.anchors,
+       note.title AS note_title, note.path AS note_path,
+       EXISTS (SELECT 1 FROM attempts a WHERE a.concept_id = c.id
+               AND a.pipeline_state NOT IN ('awaiting_input','cancelled') AND COALESCE(a.submitted_at,a.resolved_at,a.created_at) > CAST(@cooldown_threshold AS bigint)) AS in_cooldown
+FROM concepts c
+JOIN notes note ON note.id = c.note_id
+JOIN concept_versions cv ON cv.id = c.current_version_id
+JOIN concept_schedule cs ON cs.concept_id = c.id
+WHERE note.vault_id = @vault_id
+  AND note.lifecycle = 'active' AND note.enrolled = 1 AND c.status = 'active'
+  AND EXISTS (SELECT 1 FROM questions q JOIN question_versions qv ON qv.question_id=q.id WHERE q.primary_concept_id=c.id AND q.status='active' AND jsonb_exists(qv.concept_version_ids::jsonb,c.current_version_id))
+  AND (NOT CAST(@filter_notes AS boolean) OR note.id = ANY(CAST(@note_ids AS text[])))`, sql.Named("vault_id", filter.VaultID), sql.Named("cooldown_threshold", filter.NowMS-filter.CooldownMS), sql.Named("filter_notes", len(filter.NoteIDs) > 0), sql.Named("note_ids", pq.Array(filter.NoteIDs))).Scan(&rows).Error
+	return rows, err
 }

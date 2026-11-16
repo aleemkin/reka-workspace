@@ -140,7 +140,7 @@ func (q *JobQueue) snapshot(ctx context.Context, repo *system.JobRepo, j *system
 	default:
 		return nil
 	}
-	if err := repo.Writer().QueryRowContext(ctx, query, id).Scan(&j.TenantID); err != nil {
+	if err := repo.SQL().QueryRowContext(ctx, query, id).Scan(&j.TenantID); err != nil {
 		return fmt.Errorf("snapshot job owner: %w", err)
 	}
 	if parent := CurrentJob(ctx); parent != nil && parent.TariffVersion != "" {

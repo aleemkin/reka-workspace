@@ -20,43 +20,32 @@ type LibraryConcept struct {
 	VersionID        string          `json:"version_id"`
 	SourceRevisionID string          `json:"source_revision_id"`
 	Position         int             `json:"position"`
-	KeyTerms         json.RawMessage `json:"key_terms"`
-	Anchors          json.RawMessage `json:"anchors"`
-	Schedule         ConceptSchedule `json:"schedule"`
+	KeyTerms         json.RawMessage `json:"key_terms" gorm:"serializer:json"`
+	Anchors          json.RawMessage `json:"anchors" gorm:"serializer:json"`
+	Schedule         ConceptSchedule `json:"schedule" gorm:"embedded;embeddedPrefix:schedule_"`
 }
 
 func (r *ConceptRepo) ListLibraryConcepts(ctx context.Context, vaultID string, limit int, cursor string) ([]LibraryConcept, string, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 100
 	}
-	rows, err := r.Reader().QueryContext(ctx, `SELECT c.id,c.note_id,n.title,n.path,v.title,v.statement,v.kind,v.importance,v.id,COALESCE(v.source_revision_id,''),c.position,v.key_terms,v.anchors,
- COALESCE(s.stability,0),COALESCE(s.difficulty,0),COALESCE(s.due_at,0),s.last_reviewed_at,COALESCE(s.reps,0),COALESCE(s.lapses,0),COALESCE(s.state,'new'),COALESCE(s.active_misconception,0),COALESCE(s.misconception_clear_streak,0),COALESCE(s.updated_at,0)
- FROM concepts c JOIN notes n ON n.id=c.note_id JOIN concept_versions v ON v.id=c.current_version_id AND v.concept_id=c.id LEFT JOIN concept_schedule s ON s.concept_id=c.id
- WHERE n.vault_id=? AND c.status='active' AND c.id>? ORDER BY c.id LIMIT ?`, vaultID, cursor, limit+1)
+
+	out := make([]LibraryConcept, 0, limit)
+	err := r.Query(ctx).Table("concepts c").Select(`c.id,c.note_id,n.title AS note_title,n.path AS note_path,v.title,v.statement,v.kind,v.importance,v.id AS version_id,COALESCE(v.source_revision_id,'') AS source_revision_id,c.position,v.key_terms,v.anchors,
+ COALESCE(s.stability,0) AS schedule_stability,COALESCE(s.difficulty,0) AS schedule_difficulty,COALESCE(s.due_at,0) AS schedule_due_at,s.last_reviewed_at AS schedule_last_reviewed_at,
+ COALESCE(s.reps,0) AS schedule_reps,COALESCE(s.lapses,0) AS schedule_lapses,COALESCE(s.state,'new') AS schedule_state,COALESCE(s.active_misconception,0) AS schedule_active_misconception,
+ COALESCE(s.misconception_clear_streak,0) AS schedule_misconception_clear_streak,COALESCE(s.updated_at,0) AS schedule_updated_at`).
+		Joins("JOIN notes n ON n.id=c.note_id").Joins("JOIN concept_versions v ON v.id=c.current_version_id AND v.concept_id=c.id").Joins("LEFT JOIN concept_schedule s ON s.concept_id=c.id").
+		Where("n.vault_id=? AND c.status='active' AND c.id>?", vaultID, cursor).Order("c.id ASC").Limit(limit + 1).Scan(&out).Error
 	if err != nil {
 		return nil, "", err
 	}
-	defer rows.Close()
-	out := make([]LibraryConcept, 0, limit)
-	for rows.Next() {
-		var c LibraryConcept
-		var terms, anchors string
-		var misconception int
-		s := &c.Schedule
-		if err = rows.Scan(&c.ID, &c.NoteID, &c.NoteTitle, &c.NotePath, &c.Title, &c.Statement, &c.Kind, &c.Importance, &c.VersionID, &c.SourceRevisionID, &c.Position, &terms, &anchors, &s.Stability, &s.Difficulty, &s.DueAt, &s.LastReviewedAt, &s.Reps, &s.Lapses, &s.State, &misconception, &s.MisconceptionClearStreak, &s.UpdatedAt); err != nil {
-			return nil, "", err
-		}
-		if !json.Valid([]byte(terms)) || !json.Valid([]byte(anchors)) {
+	for i := range out {
+		c := &out[i]
+		if !json.Valid(c.KeyTerms) || !json.Valid(c.Anchors) {
 			return nil, "", fmt.Errorf("invalid stored concept metadata for %s", c.ID)
 		}
-		c.KeyTerms = json.RawMessage(terms)
-		c.Anchors = json.RawMessage(anchors)
-		s.ConceptID = c.ID
-		s.ActiveMisconception = misconception != 0
-		out = append(out, c)
-	}
-	if err = rows.Err(); err != nil {
-		return nil, "", err
+		c.Schedule.ConceptID = c.ID
 	}
 	next := ""
 	if len(out) > limit {

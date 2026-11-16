@@ -2,7 +2,7 @@
 
 Core's billing module owns prepaid balances, funding lots, holds, the double-entry journal,
 payments, refunds, encrypted call checkpoints, and Workers AI account usage.
-Core uses its authenticated RPC client for ordinary billing. The shared
+Core calls billing locally. The shared
 transaction helper transfers an admitted audio hold to the resulting grading job.
 
 ## Prices and holds
