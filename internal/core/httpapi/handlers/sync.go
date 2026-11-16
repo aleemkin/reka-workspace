@@ -45,8 +45,13 @@ func SyncNotesHandler(ss *sync.Service) http.HandlerFunc {
 		var req struct {
 			Notes []sync.NoteUploadItem `json:"notes"`
 		}
-		if err := httputil.DecodeJSON(w, r, &req); err != nil {
-			httputil.WriteJSONError(w, http.StatusBadRequest, "invalid request json", "")
+		if err := httputil.DecodeJSONWithLimit(w, r, &req, 32<<20); err != nil {
+			var tooLarge *http.MaxBytesError
+			if errors.As(err, &tooLarge) {
+				httputil.WriteJSONError(w, http.StatusRequestEntityTooLarge, "upload exceeds 32 MiB", "")
+			} else {
+				httputil.WriteJSONError(w, http.StatusBadRequest, "invalid request json", "")
+			}
 			return
 		}
 

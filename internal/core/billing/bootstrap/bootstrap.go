@@ -16,7 +16,7 @@ const LockID int64 = 0x52454b41494d
 
 // CoreSchemaVersion is the Core schema version this release activates. Core
 // asserts in its tests that it matches its own migration version.
-const CoreSchemaVersion = 3
+const CoreSchemaVersion = 5
 
 var ErrNotReady = errors.New("database is not activated; run reka-core migrate")
 

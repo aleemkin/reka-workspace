@@ -4,14 +4,14 @@ Reka has two services and one PostgreSQL database. Core runs API and worker
 processes from one binary; Inference is a separate binary and security boundary.
 
 ```text
-Obsidian -- HTTPS / Cloudflare Tunnel --> Core API ---- mTLS ----> Inference
-                                           |                         |
-                                       PostgreSQL                    | Workers AI
-                                           |                         |
-                                       Core worker ---- mTLS --------+
-                                           ^                         |
-                                           |                         |
-                               Core API private admission <--- mTLS -+
+Obsidian -- HTTPS / Tunnel --> Core API -- mTLS --> Inference --> Workers AI Whisper
+                                 |  ^                 |
+                                 |  +-- admission ----+
+                             PostgreSQL
+                                 |
+                             Core worker
+
+Core API + worker -- HTTPS --> ChatGPT
 ```
 
 ## Ownership
@@ -20,9 +20,11 @@ Obsidian -- HTTPS / Cloudflare Tunnel --> Core API ---- mTLS ----> Inference
   synchronous bounded STT orchestration, results, payment routes and private
   AI admission. Google, Razorpay and checkpoint keys belong only to Core.
 - **Core worker:** PostgreSQL jobs for extraction, questions, grading and FSRS.
+  Learning prompts and validation run in process using each user's encrypted
+  ChatGPT connection. API performs token admission and streams explanation chats.
   API and worker share domain code and transactional data ownership.
-- **Inference:** prompts, typed task validation/repair, Whisper and provider
-  HTTP calls. Workers AI tokens belong only here. It cannot query Core SQL.
+- **Inference:** Whisper and Cloudflare HTTP calls. Workers AI tokens belong
+  only here. It cannot query Core SQL. Pure learning tasks live in `internal/learning`.
 - **Plugin:** explicit publishing, recording/playback, native source navigation,
   device TTS and results. It holds a revocable user session, never provider keys.
 
@@ -46,8 +48,9 @@ availability are separate concerns.
 ## Durable workflows
 
 Publishing commits immutable note revisions and extraction jobs together. Workers
-claim with `SKIP LOCKED`, leases and fencing tokens. Inference reserves quota/funds
-before dispatch, then settles usage and encrypted replay checkpoints. Core validates
+claim with `SKIP LOCKED`, leases and fencing tokens. Core checkpoints completed
+ChatGPT Responses before domain writes. Inference reserves Workers AI speech quota
+before dispatch, then settles measured usage. Core validates
 source relationships again before committing concepts, evaluations and FSRS.
 
 Practice acquisition first returns the valid pending attempt under a vault lock.
@@ -57,7 +60,8 @@ Source invalidation cancels stale pending questions. Submission claims ownership
 before STT; transcript, grading job and hold transfer commit together. Accepted
 answers can grade while a new question is displayed.
 
-Provider calls happen outside SQL transactions. Jobs are at least once; committed
+Generation happens outside SQL transactions; rotating OAuth refreshes serialize
+under a short-lived connection-row lock. Jobs are at least once; committed
 learning effects are fenced/idempotent. External model execution is not exactly
 once. Money uses integer units, an immutable double-entry journal and durable
 payment/webhook identities. Account quotas include outstanding reservations across

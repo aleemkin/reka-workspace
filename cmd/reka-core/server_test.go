@@ -13,6 +13,7 @@ import (
 
 func serverEnv(t *testing.T) {
 	t.Helper()
+	t.Setenv("CHATGPT_CREDENTIAL_KEY", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
 	for key, value := range map[string]string{"DATABASE_URL": "postgres://example.invalid/reka", "PUBLIC_BASE_URL": "https://reka.example", "TLS_CERT_FILE": "cert", "TLS_KEY_FILE": "key", "INFERENCE_RPC_TARGET": "inference:9091"} {
 		t.Setenv(key, value)
 	}

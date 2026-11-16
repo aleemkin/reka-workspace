@@ -94,9 +94,9 @@ func (q *JobQueue) EnqueueTx(ctx context.Context, repo *system.JobRepo, kind str
 	if err := q.snapshot(ctx, repo, job); err != nil {
 		return err
 	}
-	job.BillingExempt = q.Commerce == nil || q.Commerce.Mode() != commerce.ModeEnforced
+	job.BillingExempt = q.PersonalAI || q.Commerce == nil || q.Commerce.Mode() != commerce.ModeEnforced
 	if parent := CurrentJob(ctx); parent != nil {
-		job.BillingExempt = parent.BillingExempt
+		job.BillingExempt = q.PersonalAI || parent.BillingExempt
 		job.TaskVersion = parent.TaskVersion
 	}
 	if job.TenantID == "" && (kind == "extract_note" || kind == "evaluate_attempt" || kind == "generate_questions") {

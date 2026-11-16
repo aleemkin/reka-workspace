@@ -3,8 +3,10 @@ module github.com/aleemkin/reka
 go 1.26.11
 
 require (
+	github.com/dlclark/regexp2 v1.11.5
 	github.com/jackc/pgx/v5 v5.10.0
 	github.com/lib/pq v1.10.9
+	github.com/tiktoken-go/tokenizer v0.7.0
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.71.0
 	go.opentelemetry.io/otel v1.46.0
 	go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp v1.46.0
@@ -19,11 +21,6 @@ require (
 	google.golang.org/protobuf v1.36.12
 	gorm.io/driver/postgres v1.6.3
 	gorm.io/gorm v1.31.2
-)
-
-require (
-	github.com/dlclark/regexp2 v1.11.5 // indirect
-	github.com/tiktoken-go/tokenizer v0.7.0 // indirect
 )
 
 require (

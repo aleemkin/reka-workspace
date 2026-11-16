@@ -34,7 +34,7 @@ export async function scan(source: NoteSource, settings: Settings, check: () => 
     const size = new TextEncoder().encode(content).length;
     if (ignored(content)) { inventory.excluded.push({ path: file.path, message: 'Excluded by a Reka opt-out.' }); continue; }
     if (size > MAX_NOTE_BYTES || content.trim().length === 0) {
-      inventory.skipped.push({ path: file.path, message: size > MAX_NOTE_BYTES ? 'Exceeds the 32,768-byte content limit.' : 'Empty note.' });
+      inventory.skipped.push({ path: file.path, message: size > MAX_NOTE_BYTES ? 'Exceeds the 5 MB note limit.' : 'Empty note.' });
       continue;
     }
     inventory.notes.push({ ...file, size, hash: await rawHash(content) });

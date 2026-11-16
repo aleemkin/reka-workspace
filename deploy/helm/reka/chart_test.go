@@ -20,13 +20,13 @@ func helm(t *testing.T, args ...string) (string, error) {
 	out, err := exec.Command(path, args...).CombinedOutput()
 	return string(out), err
 }
-func rendered(t *testing.T, cloud bool) map[string]map[string]any {
+func rendered(t *testing.T, cloud bool, extra ...string) map[string]map[string]any {
 	t.Helper()
 	args := []string{"template", "reka", ".", "-n", "reka", "-f", "ci/base.yaml"}
 	if cloud {
 		args = append(args, "-f", "ci/cloud.yaml")
 	}
-	out, err := helm(t, args...)
+	out, err := helm(t, append(args, extra...)...)
 	if err != nil {
 		t.Fatal(err, out)
 	}
@@ -105,7 +105,7 @@ func TestTwoServiceTopologyAndSecretIsolation(t *testing.T) {
 		t.Fatal("missing network boundary")
 	}
 	secret := resources["Secret/reka-core-config"]["stringData"].(map[string]any)
-	for _, key := range []string{"GOOGLE_CLIENT_SECRET", "BILLING_CHECKPOINT_KEY", "RAZORPAY_WEBHOOK_SECRET"} {
+	for _, key := range []string{"GOOGLE_CLIENT_SECRET", "BILLING_CHECKPOINT_KEY", "CHATGPT_CREDENTIAL_KEY", "RAZORPAY_WEBHOOK_SECRET"} {
 		if _, ok := secret[key]; !ok {
 			t.Fatalf("missing core secret %s", key)
 		}
@@ -160,7 +160,7 @@ func TestOfficialNodeCollectorAndPrivacy(t *testing.T) {
 }
 func TestChartRejectsInvalidConfiguration(t *testing.T) {
 	for _, tc := range []struct{ key, value string }{
-		{"hostname", "https://bad.example/path"}, {"images.core", "example/core:latest"}, {"database.maxConnections", "10"}, {"billing.taskNeuronCeilings.judge", "20001"}, {"memory.api.request", "4096"}, {"observability.mode", "local"},
+		{"hostname", "https://bad.example/path"}, {"images.core", "example/core:latest"}, {"database.maxConnections", "10"}, {"billing.taskNeuronCeilings.judge", "20001"}, {"memory.api.request", "4096"}, {"observability.mode", "local"}, {"secrets.chatGPTCredentialKey", ""}, {"secrets.chatGPTCredentialKey", "invalid"},
 	} {
 		t.Run(tc.key, func(t *testing.T) {
 			out, err := helm(t, "template", "reka", ".", "-f", "ci/base.yaml", "--set", tc.key+"="+tc.value)

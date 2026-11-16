@@ -13,6 +13,7 @@ import (
 	"github.com/aleemkin/reka/internal/core/billing/bootstrap"
 	"github.com/aleemkin/reka/internal/core/billing/migrations"
 	"github.com/aleemkin/reka/internal/core/store/postgres"
+	learningtestkit "github.com/aleemkin/reka/internal/core/testkit"
 	"github.com/aleemkin/reka/internal/core/testkit/fakes"
 	"github.com/aleemkin/reka/internal/platform/testdb"
 	"github.com/aleemkin/reka/internal/platform/transport"
@@ -21,6 +22,7 @@ import (
 
 func hostedEnv(t *testing.T) {
 	t.Helper()
+	t.Setenv("CHATGPT_CREDENTIAL_KEY", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
 	for key, value := range map[string]string{"DATABASE_URL": "postgres://example.invalid/reka", "PUBLIC_BASE_URL": "https://reka.example", "TLS_CERT_FILE": "cert", "TLS_KEY_FILE": "key", "INFERENCE_RPC_TARGET": "inference:9091"} {
 		t.Setenv(key, value)
 	}
@@ -61,6 +63,10 @@ func TestAppLifecycle(t *testing.T) {
 	if err = bootstrap.WithLock(ctx, pool, func(conn *sql.Conn) error { return bootstrap.Activate(ctx, conn) }); err != nil {
 		t.Fatal(err)
 	}
+	source := learningtestkit.NewLearning(t, database).BuildConcept()
+	if _, err = pool.Exec(`INSERT INTO chat_threads(id,user_id,concept_id,context,created_at,expires_at) VALUES('expired',$1,$2,'private',1,2),('current',$1,$2,'keep',1,$3)`, source.User.ID, source.Concept.ID, time.Now().Add(time.Hour).UnixMilli()); err != nil {
+		t.Fatal(err)
+	}
 	pki := testkit.New(t)
 	pki.Role("core")
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
@@ -98,6 +104,23 @@ func TestAppLifecycle(t *testing.T) {
 	probe.Close()
 	if err = application.Start(ctx); err != nil {
 		t.Fatal(err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		var expired, current int
+		if err = pool.QueryRow(`SELECT count(*) FILTER (WHERE id='expired'),count(*) FILTER (WHERE id='current') FROM chat_threads`).Scan(&expired, &current); err != nil {
+			t.Fatal(err)
+		}
+		if current != 1 {
+			t.Fatal("maintenance removed current chat")
+		}
+		if expired == 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("runtime did not start AI expiry maintenance")
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 	for _, path := range []string{"/livez", "/readyz"} {
 		response, err := http.Get("http://" + probeAddr + path)

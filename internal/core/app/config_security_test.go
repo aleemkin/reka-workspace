@@ -28,6 +28,16 @@ func TestConfigRejectsMalformedLimitsAndUnknownRoles(t *testing.T) {
 		}
 	}
 }
+
+func TestConfigRequiresPersistentChatGPTKey(t *testing.T) {
+	hostedEnv(t)
+	for _, key := range []string{"", "not-base64", "c2hvcnQ="} {
+		t.Setenv("CHATGPT_CREDENTIAL_KEY", key)
+		if app.DefaultConfig().Validate() == nil {
+			t.Fatal("missing or invalid ChatGPT key accepted")
+		}
+	}
+}
 func TestOperatorTLSCertificate(t *testing.T) {
 	pki := testkit.New(t)
 	pki.Role("core")

@@ -48,6 +48,16 @@ func streamError(code string, problem *streamProblem) error {
 	switch code {
 	case "rate_limit_exceeded", "insufficient_quota", "usage_limit_reached", "usage_limit_exceeded":
 		return failure("chatgpt_usage_limit", 429)
+	case "subscription_sharing_usage_limit_exceeded":
+		return failure("chatgpt_usage_limit", 429)
+	case "subscription_sharing_usage_unavailable", "subscription_sharing_user_unavailable":
+		return failure("provider_unavailable", 503)
+	case "subscription_sharing_invalid_user":
+		return failure("chatgpt_reconnect_required", 409)
+	case "subscription_sharing_user_not_eligible", "subscription_sharing_route_not_supported", "chatpass_v2_scope_not_authorized", "chatpass_v2_invalid_authorization_context":
+		return failure("chatgpt_plan_unavailable", 403)
+	case "subscription_sharing_unsupported_capability":
+		return failure("model_request_rejected", 422)
 	case "invalid_api_key", "authentication_error", "token_expired", "session_expired":
 		return failure("chatgpt_reconnect_required", 409)
 	case "permission_denied", "model_not_found":
@@ -136,7 +146,7 @@ func (s *Service) complete(ctx context.Context, user string, setting Setting, in
 	if logicalID != "" {
 		// Checkpointed learning jobs can produce complete document batches. A
 		// chat-length deadline must not cut off a healthy background response.
-		requestTimeout = 15 * time.Minute
+		requestTimeout = backgroundRequestTimeout
 		copy := *s.HTTP
 		copy.Timeout = requestTimeout
 		client = &copy
@@ -291,6 +301,9 @@ func (s *Service) GenerateJSON(ctx context.Context, r taskruntime.JSONRequest) (
 	}
 	var providerErr *Error
 	if errors.As(err, &providerErr) {
+		if providerErr.Code == "chatgpt_plan_unavailable" {
+			return nil, taskruntime.Usage{}, jobs.MarkNonRetryable(err)
+		}
 		switch providerErr.Status {
 		case 401, 403, 409, 429:
 			err = pausedError{providerErr}

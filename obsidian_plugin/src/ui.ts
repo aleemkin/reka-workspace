@@ -38,7 +38,7 @@ export class RekaSettingsTab extends PluginSettingTab {
       .setDesc('These folders and their subfolders are never uploaded. Attachments and hidden folders are always excluded.')
       .addTextArea(input => input.setPlaceholder('Private\nTemplates').setValue(settings.excludeFolders.join('\n'))
         .setDisabled(plugin.busy).onChange(async value => { settings.excludeFolders = foldersFrom(value); await plugin.save(); }));
-    containerEl.createEl('p', { text: 'Exclude an individual note with reka: false in its YAML properties, or the tag #reka/ignore. Empty notes and notes over 32,768 UTF-8 bytes are skipped.', cls: 'reka-help' });
+    containerEl.createEl('p', { text: 'Exclude an individual note with reka: false in its YAML properties, or the tag #reka/ignore. Empty notes and notes over 5,000,000 UTF-8 bytes are skipped.', cls: 'reka-help' });
     new Setting(containerEl).setName('Practice new notes')
       .setDesc('Enroll newly published notes for spoken practice. Existing enrollment choices in Reka are preserved.')
       .addToggle(toggle => toggle.setValue(settings.enrollNewNotes).setDisabled(plugin.busy)

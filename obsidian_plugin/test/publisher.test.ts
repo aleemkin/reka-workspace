@@ -46,8 +46,8 @@ test('folder boundaries, hidden files and opt-outs never send private content', 
 
 test('UTF-8 byte cap, empty notes and read failures are reported without archiving existing content', async () => {
   const f = fixture();
-  f.source.set('Limit.md', 'x'.repeat(32768));
-  f.source.set('Large.md', '界'.repeat(11000));
+  f.source.set('Limit.md', 'x'.repeat(5_000_000));
+  f.source.set('Large.md', '界'.repeat(1_666_667));
   f.source.set('Empty.md', ' \n');
   f.source.set('Unreadable.md', 'content');
   f.source.unreadable.add('Unreadable.md');

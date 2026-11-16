@@ -32,7 +32,7 @@ func (r *NoteRepo) UpsertNote(ctx context.Context, note *Note) error {
 	return r.Query(ctx).Table("notes").Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "id"}}, DoUpdates: clause.AssignmentColumns([]string{"path", "title", "lifecycle", "enrolled", "knowledge_state", "importance", "marked_for_review_at", "current_revision_id", "last_seen_at", "updated_at", "archived_at"})}).Create(note).Error
 }
 func (r *NoteRepo) ListNotes(ctx context.Context, vaultID, lifecycle string, enrolled *bool, limit int, cursor string) ([]Note, string, error) {
-	query := r.Query(ctx).Table("notes").Select("notes.*, COALESCE((SELECT extraction_state FROM note_revisions WHERE id=notes.current_revision_id),'') AS extraction_state").Where("vault_id = ?", vaultID)
+	query := r.Query(ctx).Table("notes").Select("notes.*, COALESCE((SELECT extraction_state FROM note_revisions WHERE id=notes.current_revision_id),'') AS extraction_state, COALESCE((SELECT processing_progress FROM note_revisions WHERE id=notes.current_revision_id),'') AS processing_progress").Where("vault_id = ?", vaultID)
 	if lifecycle != "" {
 		query = query.Where("lifecycle = ?", lifecycle)
 	}

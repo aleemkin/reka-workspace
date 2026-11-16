@@ -5,8 +5,8 @@ import (
 	"unicode/utf8"
 )
 
-// MaxContentBytes bounds the original document, independently of its format.
-const MaxContentBytes = 32 * 1024
+// MaxContentBytes bounds transport size; model admission separately measures tokens.
+const MaxContentBytes = 5_000_000
 
 // ValidateContent is shared by upload admission and the Inference entry point.
 func ValidateContent(content string) error {

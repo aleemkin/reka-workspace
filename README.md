@@ -8,12 +8,13 @@ Two Go services run as three application Deployments on Kubernetes:
 | Process | Binary | Responsibility |
 |---|---|---|
 | API | `reka-core api` | HTTPS, Google/PKCE login, publishing, practice/audio, billing and private AI admission |
-| Worker | `reka-core worker` | Durable extraction, question generation, grading and scheduling |
-| Inference | `reka-inference` | Model prompts, validation, STT and Workers AI dispatch; holds provider tokens, has no SQL |
+| Worker | `reka-core worker` | ChatGPT extraction, question generation, grading and FSRS scheduling |
+| Inference | `reka-inference` | Whisper and Workers AI dispatch; holds Cloudflare tokens, has no SQL |
 
 Core owns PostgreSQL, the durable queue, financial ledger and shared account quotas.
 Inference requests admission and reports usage through Core's private mTLS gRPC
-endpoint. API/worker call inference over mTLS. Cloudflare Tunnel exposes only
+endpoint. API calls speech inference over mTLS; Core calls ChatGPT directly using
+each user's encrypted connection. Cloudflare Tunnel exposes only
 Core's HTTPS API. Production uses Helm/Kubernetes; Compose is for development.
 
 The [Obsidian plugin](obsidian_plugin/README.md) is the client. It publishes
@@ -27,15 +28,15 @@ Actual microphone/TTS behavior needs verification on the intended devices.
 Requirements: Go 1.26.11 or a newer patched release, Node 22+, FFmpeg, Docker with Compose.
 
 ```sh
-make dev                 # local database + fake AI + API/worker + inference
+make dev                 # local database + fake speech + API/worker + inference
 cd obsidian_plugin
 npm ci
 REKA_BASE_URL=https://localhost:8443 npm run dev
 ```
 
 Trust the generated development CA for local Obsidian HTTPS; see
-[Development](docs/DEVELOPMENT.md). Development uses fixture AI responses,
-never real provider credentials. Hosted builds use Google login and Workers AI.
+[Development](docs/DEVELOPMENT.md). Local speech uses fixture responses; language
+tasks need a [ChatGPT connection](docs/CHATGPT.md). Automated tests fake both providers.
 
 ## Check and build
 

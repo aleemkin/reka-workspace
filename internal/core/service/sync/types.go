@@ -48,7 +48,7 @@ type NoteUploadResult struct {
 // publish while a note is being written; a revision replaced within this
 // window is skipped before any model call, so only a note that has stopped
 // changing is extracted and paid for.
-const ExtractionQuietPeriod = 2 * time.Minute
+const ExtractionQuietPeriod = 10 * time.Second
 
 // ExtractNoteJobPayload is the JSON payload for the asynchronous `extract_note` job.
 type ExtractNoteJobPayload struct {

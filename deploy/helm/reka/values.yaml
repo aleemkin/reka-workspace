@@ -48,6 +48,8 @@ database:
   reservedConnections: 20
 
 core:
+  # Optional existing PVC with release files; mounted read-only at /downloads.
+  downloadsClaim: ""
   # Query connections per api or worker pod; one LISTEN connection is additional.
   databaseConnections: 7
   workers:
@@ -66,7 +68,7 @@ core:
 
 billing:
   # off, shadow (measure without charging) or enforced.
-  mode: shadow
+  mode: off
   merchantName: ""
   # Upper bound for one paid Workers AI call; also sizes queued-work holds.
   maxCallNeurons: 20000
@@ -147,6 +149,8 @@ secrets:
     webhookSecret: ""
   # base64 of 32 random bytes; encrypts stored call checkpoints.
   billingCheckpointKey: ""
+  # Separate key for ChatGPT credentials and Responses checkpoints. Back it up.
+  chatGPTCredentialKey: ""
   backup:
     resticRepository: ""
     resticPassword: ""

@@ -23,6 +23,15 @@ Use separate private values files: `.secrets/values.yaml` for environment settin
 and `.secrets/secrets.yaml` for credentials (see `deploy/secrets.example.yaml`).
 Keep secrets out of Git and command-line literal values. Only Inference receives
 Workers AI tokens; Core gets a token-free pool projection and billing/payment keys.
+Core also needs `secrets.chatGPTCredentialKey`, generated separately with
+`openssl rand -base64 32`. API and worker must share this persistent key. Keep it
+outside the database backup with the deployment secrets. Billing defaults to
+`off` for ChatGPT-funded learning.
+
+To serve releases through Core, set `core.downloadsClaim` to an existing PVC
+containing `reka-obsidian.zip`, `SHA256SUMS` and `release.json` (and an APK only
+if maintaining a separate release). API mounts it read-only at `/downloads`.
+Only the four named `/downloads/` routes are public; downloads bypass caches.
 
 ## Upgrade from the old three-service release
 
@@ -40,8 +49,10 @@ schema, the practice API and the admission owner; old APKs are unsupported.
 3. Pause writes/admission, stop new worker claims and drain uploads/jobs/settlements.
    Reconcile unknown provider calls. Stop the old dispatchers before ownership moves.
 4. Apply the new chart/runtime pair. The Core migration command applies both
-   existing migration histories and activates them; migration 3 resolves duplicate
-   pending attempts and adds upload ownership/idempotency metadata.
+   existing migration histories and activates schema version 5. The migrator
+   handles both origin's version-3 ChatGPT database and the refactor's version-3
+   pending-practice database without dropping data. Migration 5 repairs missing
+   question/version links. Verify this against a restore before production cutover.
 5. Verify login, publishing, pending resume/skip, private admission, learning,
    billing/quotas, telemetry and backup status; then reopen traffic. Real provider
    smoke calls cost money and should be chosen explicitly by the operator.

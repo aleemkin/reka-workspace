@@ -20,6 +20,13 @@ Migration 3 cancels older duplicate pending questions without grading them,
 enforces one `awaiting_input` attempt per vault and adds upload digest/ownership,
 deadline and resolution metadata. Submitted attempts and financial history remain.
 
+Migration 4 contains ChatGPT connections, task preferences, chats and Responses
+checkpoints. Migration 5 backfills question/concept-version links for older writers.
+The migrator also recognizes origin's version-3 ChatGPT schema: it adds pending
+practice, adopts the identical ChatGPT migration as version 4, and continues to 5.
+Existing credentials, notes and migration records are retained. Both histories
+have isolated PostgreSQL upgrade tests.
+
 Entity groups: users/sessions/native grants; owned vaults/settings; notes and
 immutable revisions; concepts/versions; questions/versions; attempts/evaluations;
 FSRS schedules/review logs; durable jobs; billing journal/holds; payments/webhooks;

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"encoding/base64"
 	"errors"
 	"net"
 	"net/netip"
@@ -21,27 +22,27 @@ type Config struct {
 	DownloadDirectory    string
 	ChatGPTCredentialKey string
 	PublicBaseURL        string
-	TrustedProxyCIDRs  []string
-	CoreDBMaxConns     int
-	WorkerInteractive  int
-	WorkerBackground   int
-	WorkerMaintenance  int
-	TLSCertFile        string
-	TLSKeyFile         string
-	DatabaseURL        string
-	NativeClientsJSON  string
-	TelemetryEndpoint  string
-	AudioMaxBytes      int64
-	AudioConcurrency   int
-	AudioPerTenant     int
-	LLMProvider        llm.LLMProvider
-	HTTPSAddr          string
-	ServerID           string
-	GoogleClientID     string
-	GoogleClientSecret string
-	GoogleRedirectURL  string
-	Version            string
-	configErr          error
+	TrustedProxyCIDRs    []string
+	CoreDBMaxConns       int
+	WorkerInteractive    int
+	WorkerBackground     int
+	WorkerMaintenance    int
+	TLSCertFile          string
+	TLSKeyFile           string
+	DatabaseURL          string
+	NativeClientsJSON    string
+	TelemetryEndpoint    string
+	AudioMaxBytes        int64
+	AudioConcurrency     int
+	AudioPerTenant       int
+	LLMProvider          llm.LLMProvider
+	HTTPSAddr            string
+	ServerID             string
+	GoogleClientID       string
+	GoogleClientSecret   string
+	GoogleRedirectURL    string
+	Version              string
+	configErr            error
 }
 
 func DefaultConfig() Config {
@@ -74,6 +75,9 @@ func DefaultConfig() Config {
 func (c Config) Validate() error {
 	if c.configErr != nil {
 		return errors.New("invalid numeric configuration")
+	}
+	if key, err := base64.StdEncoding.DecodeString(c.ChatGPTCredentialKey); err != nil || len(key) != 32 {
+		return errors.New("CHATGPT_CREDENTIAL_KEY must be base64 of 32 bytes")
 	}
 	if !strings.HasPrefix(c.DatabaseURL, "postgres://") && !strings.HasPrefix(c.DatabaseURL, "postgresql://") {
 		return errors.New("PostgreSQL DATABASE_URL is required")

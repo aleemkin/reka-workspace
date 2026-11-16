@@ -37,7 +37,7 @@ JOIN concept_versions cv ON cv.id = c.current_version_id
 JOIN concept_schedule cs ON cs.concept_id = c.id
 WHERE note.vault_id = @vault_id
   AND note.lifecycle = 'active' AND note.enrolled = 1 AND c.status = 'active'
-  AND EXISTS (SELECT 1 FROM questions q JOIN question_versions qv ON qv.question_id=q.id WHERE q.primary_concept_id=c.id AND q.status='active' AND jsonb_exists(qv.concept_version_ids::jsonb,c.current_version_id))
+  AND EXISTS (SELECT 1 FROM questions q JOIN question_versions qv ON qv.question_id=q.id JOIN question_version_concepts link ON link.question_version_id=qv.id AND link.concept_id=c.id AND link.concept_version_id=c.current_version_id WHERE q.primary_concept_id=c.id AND q.status='active')
   AND (NOT CAST(@filter_notes AS boolean) OR note.id = ANY(CAST(@note_ids AS text[])))`, sql.Named("vault_id", filter.VaultID), sql.Named("cooldown_threshold", filter.NowMS-filter.CooldownMS), sql.Named("filter_notes", len(filter.NoteIDs) > 0), sql.Named("note_ids", pq.Array(filter.NoteIDs))).Scan(&rows).Error
 	return rows, err
 }

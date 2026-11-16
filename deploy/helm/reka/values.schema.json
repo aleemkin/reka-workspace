@@ -216,6 +216,7 @@
     "core": {
       "type": "object",
       "properties": {
+        "downloadsClaim": { "type": "string" },
         "databaseConnections": {
           "type": "integer",
           "minimum": 1,
@@ -558,6 +559,10 @@
           "type": "string",
           "pattern": "^[A-Za-z0-9+/]{43}=$"
         },
+        "chatGPTCredentialKey": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9+/]{43}=$"
+        },
         "backup": {
           "type": "object",
           "properties": {
@@ -663,6 +668,7 @@
         "databasePassword",
         "databaseCA",
         "billingCheckpointKey",
+        "chatGPTCredentialKey",
         "backup",
         "tunnelCredentials",
         "workersAIAccounts"

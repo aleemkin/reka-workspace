@@ -109,3 +109,28 @@ transactions. Existing tenant, job fencing, payment and quota tests are retained
 Local code/artifact checks do not deploy Azure. Actual installed Obsidian,
 Google browser return and device microphone/TTS checks remain operational
 acceptance tasks; no real payments or paid model calls are implied.
+
+## Origin feature integration corrections
+
+The locally available `origin/main` ChatGPT implementation is retained inside
+Core. Speech remains in Inference. Restored the 5,000,000-byte document limit,
+32 MiB upload envelope, ten-second quiet period, progress listings and worker
+expiry maintenance. Public release downloads now pass the full router and can
+mount an existing read-only PVC. Helm provisions the shared ChatGPT key and
+permits public HTTPS from Core workers; personal learning remains billing-exempt.
+
+Schema version 5 handles both version-3 histories: origin's ChatGPT schema and
+the refactor's pending-practice schema. Forward migration preserves existing
+connections/notes and backfills question-version links. Candidate selection,
+question acquisition and pending validation use the same normalized links.
+
+Interrupted Responses require explicit owner recovery after twenty minutes,
+including acknowledgement of possible duplicate allowance usage. Completed
+checkpoints are retained. Actual subscription-limit codes pause work without
+burning retry attempts. See [ChatGPT operations](docs/CHATGPT.md).
+
+Verification passed: full Go race suite with the actual TypeScript/Core bridge,
+both migration-history upgrade paths, vet/staticcheck/deadcode, both Go builds,
+28 plugin tests and its production build, Helm lint/regressions and Kubernetes
+schema validation in both telemetry modes. No Azure or real-provider action
+was performed. The user's existing progress-model edits remain intact.

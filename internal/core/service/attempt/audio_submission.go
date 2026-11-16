@@ -181,6 +181,9 @@ func (s *Service) ReserveAudio(ctx context.Context, attemptID string, engine com
 	if a.PipelineState != "awaiting_input" {
 		return ctx, func() {}, ErrConflict
 	}
+	if s.jobQueue != nil && s.jobQueue.PersonalAI {
+		return ctx, func() {}, nil
+	}
 	principal, _ := identity.Require(ctx)
 	rate, err := engine.ResolveRate(admissionCtx)
 	if err != nil && engine.Mode() == commerce.ModeEnforced {

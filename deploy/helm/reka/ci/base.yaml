@@ -17,6 +17,7 @@ secrets:
     test
     -----END CERTIFICATE-----
   billingCheckpointKey: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+  chatGPTCredentialKey: AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=
   backup:
     resticRepository: s3:https://example.r2.cloudflarestorage.com/bucket/reka
     resticPassword: test-restic-password

@@ -3,7 +3,7 @@
 Use Go 1.26.11 (or a newer patched release), Node 22+, FFmpeg and Docker Compose. Helm 3/kubeconform are needed
 for chart validation; protobuf generation uses the pinned tools below.
 
-## Credential-free local run
+## Local run
 
 ```sh
 make dev
@@ -18,9 +18,11 @@ processes; `docker compose down` stops dependencies and retains the database.
 Development listeners bind only to loopback. Development login is registered
 only with `REKA_DEVELOPMENT=1` and a validated loopback origin/listeners; it
 issues a local 24-hour fixture session. This mode is not enabled by the chart.
-The fake AI returns clearly identified fixture feedback, not meaningful grades.
-Publish a small sample note first. No real credentials or paid provider calls
-are required for this path.
+The fake provider supplies fixture Whisper transcripts. Language tasks use a
+connected ChatGPT account; publishing requires that connection and may consume its
+allowance. `make dev` creates a persistent owner-only credential key in
+`.secrets/dev/chatgpt.key`. Preserve it with the development database. Automated
+tests inject fake language providers and require no provider credentials.
 
 For the plugin:
 

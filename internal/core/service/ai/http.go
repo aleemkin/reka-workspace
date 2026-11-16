@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -12,6 +13,20 @@ import (
 )
 
 func (s *Service) Register(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/v1/ai/requests", func(w http.ResponseWriter, r *http.Request) {
+		requests, err := s.PendingRequests(r.Context())
+		respond(w, map[string]any{"requests": requests}, err)
+	})
+	mux.HandleFunc("POST /api/v1/ai/requests/{id}/recover", func(w http.ResponseWriter, r *http.Request) {
+		var input struct {
+			AcceptDuplicateUsage bool `json:"accept_duplicate_usage"`
+		}
+		if !decode(w, r, &input, 4096) {
+			return
+		}
+		err := s.RecoverRequest(r.Context(), r.PathValue("id"), input.AcceptDuplicateUsage)
+		respond(w, map[string]bool{"recovered": err == nil}, err)
+	})
 	mux.HandleFunc("GET /api/v1/ai/connection", func(w http.ResponseWriter, r *http.Request) { v, e := s.Status(r.Context()); respond(w, v, e) })
 	mux.HandleFunc("POST /api/v1/ai/connection/start", func(w http.ResponseWriter, r *http.Request) {
 		var input struct {
@@ -121,13 +136,25 @@ func (s *Service) Maintenance(ctx context.Context) {
 	ticker := time.NewTicker(time.Hour)
 	defer ticker.Stop()
 	for {
-		now := time.Now().UnixMilli()
-		_, _ = s.DB.Writer().ExecContext(ctx, `DELETE FROM chat_threads WHERE expires_at<=$1`, now)
-		_, _ = s.DB.Writer().ExecContext(ctx, `DELETE FROM ai_imports WHERE expires_at<=$1`, now)
+		cleanup, cancel := context.WithTimeout(ctx, 10*time.Second)
+		err := s.expire(cleanup)
+		cancel()
+		if err != nil && ctx.Err() == nil {
+			slog.WarnContext(ctx, "AI expiry cleanup failed")
+		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
 		}
 	}
+}
+
+func (s *Service) expire(ctx context.Context) error {
+	now := time.Now().UnixMilli()
+	if _, err := s.DB.Writer().ExecContext(ctx, `DELETE FROM chat_threads WHERE expires_at<=$1`, now); err != nil {
+		return err
+	}
+	_, err := s.DB.Writer().ExecContext(ctx, `DELETE FROM ai_imports WHERE expires_at<=$1`, now)
+	return err
 }

@@ -125,7 +125,7 @@ export class RekaApi {
       const path = text(row.path);
       if (!paths.delete(path)) throw new Error('Invalid upload result path.');
       return { path, status: text(row.status), note_id: typeof row.note_id === 'string' ? row.note_id : '',
-        ...(typeof row.error === 'string' && row.error ? { error: row.error } : {}) };
+        ...(typeof row.error === 'string' && row.error ? { error: friendlyAdmission(row.error) } : {}) };
     });
   }
   async rename(vaultId: string, from: string, to: string): Promise<void> {
@@ -137,4 +137,11 @@ export class RekaApi {
   async activate(noteId: string): Promise<void> {
     await this.request('PATCH', `notes/${encodeURIComponent(noteId)}`, { lifecycle: 'active' });
   }
+}
+
+function friendlyAdmission(message: string): string {
+  if (message.includes('chatgpt_connection_required') || message.includes('chatgpt_reconnect_required')) return 'Connect your ChatGPT account in Reka, then publish again.';
+  if (message.includes('exceeds_model_token_budget')) return 'This note exceeds the selected model’s token budget. Split it or choose a supported model with more context.';
+  if (message.includes('usage_limit')) return 'Check ChatGPT settings → Usage, then retry when allowance is available.';
+  return message.startsWith('conflict:') ? 'conflict:' : 'Reka did not accept this note. It remains pending; retry publishing.';
 }

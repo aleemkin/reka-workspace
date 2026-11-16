@@ -94,6 +94,10 @@ func TokenAuth(authenticator TokenAuthenticator) func(http.Handler) http.Handler
 }
 
 func isExemptPath(path string) bool {
+	switch path {
+	case "/downloads/reka.apk", "/downloads/reka-obsidian.zip", "/downloads/SHA256SUMS", "/downloads/release.json":
+		return true
+	}
 	return path == "/startupz" || path == "/livez" || path == "/readyz" || path == "/billing" || path == "/billing/checkout" || path == "/billing/verify" || path == "/billing/logout" || path == "/api/v1/billing/razorpay/webhook" || path == "/healthz" ||
 		path == "/api/v1/health" ||
 		path == "/api/v1/audio/health" ||

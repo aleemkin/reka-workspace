@@ -43,13 +43,15 @@ type Note struct {
 	CurrentRevisionID *string `json:"current_revision_id"`                                         // Active note_revisions record pointer
 	LastSeenAt        int64   `json:"last_seen_at"`                                                // Timestamp when last seen in client sync manifest
 	UpdatedAt         int64   `gorm:"autoCreateTime:false;autoUpdateTime:false" json:"updated_at"` // Timestamp of last note mutation
-	ArchivedAt        *int64  `json:"archived_at"`                                                 // Timestamp when note was archived/deleted
-	ExtractionState   string  `gorm:"->" json:"extraction_state,omitempty"`                        // Current revision's extraction state; set by note listings
+	ArchivedAt         *int64  `json:"archived_at"`                                                 // Timestamp when note was archived/deleted
+	ProcessingProgress string  `gorm:"->" json:"processing_progress,omitempty"`
+	ExtractionState    string  `gorm:"->" json:"extraction_state,omitempty"` // Current revision's extraction state; set by note listings
 }
 
 // NoteRevision represents an immutable snapshot of note content at a specific version.
 type NoteRevision struct {
-	ID              string `json:"id"`               // Unique revision ULID
+	ProcessingProgress string `json:"processing_progress,omitempty"`
+	ID                 string `json:"id"` // Unique revision ULID
 	NoteID          string `json:"note_id"`          // Parent note ULID
 	RawHash         string `json:"raw_hash"`         // SHA-256 of raw file content for fast sync detection
 	SemanticHash    string `json:"semantic_hash"`    // SHA-256 of normalized text (ignores cosmetic whitespace)

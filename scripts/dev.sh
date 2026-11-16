@@ -12,6 +12,10 @@ else
   make dev-certs
 fi
 mkdir -p .secrets/dev
+if [[ ! -f .secrets/dev/chatgpt.key ]]; then
+  (umask 077; openssl rand -base64 32 > .secrets/dev/chatgpt.key)
+fi
+export CHATGPT_CREDENTIAL_KEY="$(cat .secrets/dev/chatgpt.key)"
 printf '%s\n' '[{"name":"development","accountId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","apiToken":"development-only","weight":1}]' > .secrets/dev/accounts.json
 chmod 600 .secrets/dev/accounts.json
 export DATABASE_URL='postgres://reka:development-only@127.0.0.1:5432/reka?sslmode=disable'

@@ -2,7 +2,7 @@ declare const REKA_BASE_URL: string | undefined;
 export const SERVER = typeof REKA_BASE_URL === 'string' ? REKA_BASE_URL : 'https://reka.aleemk.in';
 export const CLIENT_ID = 'obsidian';
 export const REDIRECT_URI = 'obsidian://reka/auth';
-export const MAX_NOTE_BYTES = 32_768;
+export const MAX_NOTE_BYTES = 5_000_000;
 
 export interface User { id: string; email: string; name: string }
 export interface Session { token: string; expiresAt: number; user: User }

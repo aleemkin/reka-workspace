@@ -4,13 +4,15 @@ Production settings live in `deploy/helm/reka/values.yaml`, validated by
 `values.schema.json` and chart regression tests. Supply credentials through a
 separate private values file based on `deploy/secrets.example.yaml`.
 Local real-provider settings are illustrated in `.env.example`; `make dev`
-constructs an isolated fake-provider environment instead.
+constructs local PostgreSQL and a fake Whisper provider. Language tasks use a ChatGPT connection.
 
 ## Core
 
 | Setting | Purpose |
 |---|---|
 | `CORE_ROLE` | `api`, `worker`, or `all` (`reka-core serve`) |
+| `CHATGPT_CREDENTIAL_KEY` | Required base64 of 32 random bytes; same persistent key on API/worker replicas |
+| `DOWNLOAD_DIRECTORY` | Optional read-only release directory; chart mounts `core.downloadsClaim` at `/downloads` |
 | `DATABASE_URL` / `PGSSLROOTCERT` | PostgreSQL connection; verify-full TLS in production |
 | `CORE_DB_MAX_CONNS` | Query pool size; chart accounts for notification listeners and surge replicas |
 | `INFERENCE_RPC_TARGET` | Private Inference host:port |
@@ -37,11 +39,9 @@ to `:9091`. `WORKERS_AI_ACCOUNTS_FILE` includes provider tokens here, unlike Cor
 projection. Account names, IDs, weights and optional daily neuron limits must
 agree between the two files; the chart generates both from one source.
 
-Model environment variables are `WORKERS_AI_EXTRACT_MODEL`,
-`WORKERS_AI_QUESTION_MODEL`, `WORKERS_AI_JUDGE_MODEL` and
-`WORKERS_AI_SPEECH_MODEL`. The chart retains current task models. Neuron
-reservation estimates, speech neurons/minute, speech concurrency and the
-thinking-off model list remain configurable in `values.workersAI`.
+`WORKERS_AI_SPEECH_MODEL`, speech neurons/minute and speech concurrency configure
+Whisper. Language task model/reasoning choices belong to each user's ChatGPT
+settings in Core, as described in [ChatGPT](CHATGPT.md).
 `WORKERS_AI_BASE_URL` supports the development fixture/provider testing; hosted
 configuration uses the default Cloudflare API endpoint.
 
@@ -68,5 +68,8 @@ and rollout surge must still fit PostgreSQL's connection budget.
 Observability is `none` or `cloud`, using the official collector image and a
 private OTLP endpoint. Cloud authorization is mounted only into that collector.
 Backup credentials and tunnel credentials belong only to their workloads.
+Set `secrets.chatGPTCredentialKey` separately from `billingCheckpointKey` and keep
+both with the deployment secrets outside database backups. Workers need public
+HTTPS egress for ChatGPT; the chart excludes private ranges from that rule.
 Kubernetes Secrets need cluster encryption-at-rest and access control; they are
 not permission to commit plaintext private values to Git.

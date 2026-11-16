@@ -262,6 +262,7 @@ func (f *Learning) BuildQuestion() *Learning {
 	f.QuestionVersion.ConceptVersionIDs = string(versions)
 	f.must(f.Store.Questions().InsertQuestion(f.Context, &f.Question))
 	f.must(f.Store.Questions().InsertQuestionVersion(f.Context, &f.QuestionVersion))
+	f.must(f.Store.Questions().LinkQuestionConcept(f.Context, f.QuestionVersion.ID, f.Concept.ID, f.ConceptVersion.ID))
 	return f
 }
 

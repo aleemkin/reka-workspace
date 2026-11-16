@@ -56,6 +56,10 @@ func migrateTx(ctx context.Context, tx *sql.Tx) error {
 	if err := tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(version),0) FROM reka_schema_migrations").Scan(&current); err != nil {
 		return err
 	}
+	adoptedChatGPT, err := adoptOriginChatGPT(ctx, tx, current)
+	if err != nil {
+		return err
+	}
 	entries, err := fs.ReadDir(migrations, "migrations")
 	if err != nil {
 		return err
@@ -80,8 +84,10 @@ func migrateTx(ctx context.Context, tx *sql.Tx) error {
 		if err != nil {
 			return err
 		}
-		if _, err = tx.ExecContext(ctx, string(script)); err != nil {
-			return fmt.Errorf("PostgreSQL migration %s: %w", entry.Name(), err)
+		if version != 4 || !adoptedChatGPT {
+			if _, err = tx.ExecContext(ctx, string(script)); err != nil {
+				return fmt.Errorf("PostgreSQL migration %s: %w", entry.Name(), err)
+			}
 		}
 		if _, err = tx.ExecContext(ctx, "INSERT INTO reka_schema_migrations(version,applied_at) VALUES($1,(EXTRACT(EPOCH FROM clock_timestamp())*1000)::BIGINT)", version); err != nil {
 			return err
@@ -91,6 +97,31 @@ func migrateTx(ctx context.Context, tx *sql.Tx) error {
 		return fmt.Errorf("database schema version %d is newer than supported version %d", current, latest)
 	}
 	return nil
+}
+
+// origin/main shipped the identical ChatGPT migration as version 3, while the
+// refactor used 3 for pending practice and 4 for ChatGPT. Merge the two schemas
+// under the migration lock, preserving origin's records and existing ledger.
+func adoptOriginChatGPT(ctx context.Context, tx *sql.Tx, current int) (bool, error) {
+	if current != 3 {
+		return false, nil
+	}
+	var installed, pendingPractice bool
+	err := tx.QueryRowContext(ctx, `SELECT to_regclass('ai_connections') IS NOT NULL AND to_regclass('ai_model_checks') IS NOT NULL,
+EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='attempts' AND column_name='resolved_at')`).Scan(&installed, &pendingPractice)
+	if err != nil || !installed {
+		return false, err
+	}
+	if !pendingPractice {
+		script, err := migrations.ReadFile("migrations/0003_practice_pending.sql")
+		if err != nil {
+			return false, err
+		}
+		if _, err := tx.ExecContext(ctx, string(script)); err != nil {
+			return false, fmt.Errorf("origin pending-practice migration: %w", err)
+		}
+	}
+	return true, nil
 }
 
 // CheckSchema only reads migration metadata; runtime startup never applies DDL.

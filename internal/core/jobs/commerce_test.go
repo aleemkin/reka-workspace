@@ -3,14 +3,52 @@ package jobs
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"testing"
 
+	api "github.com/aleemkin/reka/internal/contracts/commerce"
 	"github.com/aleemkin/reka/internal/contracts/learning"
 	commerce "github.com/aleemkin/reka/internal/core/billing/accounting"
 	"github.com/aleemkin/reka/internal/core/billing/migrations"
 	"github.com/aleemkin/reka/internal/core/store/system"
 	"github.com/aleemkin/reka/internal/core/testkit"
 )
+
+type personalBillingProbe struct{ t *testing.T }
+
+func (p personalBillingProbe) Mode() string { return api.ModeEnforced }
+func (p personalBillingProbe) ResolveRate(context.Context) (api.RateCard, error) {
+	p.t.Fatal("personal learning must not resolve a billing rate")
+	return api.RateCard{}, nil
+}
+
+func TestPersonalJobsSnapshotPreferencesAndRemainBillingExempt(t *testing.T) {
+	f := newJobFixture(t)
+	learning := testkit.NewLearning(t, f.database).BuildNote()
+	if _, err := f.database.Writer().Exec(`INSERT INTO ai_settings(user_id,task,model,reasoning) VALUES($1,'study','gpt-6-astra','high')`, learning.User.ID); err != nil {
+		t.Fatal(err)
+	}
+	f.queue.PersonalAI = true
+	f.queue.Commerce = personalBillingProbe{t}
+	if err := f.queue.EnqueueTx(learning.Context, f.repo, "extract_note", 1, map[string]string{"note_id": learning.Note.ID}, "personal", 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.database.Writer().Exec(`UPDATE ai_settings SET model='gpt-6-luna',reasoning='low'`); err != nil {
+		t.Fatal(err)
+	}
+	var config, tariff string
+	var exempt bool
+	if err := f.database.Reader().QueryRow(`SELECT ai_configuration,tariff_version,billing_exempt FROM jobs WHERE dedupe_key='personal'`).Scan(&config, &tariff, &exempt); err != nil {
+		t.Fatal(err)
+	}
+	var saved map[string]string
+	if err := json.Unmarshal([]byte(config), &saved); err != nil {
+		t.Fatal(err)
+	}
+	if !exempt || tariff != "" || saved["model"] != "gpt-6-astra" || saved["reasoning"] != "high" {
+		t.Fatalf("lost enqueue snapshot: %s %s exempt=%t", config, tariff, exempt)
+	}
+}
 
 func TestQueuedCommercialEraAndDescendantTariffRemainImmutable(t *testing.T) {
 	jobFixture := newJobFixture(t)

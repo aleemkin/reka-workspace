@@ -48,7 +48,7 @@ alone does not credit an account; server verification is authoritative.
 ## Publishing and privacy
 
 - Includes/excludes are case-sensitive vault-relative folders. Excludes win.
-  Attachments, hidden files, empty files and notes over 32,768 UTF-8 bytes are skipped.
+  Attachments, hidden files, empty files and notes over 5,000,000 UTF-8 bytes are skipped.
 - `reka: false` properties or `#reka/ignore` prevent upload; legacy opt-outs remain
   recognized. Opting out does not erase earlier published content.
 - Publishing sends selected Markdown, original paths, modification times and

@@ -21,6 +21,10 @@ func (application *App) Start(ctx context.Context) error {
 	}
 	runnerCtx, runnerCancel := context.WithCancel(context.Background())
 	application.runnerCancel = runnerCancel
+	if application.aiService != nil && application.runner != nil {
+		application.background.Add(1)
+		go func() { defer application.background.Done(); application.aiService.Maintenance(runnerCtx) }()
+	}
 	application.background.Add(1)
 	go func() {
 		defer application.background.Done()

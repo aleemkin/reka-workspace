@@ -1,9 +1,11 @@
 package practice_test
 
 import (
+	"database/sql"
 	"github.com/aleemkin/reka/internal/core/service/practice"
 	"github.com/aleemkin/reka/internal/core/store/testdb"
 	"github.com/aleemkin/reka/internal/core/testkit"
+	"os"
 	"testing"
 )
 
@@ -34,11 +36,18 @@ func TestForwardMigrationRetainsNewestValidPendingAndEnforcesUniqueness(t *testi
 	if _, err = db.Writer().Exec("UPDATE notes SET lifecycle='archived' WHERE id=$1", stale.Note.ID); err != nil {
 		t.Fatal(err)
 	}
-	// Reconstruct the old migration boundary in this isolated schema only.
-	if _, err = db.Writer().Exec(`ALTER TABLE attempts DROP COLUMN resolved_at,DROP COLUMN upload_digest,DROP COLUMN upload_owner,DROP COLUMN upload_until; DELETE FROM reka_schema_migrations WHERE version=3`); err != nil {
+	// Exercise migration 3 itself; later migrations remain installed.
+	if _, err = db.Writer().Exec(`ALTER TABLE attempts DROP COLUMN resolved_at,DROP COLUMN upload_digest,DROP COLUMN upload_owner,DROP COLUMN upload_until`); err != nil {
 		t.Fatal(err)
 	}
-	if err = db.Migrate(); err != nil {
+	script, err := os.ReadFile("../../../store/postgres/migrations/0003_practice_pending.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = db.WriteTx(f.Context, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(f.Context, string(script))
+		return err
+	}); err != nil {
 		t.Fatal(err)
 	}
 	for id, want := range map[string]string{first.ID: "cancelled", second.ID: "awaiting_input", stale.Attempt.ID: "cancelled"} {

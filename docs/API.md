@@ -10,11 +10,12 @@ UTF-8 text, whether prose or Markdown; there is no format field or heading requi
 Titles use the filename without its extension. Opt-out tags and frontmatter
 settings (see [Learning](LEARNING.md#opting-notes-out)) are sync controls; the extraction pipeline does not parse document structure.
 
-Each document is limited to **32,768 UTF-8 bytes**, measured before normalization.
+Each document is limited to **5,000,000 UTF-8 bytes**, measured before normalization.
+The upload envelope has a separate 32 MiB limit (`413` when exceeded).
 The batch response remains HTTP 200 with per-item results. Rejected items have
 `status: "failed"` and an `error` containing actual and maximum byte sizes; they create
-no note, revision, or job. Other items in the batch are processed normally. Inference
-also enforces this limit and returns `InvalidArgument` for oversized RPC content.
+no note, revision, or job. Other items in the batch are processed normally.
+Core also checks the connected ChatGPT model's complete token budget before accepting a note.
 
 Raw hashes detect byte changes. The second (`semantic_hash`) hash collapses Unicode
 whitespace to single spaces and trims the ends, preserving every other character.
@@ -22,10 +23,11 @@ Only whitespace changes to successfully extracted content can skip extraction;
 markup, punctuation and code changes trigger it. Indentation and paragraph-only
 edits deliberately count as unchanged. Stored revisions preserve the original text.
 
-Extraction processes the complete document in one call, with up to 16,384 output
-tokens and bounded repair attempts. Incomplete or invalid extraction never applies
-partial concept changes. Successful whole-document reconciliation retires unmatched
-concepts and retains the existing identity/schedule rules for matched concepts.
+Extraction covers the complete document. Large sources use a coverage outline and
+validated batches; incomplete output never applies partial concept changes.
+Successful whole-document reconciliation retires unmatched concepts and retains
+the existing identity/schedule rules for matched concepts. See [ChatGPT](CHATGPT.md)
+for connection, task settings, chat and interrupted-request recovery endpoints.
 
 ## Authentication
 

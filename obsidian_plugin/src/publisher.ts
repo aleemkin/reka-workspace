@@ -119,7 +119,7 @@ export class Publisher {
           if (!['created', 'updated', 'unchanged'].includes(result.status) || result.error || !result.note_id) {
             report.issues.push({ path: result.path, message: result.error?.startsWith('conflict:')
               ? 'A newer revision exists on Reka. Compare this file with your other device before retrying.'
-              : 'Reka did not accept this note. It remains pending; retry publishing.' });
+              : result.error || 'Reka did not accept this note. It remains pending; retry publishing.' });
             continue;
           }
           // Core's whitespace-only fast path can retain an archived/excluded lifecycle.

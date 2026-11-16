@@ -36,6 +36,9 @@ spec:
             - { name: ADMISSION_LISTEN, value: ":9093" }
             - { name: WORKERS_AI_ACCOUNTS_FILE, value: /etc/workers-ai/accounts.json }
             - { name: HTTPS_ADDR, value: ":8443" }
+            {{- if .Values.core.downloadsClaim }}
+            - { name: DOWNLOAD_DIRECTORY, value: /downloads }
+            {{- end }}
             - { name: PUBLIC_BASE_URL, value: {{ printf "https://%s" .Values.hostname | quote }} }
             - { name: GOOGLE_REDIRECT_URL, value: {{ printf "https://%s/api/v1/auth/google/callback" .Values.hostname | quote }} }
             - { name: TLS_CERT_FILE, value: /etc/rpc/tls.crt }
@@ -52,10 +55,17 @@ spec:
           {{- include "reka.containerSecurity" $c | nindent 10 }}
           {{- include "reka.probes" $c | nindent 10 }}
           volumeMounts:
+            {{- if .Values.core.downloadsClaim }}
+            - { name: downloads, mountPath: /downloads, readOnly: true }
+            {{- end }}
             {{- include "reka.identityMounts" $c | nindent 12 }}
             - { name: workers-ai-pool, mountPath: /etc/workers-ai, readOnly: true }
             - { name: postgres-ca, mountPath: /etc/postgres-ca, readOnly: true }
       volumes:
+        {{- if .Values.core.downloadsClaim }}
+        - name: downloads
+          persistentVolumeClaim: { claimName: {{ .Values.core.downloadsClaim | quote }}, readOnly: true }
+        {{- end }}
         {{- include "reka.identityVolumes" $c | nindent 8 }}
         - name: workers-ai-pool
           configMap: { name: reka-workers-ai-pool }
