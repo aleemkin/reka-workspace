@@ -1,196 +1,101 @@
-# Deployment
+# Deployment and recovery
 
-Reka deploys to Kubernetes with the Helm chart in `deploy/helm/reka`. The chart
-works on a single node or a multi-node cluster; replicas of each component are
-spread across nodes when possible. PostgreSQL runs outside the cluster.
+Production uses the Helm chart in `deploy/helm/reka`, on K3s/Kubernetes with
+cert-manager and NetworkPolicy support. PostgreSQL stays outside the chart.
+Cloudflare Tunnel provides public access; database, probes and admission stay private.
 
-## Prerequisites
-
-- A Kubernetes cluster, 1.29 or newer. K3s works well; `deploy/host/bootstrap-host.sh`
-  prepares an Ubuntu 24.04 host as a K3s server with a private PostgreSQL.
-- [cert-manager](https://cert-manager.io/docs/installation/), installed in the cluster.
-- A network-policy implementation (K3s includes one).
-- PostgreSQL 16 reachable from the pods over TLS.
-- A Cloudflare account with a locally managed Tunnel and DNS for your hostname.
-- One or more Cloudflare accounts with Workers AI, each with an API token.
-- A private Cloudflare R2 bucket for backups.
-- A container registry.
-
-## 1. Prepare a host (optional)
-
-On a fresh Ubuntu 24.04 server, from the provider console, as root:
+## Release artifacts
 
 ```sh
-export K3S_VERSION='v1.33.4+k3s1'                  # a release you reviewed
-export K3S_INSTALL_SHA256='<sha256 of https://get.k3s.io>'
-sh deploy/host/bootstrap-host.sh
+REGISTRY=ghcr.io/<owner> TAG=<version> docker buildx bake --push \
+  --set '*.platform=linux/amd64,linux/arm64' --metadata-file dist/images.json
+cd obsidian_plugin
+npm ci && npm run package
 ```
 
-It installs K3s (Traefik and ServiceLB disabled, secrets encrypted at rest) and
-PostgreSQL. PostgreSQL listens only on loopback and the private address
-`10.10.0.1`, accepts the `reka` role over TLS from the pod network, and allows
-100 connections. The script asks for the database password and prints the
-PostgreSQL CA certificate for your secrets file.
+Custom images are Core, Inference and backup. The Collector uses the official
+contrib image, pinned by digest in chart values. Set environment-specific image
+digests from the build metadata. The plugin package contains `reka/` with
+`main.js`, `manifest.json` and `styles.css`, plus a SHA-256 checksum.
+The GitHub release workflow validates and publishes images and plugin artifacts.
 
-After you confirm console access, run `deploy/host/lock-inbound.sh` to drop all
-public inbound traffic, including SSH. Public traffic then arrives only through
-the Cloudflare Tunnel. Never expose the Kubernetes API or PostgreSQL.
+Use separate private values files: `.secrets/values.yaml` for environment settings
+and `.secrets/secrets.yaml` for credentials (see `deploy/secrets.example.yaml`).
+Keep secrets out of Git and command-line literal values. Only Inference receives
+Workers AI tokens; Core gets a token-free pool projection and billing/payment keys.
 
-## 2. Build and publish images
+## Upgrade from the old three-service release
 
-```sh
-REGISTRY=ghcr.io/<you> TAG=v1.0.0 docker buildx bake --push \
-  --set "*.platform=linux/amd64,linux/arm64" --metadata-file dist/images.json
-```
+Do not deploy this as an assumed zero-downtime mixed-version upgrade. It changes
+schema, the practice API and the admission owner; old APKs are unsupported.
 
-`dist/images.json` lists each image's digest. The chart accepts only
-digest-pinned images (`name@sha256:...`). The release workflow in
-`.github/workflows/release.yaml` does this when you publish a GitHub release.
+1. Save the old chart/images and an encrypted backup. Prove forward migration
+   against an isolated restore, including queued jobs and financial invariants.
+2. Update private values to the new shape. Remove `images.commerce`,
+   `replicas.commerce`, `memory.commerce`, `commerce.databaseConnections` and
+   `autoscaling.maxReplicas.commerce`. Remove the Android OAuth client entry.
+   Telemetry supports only `none`/`cloud`: remove old local-stack images,
+   storage, metrics-retention and Grafana-password fields. Use the official
+   collector digest, never the deleted custom launcher image.
+3. Pause writes/admission, stop new worker claims and drain uploads/jobs/settlements.
+   Reconcile unknown provider calls. Stop the old dispatchers before ownership moves.
+4. Apply the new chart/runtime pair. The Core migration command applies both
+   existing migration histories and activates them; migration 3 resolves duplicate
+   pending attempts and adds upload ownership/idempotency metadata.
+5. Verify login, publishing, pending resume/skip, private admission, learning,
+   billing/quotas, telemetry and backup status; then reopen traffic. Real provider
+   smoke calls cost money and should be chosen explicitly by the operator.
 
-## 3. Write your values
+The user-facing question endpoint is now POST `practice/acquire`. Old start,
+finish and GET-next endpoints are removed. The plugin is the supported client.
+Remove the hosted APK and point download instructions to the plugin release.
+Changing local code does not change files on the Azure host.
 
-Keep two private files outside version control, for example in `.secrets/`
-(mode `0600`):
+## Install and inspect
 
-**`.secrets/values.yaml`**: settings for this environment:
-
-```yaml
-hostname: reka.example.com
-tunnelId: <tunnel UUID>
-images:
-  core: ghcr.io/<you>/reka-core@sha256:<digest>
-  inference: ghcr.io/<you>/reka-inference@sha256:<digest>
-  commerce: ghcr.io/<you>/reka-commerce@sha256:<digest>
-  backup: ghcr.io/<you>/reka-backup@sha256:<digest>
-billing:
-  mode: shadow
-  merchantName: Example Learning
-```
-
-**`.secrets/secrets.yaml`**: all credentials. Start from
-`deploy/secrets.example.yaml`, which documents every field and how to generate
-random values. Workers AI accounts are a list:
-
-```yaml
-secrets:
-  workersAIAccounts:
-    - name: primary
-      accountId: <32 hex>
-      apiToken: <token>
-    - name: backup
-      accountId: <32 hex>
-      apiToken: <token>
-      weight: 1
-      dailyNeuronLimit: 0
-```
-
-Every setting is described in [Configuration](CONFIGURATION.md). The chart
-validates values against `values.schema.json` and refuses invalid
-combinations. For example, it rejects replica counts whose database
-connections could exceed `database.maxConnections`.
-
-## 4. Install
+Prepare the host/database and tunnel as described by `deploy/host` scripts.
+Review firewall rules before running them; retain console access. TLS must verify
+PostgreSQL's private DNS name. Do not expose PostgreSQL or the Kubernetes API.
 
 ```sh
 kubectl create namespace reka
-helm install reka deploy/helm/reka -n reka \
+helm upgrade --install reka deploy/helm/reka -n reka \
   -f .secrets/values.yaml -f .secrets/secrets.yaml
-```
-
-Do not pass `--wait` on the first install. The backup status volume is bound
-only when the first backup Job runs (see [Backups and recovery](#backups-and-recovery)),
-and Helm would wait for it until it times out. Watch the rollout with `kubectl`
-instead. Once the first backup has run, `--wait` works for later upgrades.
-
-Before any workload starts, a hook Job (`reka-migrate`) applies the Core and
-Commerce schemas and activates the database. During first install, the hook
-resolves the database TLS hostname directly to `database.host`, so it does not
-depend on a Service created later in the release. Upgrades use the same command with
-`helm upgrade`. Services refuse to run against a database whose schema they do
-not support.
-
-Check the rollout:
-
-```sh
-kubectl -n reka get pods
+kubectl -n reka get pods,jobs,cronjobs
 kubectl -n reka rollout status deployment/reka-api
+kubectl -n reka rollout status deployment/reka-worker
+kubectl -n reka rollout status deployment/reka-inference
 ```
 
-Then confirm sign-in, note sync, practice, a payment webhook and a real
-transcription. Inspect errors without logging audio, transcripts, tokens or
-callback URLs.
+On first install, the backup status PVC binds when the first backup job runs;
+watch this explicitly instead of using Helm `--wait` before it has bound.
+The migration hook creates its database secret first, then runs one
+`reka-core migrate` container. Runtime startup checks schema/activation, never DDL.
 
-## What the chart creates
+API and worker use the Core identity; Inference has a separate identity.
+`reka-core:9093` selects API pods for private Admission RPCs. Public Tunnel routes
+only to `reka-api:8443`. Requests/limits, private probes, rolling updates, graceful
+shutdown and connection budgeting are defined by the chart. Telemetry failure
+must not gate application readiness. Scale replicas only within the database budget.
 
-| Resource | Purpose |
-|---|---|
-| `reka-api`, `reka-worker`, `reka-inference`, `reka-commerce` | Deployments, each with a PodDisruptionBudget and an optional CPU autoscaler |
-| `reka-tunnel` | cloudflared, routing the hostname to the api with verified TLS |
-| `reka-migrate` | Pre-install and pre-upgrade schema migration and activation |
-| `reka-backup`, `reka-restore-check`, `reka-watchdog`, `reka-backup-init` | Backup CronJobs (init is suspended; run it once) |
-| `reka-health` | Hourly operational check that alerts to `secrets.backup.alertUrl` (see [Observability](OBSERVABILITY.md#alerts)) |
-| `reka-ca` and per-service Certificates | cert-manager CA and mTLS identities, renewed automatically |
-| `reka-postgres` | Service and EndpointSlice pointing at the external database |
-| NetworkPolicies | Default deny, plus only the required paths |
-| Secrets and ConfigMaps | Per-component; each service receives only its own credentials |
+## Backup, restore and rollback
 
-Every pod runs as a non-root user with a read-only root filesystem, no
-capabilities, and the `RuntimeDefault` seccomp profile.
+Keep encrypted restic backups off the VM, and store the checkpoint encryption key
+separately. The backup image contains PostgreSQL tools and restore validation,
+including ledger checks. The chart schedules backups, isolated restore exercises
+and last-success alerts. Initial targets are a 12-hour recovery point and a
+four-hour recovery time; verify them through exercises. Logical dumps do not
+provide point-in-time recovery or node/database HA.
 
-## Scaling
+The backup helper's `restore` command requires a distinct empty recovery database
+and restores with billing recovery gates paused. Review the helper's `--help` and
+supply credentials through the backup Secret. Validate financial invariants and
+reconcile gateway/provider outcomes before using `reka-core billing recovery-verify`
+with both explicit verification flags. Restore is an operator action, never an
+automatic application startup behavior.
 
-Set `replicas.<component>`, or enable `autoscaling` with
-`autoscaling.maxReplicas`. A typical starting point is 2 api, 2 worker and 2
-inference replicas, with 1 commerce replica. The chart counts database
-connections at maximum scale, including notification listeners and one rolling-update surge pod per
-component, and fails if the total exceeds `database.maxConnections`.
-
-Several replicas on one host do not add node or database high availability. For
-a multi-node cluster, run K3s with several server nodes and give PostgreSQL its
-own high-availability setup.
-
-## Backups and recovery
-
-Backups run every 12 hours; restore checks run weekly; a watchdog runs hourly
-and reports overdue operations to `secrets.backup.alertUrl` when set. Restic
-encrypts dumps before uploading them to R2.
-
-Initialize the repository once, then take a first backup and check it:
-
-```sh
-kubectl -n reka create job --from=cronjob/reka-backup-init backup-init
-kubectl -n reka create job --from=cronjob/reka-backup backup-now
-kubectl -n reka create job --from=cronjob/reka-restore-check restore-check-now
-```
-
-A backup is not proof of recovery until an off-host restore succeeds. To
-restore into an empty database, run the backup image with `restore` and a
-separate `RESTORE_DATABASE_URL`. Restoring pauses billing; reconcile payments
-and unresolved calls before reopening it (see [Billing](BILLING.md)). Keep the
-checkpoint key, restic password and tunnel credentials in a separate secure
-store, because database backups do not contain them.
-
-## Operations
-
-Run operator commands inside an existing pod, which already has the database
-and configuration:
-
-```sh
-kubectl -n reka exec deploy/reka-api -- reka-core token create --user you@example.com --name laptop
-kubectl -n reka exec deploy/reka-commerce -- reka-commerce billing balance --user-id <id>
-```
-
-Leaf certificates renew automatically and applications reload them for new TLS
-handshakes. Core retains its HTTPS key during renewal to preserve client pins.
-Changing the CA requires a coordinated trust rollout and service restart.
-After changing secrets, run `helm upgrade`;
-pods restart because their configuration checksums change. Rotate a Workers AI
-token by updating `secrets.workersAIAccounts` and upgrading. Remove a broken
-account by deleting its entry; its usage history is kept.
-
-## Costs
-
-Workers AI bills per [neuron](https://developers.cloudflare.com/workers-ai/platform/pricing/).
-Language model calls report their neurons; speech uses the configured
-per-minute rate (default 47 neurons). Commerce records both, per account and per day, in
-`workers_ai_usage` and `workers_ai_calls`.
+Image rollback is safe only against a tested compatible schema/state contract.
+Current runtime checks require the exact schema version. Git/Helm rollback does
+not undo database writes or payments. Before traffic reopens a pre-cutover restore
+may be viable; after new writes, restoring an old snapshot can lose them and
+requires reconciliation. Never reset the live database to simplify deployment.

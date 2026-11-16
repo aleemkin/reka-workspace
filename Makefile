@@ -10,7 +10,7 @@ test:
 
 # Tests that need no database.
 test-unit:
-	go test ./internal/inference/... ./internal/platform/probes/... ./internal/platform/workersai/... ./internal/contracts/... ./internal/commerce/pricing/... ./internal/core/domain/... ./internal/archtest/...
+	go test ./internal/inference/... ./internal/platform/probes/... ./internal/platform/workersai/... ./internal/contracts/... ./internal/core/billing/pricing/... ./internal/core/domain/... ./internal/archtest/...
 
 vet:
 	go vet ./...
@@ -19,12 +19,12 @@ race:
 	./scripts/test-postgres.sh go test -race ./...
 
 lint: vet
-	staticcheck ./...
-	deadcode -test ./...
+	go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...
+	go run golang.org/x/tools/cmd/deadcode@v0.52.0 -test ./...
 
 build:
 	mkdir -p bin
-	for service in reka-core reka-inference reka-commerce; do \
+	set -e; for service in reka-core reka-inference; do \
 		CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/$$service ./cmd/$$service; \
 	done
 
@@ -58,6 +58,8 @@ dev-certs:
 # Remove generated server and client outputs; retain sources, dependencies and credentials.
 clean:
 	rm -rf -- bin dist \
-		mobile_app/build mobile_app/.dart_tool mobile_app/.widget_preview \
-		mobile_app/.flutter-plugins-dependencies mobile_app/android/.gradle mobile_app/android/.kotlin \
 		obsidian_plugin/dist obsidian_plugin/main.js obsidian_plugin/main.js.map
+
+.PHONY: dev
+dev:
+	./scripts/dev.sh

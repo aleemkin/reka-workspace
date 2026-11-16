@@ -8,173 +8,13 @@ import (
 )
 
 func ToProtoConfig(value Config) *pb.Config {
-	return &pb.Config{TaskNeuronCeilings: &pb.TaskNeuronCeilings{Extract: value.TaskNeuronCeilings.Extract, Question: value.TaskNeuronCeilings.Question, Judge: value.TaskNeuronCeilings.Judge}, Mode: value.Mode, MerchantStatus: value.MerchantStatus, MerchantName: value.MerchantName, Environment: value.Environment, Rates: ToProtoRateCardList(value.Rates), MaxCallNeurons: value.MaxCallNeurons, MinTopupPaise: value.MinTopupPaise, MaxTopupPaise: value.MaxTopupPaise, RequireRecoveryGate: value.RequireRecoveryGate, GatewayKeyId: value.GatewayKeyID, PaymentsEnabled: value.PaymentsEnabled}
+	return &pb.Config{Mode: value.Mode, MaxCallNeurons: value.MaxCallNeurons, TaskNeuronCeilings: &pb.TaskNeuronCeilings{Extract: value.TaskNeuronCeilings.Extract, Question: value.TaskNeuronCeilings.Question, Judge: value.TaskNeuronCeilings.Judge}}
 }
 func FromProtoConfig(value *pb.Config) Config {
 	if value == nil {
 		return Config{}
 	}
-	return Config{TaskNeuronCeilings: TaskNeuronCeilings{Extract: value.GetTaskNeuronCeilings().GetExtract(), Question: value.GetTaskNeuronCeilings().GetQuestion(), Judge: value.GetTaskNeuronCeilings().GetJudge()}, Mode: value.Mode, MerchantStatus: value.MerchantStatus, MerchantName: value.MerchantName, Environment: value.Environment, Rates: FromProtoRateCardList(value.Rates), MaxCallNeurons: value.MaxCallNeurons, MinTopupPaise: value.MinTopupPaise, MaxTopupPaise: value.MaxTopupPaise, RequireRecoveryGate: value.RequireRecoveryGate, GatewayKeyID: value.GatewayKeyId, PaymentsEnabled: value.PaymentsEnabled}
-}
-
-func ToProtoRateCard(value RateCard) *pb.RateCard {
-	return &pb.RateCard{Version: value.Version, PaisePerMillionNeurons: value.PaisePerMillionNeurons, CreatedAt: value.CreatedAt}
-}
-func FromProtoRateCard(value *pb.RateCard) RateCard {
-	if value == nil {
-		return RateCard{}
-	}
-	return RateCard{Version: value.Version, PaisePerMillionNeurons: value.PaisePerMillionNeurons, CreatedAt: value.CreatedAt}
-}
-
-func ToProtoRateCardList(value []RateCard) []*pb.RateCard {
-	out := make([]*pb.RateCard, len(value))
-	for index, item := range value {
-		out[index] = ToProtoRateCard(item)
-	}
-	return out
-}
-func FromProtoRateCardList(value []*pb.RateCard) []RateCard {
-	out := make([]RateCard, len(value))
-	for index, item := range value {
-		out[index] = FromProtoRateCard(item)
-	}
-	return out
-}
-func ToProtoBalance(value Balance) *pb.Balance {
-	return &pb.Balance{TenantId: value.TenantID, BalanceUnits: value.BalanceUnits, ReservedUnits: value.ReservedUnits, AvailableUnits: value.AvailableUnits, Suspended: value.Suspended, Mode: value.Mode, Currency: value.Currency}
-}
-func FromProtoBalance(value *pb.Balance) Balance {
-	if value == nil {
-		return Balance{}
-	}
-	return Balance{TenantID: value.TenantId, BalanceUnits: value.BalanceUnits, ReservedUnits: value.ReservedUnits, AvailableUnits: value.AvailableUnits, Suspended: value.Suspended, Mode: value.Mode, Currency: value.Currency}
-}
-
-func ToProtoPage(value Page) *pb.Page {
-	return &pb.Page{Limit: int64(value.Limit), Before: value.Before}
-}
-func FromProtoPage(value *pb.Page) Page {
-	if value == nil {
-		return Page{}
-	}
-	return Page{Limit: int(value.Limit), Before: value.Before}
-}
-
-func ToProtoUsage(value Usage) *pb.Usage {
-	return &pb.Usage{Id: value.ID, TenantId: value.TenantID, LogicalCallId: value.LogicalCallID, JobId: value.JobID, OperationId: value.OperationID, Model: value.Model, TariffVersion: value.TariffVersion, Outcome: value.Outcome, UsageKnown: value.UsageKnown, Disposition: value.Disposition, InputTokens: value.InputTokens, OutputTokens: value.OutputTokens, Neurons: value.Neurons, ChargeUnits: value.ChargeUnits, CreatedAt: value.CreatedAt}
-}
-func FromProtoUsage(value *pb.Usage) Usage {
-	if value == nil {
-		return Usage{}
-	}
-	return Usage{ID: value.Id, TenantID: value.TenantId, LogicalCallID: value.LogicalCallId, JobID: value.JobId, OperationID: value.OperationId, Model: value.Model, TariffVersion: value.TariffVersion, Outcome: value.Outcome, UsageKnown: value.UsageKnown, Disposition: value.Disposition, InputTokens: value.InputTokens, OutputTokens: value.OutputTokens, Neurons: value.Neurons, ChargeUnits: value.ChargeUnits, CreatedAt: value.CreatedAt}
-}
-
-func ToProtoUsageList(value []Usage) []*pb.Usage {
-	out := make([]*pb.Usage, len(value))
-	for index, item := range value {
-		out[index] = ToProtoUsage(item)
-	}
-	return out
-}
-func FromProtoUsageList(value []*pb.Usage) []Usage {
-	out := make([]Usage, len(value))
-	for index, item := range value {
-		out[index] = FromProtoUsage(item)
-	}
-	return out
-}
-func ToProtoCheckout(value Checkout) *pb.Checkout {
-	return &pb.Checkout{Id: value.ID, TenantId: value.TenantID, AmountPaise: value.AmountPaise, Currency: value.Currency, Environment: value.Environment, OrderId: value.OrderID, PaymentId: value.PaymentID, State: value.State, CreatedAt: value.CreatedAt}
-}
-func FromProtoCheckout(value *pb.Checkout) Checkout {
-	if value == nil {
-		return Checkout{}
-	}
-	return Checkout{ID: value.Id, TenantID: value.TenantId, AmountPaise: value.AmountPaise, Currency: value.Currency, Environment: value.Environment, OrderID: value.OrderId, PaymentID: value.PaymentId, State: value.State, CreatedAt: value.CreatedAt}
-}
-
-func ToProtoCheckoutList(value []Checkout) []*pb.Checkout {
-	out := make([]*pb.Checkout, len(value))
-	for index, item := range value {
-		out[index] = ToProtoCheckout(item)
-	}
-	return out
-}
-func FromProtoCheckoutList(value []*pb.Checkout) []Checkout {
-	out := make([]Checkout, len(value))
-	for index, item := range value {
-		out[index] = FromProtoCheckout(item)
-	}
-	return out
-}
-func ToProtoCapture(value Capture) *pb.Capture {
-	return &pb.Capture{CheckoutId: value.CheckoutID, OrderId: value.OrderID, PaymentId: value.PaymentID, Environment: value.Environment, AmountPaise: value.AmountPaise, Currency: value.Currency}
-}
-func FromProtoCapture(value *pb.Capture) Capture {
-	if value == nil {
-		return Capture{}
-	}
-	return Capture{CheckoutID: value.CheckoutId, OrderID: value.OrderId, PaymentID: value.PaymentId, Environment: value.Environment, AmountPaise: value.AmountPaise, Currency: value.Currency}
-}
-
-func ToProtoReceipt(value Receipt) *pb.Receipt {
-	return &pb.Receipt{Id: value.ID, PaymentId: value.PaymentID, AmountPaise: value.AmountPaise, Currency: value.Currency, MerchantName: value.MerchantName, MerchantStatus: value.MerchantStatus, CreatedAt: value.CreatedAt}
-}
-func FromProtoReceipt(value *pb.Receipt) Receipt {
-	if value == nil {
-		return Receipt{}
-	}
-	return Receipt{ID: value.Id, PaymentID: value.PaymentId, AmountPaise: value.AmountPaise, Currency: value.Currency, MerchantName: value.MerchantName, MerchantStatus: value.MerchantStatus, CreatedAt: value.CreatedAt}
-}
-
-func ToProtoReceiptList(value []Receipt) []*pb.Receipt {
-	out := make([]*pb.Receipt, len(value))
-	for index, item := range value {
-		out[index] = ToProtoReceipt(item)
-	}
-	return out
-}
-func FromProtoReceiptList(value []*pb.Receipt) []Receipt {
-	out := make([]Receipt, len(value))
-	for index, item := range value {
-		out[index] = FromProtoReceipt(item)
-	}
-	return out
-}
-func ToProtoRefund(value Refund) *pb.Refund {
-	return &pb.Refund{Id: value.ID, TenantId: value.TenantID, PaymentId: value.PaymentID, AmountPaise: value.AmountPaise, GatewayRefundId: value.GatewayRefundID, State: value.State, CreatedAt: value.CreatedAt}
-}
-func FromProtoRefund(value *pb.Refund) Refund {
-	if value == nil {
-		return Refund{}
-	}
-	return Refund{ID: value.Id, TenantID: value.TenantId, PaymentID: value.PaymentId, AmountPaise: value.AmountPaise, GatewayRefundID: value.GatewayRefundId, State: value.State, CreatedAt: value.CreatedAt}
-}
-
-func ToProtoRefundList(value []Refund) []*pb.Refund {
-	out := make([]*pb.Refund, len(value))
-	for index, item := range value {
-		out[index] = ToProtoRefund(item)
-	}
-	return out
-}
-func FromProtoRefundList(value []*pb.Refund) []Refund {
-	out := make([]Refund, len(value))
-	for index, item := range value {
-		out[index] = FromProtoRefund(item)
-	}
-	return out
-}
-func ToProtoHold(value Hold) *pb.Hold {
-	return &pb.Hold{Id: value.ID, TenantId: value.TenantID, AmountUnits: value.AmountUnits, State: value.State, JobId: value.JobID, ExpiresAt: value.ExpiresAt}
-}
-func FromProtoHold(value *pb.Hold) Hold {
-	if value == nil {
-		return Hold{}
-	}
-	return Hold{ID: value.Id, TenantID: value.TenantId, AmountUnits: value.AmountUnits, State: value.State, JobID: value.JobId, ExpiresAt: value.ExpiresAt}
+	return Config{Mode: value.Mode, MaxCallNeurons: value.MaxCallNeurons, TaskNeuronCeilings: TaskNeuronCeilings{Extract: value.GetTaskNeuronCeilings().GetExtract(), Question: value.GetTaskNeuronCeilings().GetQuestion(), Judge: value.GetTaskNeuronCeilings().GetJudge()}}
 }
 
 func ToProtoCall(value Call) *pb.Call {
@@ -200,30 +40,6 @@ func FromProtoCallPtr(value *pb.Call) *Call {
 	return &out
 }
 
-func ToProtoWebhook(value Webhook) *pb.Webhook {
-	return &pb.Webhook{Id: value.ID, Kind: value.Kind, Body: value.Body, CreatedAt: value.CreatedAt}
-}
-func FromProtoWebhook(value *pb.Webhook) Webhook {
-	if value == nil {
-		return Webhook{}
-	}
-	return Webhook{ID: value.Id, Kind: value.Kind, Body: value.Body, CreatedAt: value.CreatedAt}
-}
-
-func ToProtoWebhookList(value []Webhook) []*pb.Webhook {
-	out := make([]*pb.Webhook, len(value))
-	for index, item := range value {
-		out[index] = ToProtoWebhook(item)
-	}
-	return out
-}
-func FromProtoWebhookList(value []*pb.Webhook) []Webhook {
-	out := make([]Webhook, len(value))
-	for index, item := range value {
-		out[index] = FromProtoWebhook(item)
-	}
-	return out
-}
 func ToProtoIdentity(value invocation.Identity) *pb.Identity {
 	return &pb.Identity{TenantId: value.TenantID, OperationId: value.OperationID, JobId: value.JobID, Purpose: value.Purpose, TariffVersion: value.TariffVersion, LogicalCallId: value.LogicalCallID, ClaimToken: value.ClaimToken, HoldId: value.HoldID, Pool: value.Pool}
 }

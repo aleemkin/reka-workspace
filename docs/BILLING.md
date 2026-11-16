@@ -1,6 +1,6 @@
 # Billing and operations
 
-Commerce owns prepaid balances, funding lots, holds, the double-entry journal,
+Core's billing module owns prepaid balances, funding lots, holds, the double-entry journal,
 payments, refunds, encrypted call checkpoints, and Workers AI account usage.
 Core uses its authenticated RPC client for ordinary billing. The shared
 transaction helper transfers an admitted audio hold to the resulting grading job.
@@ -50,28 +50,28 @@ fail after incurring valid charges for earlier successful calls.
 ## Payments
 
 The browser portal at `/billing` shows balance, tariffs, usage, receipts, and
-payments. Commerce creates Razorpay orders, verifies checkout signatures and raw
+payments. Core's billing module creates Razorpay orders, verifies checkout signatures and raw
 webhook signatures, and reconciles uncertain outcomes. Captures, webhook
 processing, refunds, and settlements use durable idempotency keys. Receipts use
 the configured merchant name and the supported non-GST-registered status.
-Razorpay credentials and the checkpoint encryption key go only to Commerce.
+Razorpay credentials and the checkpoint encryption key go only to Core's billing module.
 
 ## Operator commands
 
-Run commands with the same database and private Commerce configuration used by
-the service. In Kubernetes use `kubectl exec deploy/reka-commerce --` as a prefix.
+Run commands with the same database and private billing configuration used by
+Core. In Kubernetes use `kubectl exec deploy/reka-api --` as a prefix.
 
 ```sh
-reka-commerce billing balance --user-id <id>
-reka-commerce billing check
-reka-commerce billing reconcile
-reka-commerce billing recovery-pause
-reka-commerce billing recovery-verify --recovery-verified --reconciliation-verified
-reka-commerce billing suspend --user-id <id> --reason '<reason>'
-reka-commerce billing resume --user-id <id> --reason '<reason>'
-reka-commerce billing adjust --user-id <id> --amount-units <signed-units> \
+reka-core billing balance --user-id <id>
+reka-core billing check
+reka-core billing reconcile
+reka-core billing recovery-pause
+reka-core billing recovery-verify --recovery-verified --reconciliation-verified
+reka-core billing suspend --user-id <id> --reason '<reason>'
+reka-core billing resume --user-id <id> --reason '<reason>'
+reka-core billing adjust --user-id <id> --amount-units <signed-units> \
   --idempotency-key <stable-key> --reason '<reason>'
-reka-commerce billing refund --user-id <id> --payment-id <payment-id> \
+reka-core billing refund --user-id <id> --payment-id <payment-id> \
   --amount-paise <paise> --idempotency-key <stable-key> --reason '<reason>'
 ```
 

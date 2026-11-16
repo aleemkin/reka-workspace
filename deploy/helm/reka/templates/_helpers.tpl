@@ -123,10 +123,9 @@ livenessProbe:
 {{- $surge := 1 -}}
 {{- $api := ternary $v.autoscaling.maxReplicas.api $v.replicas.api $v.autoscaling.enabled -}}
 {{- $worker := ternary $v.autoscaling.maxReplicas.worker $v.replicas.worker $v.autoscaling.enabled -}}
-{{- $commerce := ternary $v.autoscaling.maxReplicas.commerce $v.replicas.commerce $v.autoscaling.enabled -}}
 {{- /* Each API and worker holds one dedicated notification connection. */ -}}
 {{- $core := add (mul (add $api $surge) (add $v.core.databaseConnections 1)) (mul (add $worker $surge) (add $v.core.databaseConnections 1)) -}}
-{{- $total := add $core (mul (add $commerce $surge) $v.commerce.databaseConnections) $v.database.reservedConnections -}}
+{{- $total := add $core $v.database.reservedConnections -}}
 {{- if gt (int $total) (int $v.database.maxConnections) -}}
 {{- fail (printf "database connection budget exceeded: %d needed at maximum scale, database.maxConnections is %d" (int $total) (int $v.database.maxConnections)) -}}
 {{- end -}}
@@ -135,7 +134,7 @@ livenessProbe:
 {{- fail (printf "billing.taskNeuronCeilings.%s exceeds billing.maxCallNeurons" $task) -}}
 {{- end -}}
 {{- end -}}
-{{- range $name := list "api" "worker" "inference" "commerce" -}}
+{{- range $name := list "api" "worker" "inference" -}}
 {{- if gt (int (index $v.memory $name).request) (int (index $v.memory $name).limit) -}}
 {{- fail (printf "memory.%s.request exceeds its limit" $name) -}}
 {{- end -}}
@@ -151,19 +150,6 @@ livenessProbe:
 {{- fail "observability.images.collector must be pinned by digest" -}}
 {{- end -}}
 {{- end -}}
-{{- if eq $v.observability.mode "local" -}}
-{{- if and $v.observability.metrics.enabled (not (regexMatch "@sha256:[a-f0-9]{64}$" $v.observability.images.prometheus)) -}}
-{{- fail "observability.images.prometheus must be pinned by digest when metrics are enabled" -}}
-{{- end -}}
-{{- range $name := list "grafana" "tempo" "loki" -}}
-{{- if not (regexMatch "@sha256:[a-f0-9]{64}$" (index $v.observability.images $name)) -}}
-{{- fail (printf "observability.images.%s must be pinned by digest" $name) -}}
-{{- end -}}
-{{- end -}}
-{{- if not $v.secrets.grafanaAdminPassword -}}
-{{- fail "observability.mode=local requires secrets.grafanaAdminPassword" -}}
-{{- end -}}
-{{- end -}}
 {{- if eq $v.observability.mode "cloud" -}}
 {{- if or (not $v.observability.cloud.endpoint) (not $v.secrets.telemetryCloudAuthorization) -}}
 {{- fail "observability.mode=cloud requires observability.cloud.endpoint and secrets.telemetryCloudAuthorization" -}}
@@ -175,8 +161,6 @@ livenessProbe:
 {{- define "reka.coreEnv" -}}
 - name: INFERENCE_RPC_TARGET
   value: {{ printf "%s:9091" (include "reka.host" (dict "root" . "component" "inference")) | quote }}
-- name: COMMERCE_RPC_TARGET
-  value: {{ printf "%s:9093" (include "reka.host" (dict "root" . "component" "commerce")) | quote }}
 - name: CORE_DB_MAX_CONNS
   value: {{ .Values.core.databaseConnections | quote }}
 - name: PGSSLROOTCERT
@@ -191,4 +175,26 @@ podSelector:
   matchLabels:
     app.kubernetes.io/name: reka
     app.kubernetes.io/component: {{ . }}
+{{- end }}
+
+{{- define "reka.billingEnv" -}}
+{{- $b := .Values.billing -}}
+{{- $rates := list -}}
+{{- range $b.rates -}}
+{{- $rates = append $rates (dict "version" .version "paise_per_million_neurons" .paisePerMillionNeurons) -}}
+{{- end -}}
+- { name: BILLING_MODE, value: {{ $b.mode | quote }} }
+- { name: BILLING_MERCHANT_STATUS, value: non_gst_registered }
+- { name: BILLING_MERCHANT_NAME, value: {{ $b.merchantName | quote }} }
+- { name: BILLING_TASK_NEURON_CEILINGS, value: {{ $b.taskNeuronCeilings | toJson | quote }} }
+- { name: BILLING_MAX_CALL_NEURONS, value: {{ $b.maxCallNeurons | quote }} }
+- { name: BILLING_TOPUP_MIN_PAISE, value: {{ $b.topupMinPaise | quote }} }
+- { name: BILLING_TOPUP_MAX_PAISE, value: {{ $b.topupMaxPaise | quote }} }
+- { name: BILLING_RATES_JSON, value: {{ $rates | toJson | quote }} }
+{{- end }}
+{{- define "reka.telemetryEnv" -}}
+{{- if eq .Values.observability.mode "cloud" }}
+- name: OTEL_EXPORTER_OTLP_ENDPOINT
+  value: http://reka-telemetry:4318
+{{- end }}
 {{- end }}

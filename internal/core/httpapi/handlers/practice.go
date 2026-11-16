@@ -1,51 +1,49 @@
 package handlers
 
 import (
+	"errors"
 	"net/http"
-	"strings"
 
 	"github.com/aleemkin/reka/internal/core/httpapi/httputil"
 	"github.com/aleemkin/reka/internal/core/service/practice"
 	storepractice "github.com/aleemkin/reka/internal/core/store/practice"
 )
 
-// StartPracticeHandler handles POST /api/v1/vaults/{id}/practice/start.
-func StartPracticeHandler(ps *practice.Service) http.HandlerFunc {
+// AcquirePracticeHandler resumes the pending question or creates one under the vault lock.
+func AcquirePracticeHandler(ps *practice.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		vaultID := r.PathValue("id")
-		var req practice.StartPracticeRequest
-		if r.Body != nil && r.ContentLength > 0 {
-			_ = httputil.DecodeJSON(w, r, &req)
+		w.Header().Set("Cache-Control", "no-store")
+		var req struct {
+			NoteIDs []string `json:"note_ids"`
 		}
-		req.VaultID = vaultID
-
-		res, err := ps.StartSession(r.Context(), req)
-		if err != nil {
-			httputil.WriteJSONError(w, http.StatusInternalServerError, "failed to start practice session", err.Error())
+		if err := httputil.DecodeJSON(w, r, &req); err != nil || len(req.NoteIDs) > 100 {
+			httputil.WriteJSONError(w, 400, "invalid practice scope", "")
 			return
 		}
-		httputil.WriteJSON(w, http.StatusOK, res)
+		next, err := ps.GetNextItem(r.Context(), r.PathValue("id"), req.NoteIDs...)
+		if err != nil {
+			httputil.WriteServiceError(w, err, "practice unavailable")
+			return
+		}
+		code := http.StatusOK
+		if next.ScopeConflict {
+			code = http.StatusConflict
+		}
+		httputil.WriteJSON(w, code, next)
 	}
 }
-
-// GetNextPracticeHandler handles GET /api/v1/vaults/{id}/practice/next.
-func GetNextPracticeHandler(ps *practice.Service) http.HandlerFunc {
+func SkipPracticeHandler(ps *practice.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		vaultID := r.PathValue("id")
-		var noteIDs []string
-		if raw := r.URL.Query().Get("note_ids"); raw != "" {
-			noteIDs = strings.Split(raw, ",")
-			if len(noteIDs) > 100 {
-				httputil.WriteJSONError(w, 400, "too many note IDs", "")
-				return
-			}
-		}
-		next, err := ps.GetNextItem(r.Context(), vaultID, noteIDs...)
-		if err != nil {
-			httputil.WriteJSONError(w, http.StatusInternalServerError, "failed to get next practice item", err.Error())
+		err := ps.Skip(r.Context(), r.PathValue("id"), r.PathValue("attempt"))
+		if errors.Is(err, practice.ErrBusy) {
+			httputil.WriteJSONError(w, 409, "attempt is already submitted or uploading", "")
 			return
 		}
-		httputil.WriteJSON(w, http.StatusOK, next)
+		if err != nil {
+			httputil.WriteServiceError(w, err, "attempt unavailable")
+			return
+		}
+		httputil.WriteJSON(w, 200, map[string]string{"status": "skipped"})
 	}
 }
 
@@ -59,18 +57,6 @@ func GetPracticeSummaryHandler(ps *practice.Service) http.HandlerFunc {
 			return
 		}
 		httputil.WriteJSON(w, http.StatusOK, summary)
-	}
-}
-
-// FinishPracticeHandler handles POST /api/v1/vaults/{id}/practice/finish.
-func FinishPracticeHandler(ps *practice.Service) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		vaultID := r.PathValue("id")
-		if err := ps.FinishSession(r.Context(), vaultID); err != nil {
-			httputil.WriteJSONError(w, http.StatusInternalServerError, "failed to finish practice session", err.Error())
-			return
-		}
-		httputil.WriteJSON(w, http.StatusOK, map[string]string{"status": "finished"})
 	}
 }
 
@@ -105,5 +91,32 @@ func GetPracticeAnalyticsHandler(ps *practice.Service) http.HandlerFunc {
 			return
 		}
 		httputil.WriteJSON(w, http.StatusOK, analytics)
+	}
+}
+
+func RecoverPracticeUploadHandler(ps *practice.Service) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		err := ps.RecoverUpload(r.Context(), r.PathValue("id"), r.PathValue("attempt"))
+		if errors.Is(err, practice.ErrBusy) {
+			httputil.WriteJSONError(w, 409, "upload accepted, active, or awaiting the ten-minute recovery window", "")
+			return
+		}
+		if err != nil {
+			httputil.WriteServiceError(w, err, "attempt unavailable")
+			return
+		}
+		httputil.WriteJSON(w, 200, map[string]string{"status": "retry_allowed"})
+	}
+}
+
+func PendingPracticeHandler(ps *practice.Service) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		q, err := ps.PendingItem(r.Context(), r.PathValue("id"))
+		if err != nil {
+			httputil.WriteServiceError(w, err, "practice unavailable")
+			return
+		}
+		httputil.WriteJSON(w, 200, q)
 	}
 }

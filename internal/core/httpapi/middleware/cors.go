@@ -4,8 +4,7 @@ import (
 	"net/http"
 )
 
-// CORS provides Cross-Origin Resource Sharing handling for Obsidian desktop plugins,
-// web dashboards, and mobile clients connecting across local network addresses.
+// CORS provides Cross-Origin Resource Sharing for Obsidian and API clients.
 func CORS() func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

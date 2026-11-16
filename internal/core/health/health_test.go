@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aleemkin/reka/internal/commerce/migrations"
+	"github.com/aleemkin/reka/internal/core/billing/migrations"
 	"github.com/aleemkin/reka/internal/core/health"
 	"github.com/aleemkin/reka/internal/core/store/testdb"
 )

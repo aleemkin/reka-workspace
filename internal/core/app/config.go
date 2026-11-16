@@ -2,7 +2,6 @@ package app
 
 import (
 	"errors"
-	"fmt"
 	"net"
 	"net/netip"
 	"net/url"
@@ -11,14 +10,14 @@ import (
 
 	"github.com/aleemkin/reka/internal/core/envconfig"
 	"github.com/aleemkin/reka/internal/core/llm"
-	"github.com/aleemkin/reka/internal/core/tlsconfig"
 )
 
-// Config contains only Core-owned runtime settings. Gateway and pricing settings belong to Commerce.
+// Config contains only Core-owned runtime settings. Includes local billing and private inference admission.
 type Config struct {
+	Development        bool
 	Role               string // api, worker, or all
 	InferenceRPCTarget string
-	CommerceRPCTarget  string
+	AdmissionListen    string
 	PublicBaseURL      string
 	TrustedProxyCIDRs  []string
 	CoreDBMaxConns     int
@@ -29,8 +28,7 @@ type Config struct {
 	TLSKeyFile         string
 	DatabaseURL        string
 	NativeClientsJSON  string
-	TelemetrySocket    string
-	LogPath            string
+	TelemetryEndpoint  string
 	AudioMaxBytes      int64
 	AudioConcurrency   int
 	AudioPerTenant     int
@@ -46,10 +44,11 @@ type Config struct {
 
 func DefaultConfig() Config {
 	c := Config{
-		Role: envconfig.String("CORE_ROLE", RoleAll), InferenceRPCTarget: envconfig.String("INFERENCE_RPC_TARGET", ""), CommerceRPCTarget: envconfig.String("COMMERCE_RPC_TARGET", ""),
+		Development: envconfig.String("REKA_DEVELOPMENT", "") == "1",
+		Role:        envconfig.String("CORE_ROLE", RoleAll), InferenceRPCTarget: envconfig.String("INFERENCE_RPC_TARGET", ""), AdmissionListen: envconfig.String("ADMISSION_LISTEN", ":9093"),
 		PublicBaseURL: envconfig.String("PUBLIC_BASE_URL", ""), TrustedProxyCIDRs: strings.FieldsFunc(envconfig.String("TRUSTED_PROXY_CIDRS", ""), func(r rune) bool { return r == ',' || r == ' ' }),
 		TLSCertFile: envconfig.String("TLS_CERT_FILE", ""), TLSKeyFile: envconfig.String("TLS_KEY_FILE", ""), DatabaseURL: envconfig.String("DATABASE_URL", ""),
-		NativeClientsJSON: envconfig.String("NATIVE_CLIENTS", "[]"), TelemetrySocket: envconfig.String("OTEL_SOCKET", ""), LogPath: envconfig.String("LOG_PATH", ""),
+		NativeClientsJSON: envconfig.String("NATIVE_CLIENTS", "[]"), TelemetryEndpoint: envconfig.String("OTEL_EXPORTER_OTLP_ENDPOINT", ""),
 		HTTPSAddr: envconfig.String("HTTPS_ADDR", ":8443"), ServerID: envconfig.String("SERVER_ID", ""),
 		GoogleClientID: envconfig.String("GOOGLE_CLIENT_ID", ""), GoogleClientSecret: envconfig.String("GOOGLE_CLIENT_SECRET", ""), GoogleRedirectURL: envconfig.String("GOOGLE_REDIRECT_URL", ""), Version: "v0.0.1",
 	}
@@ -78,10 +77,10 @@ func (c Config) Validate() error {
 	if c.Role != RoleAPI && c.Role != RoleWorker && c.Role != RoleAll {
 		return errors.New("CORE_ROLE must be api, worker or all")
 	}
-	for _, target := range []string{c.InferenceRPCTarget, c.CommerceRPCTarget} {
+	for _, target := range []string{c.InferenceRPCTarget} {
 		host, port, err := net.SplitHostPort(target)
 		if err != nil || host == "" || port == "" || strings.Contains(target, "://") {
-			return errors.New("INFERENCE_RPC_TARGET and COMMERCE_RPC_TARGET must be host:port")
+			return errors.New("INFERENCE_RPC_TARGET must be host:port")
 		}
 	}
 	if c.RunsAPI() {
@@ -104,9 +103,17 @@ func (c Config) Validate() error {
 	if c.AudioMaxBytes < 1 || c.AudioMaxBytes > 32<<20 || c.AudioConcurrency < 1 || c.AudioPerTenant < 1 {
 		return errors.New("invalid audio resource limits")
 	}
-	if c.TelemetrySocket != "" {
-		if _, err := tlsconfig.ParseUnixSocketAddress(c.TelemetrySocket); err != nil {
-			return fmt.Errorf("telemetry socket: %w", err)
+	if c.Development {
+		origin, err := url.Parse(c.PublicBaseURL)
+		if err != nil || origin.Hostname() != "localhost" && net.ParseIP(origin.Hostname()) == nil {
+			return errors.New("development mode requires loopback origin")
+		}
+		for _, address := range []string{origin.Host, c.HTTPSAddr, c.InferenceRPCTarget, c.AdmissionListen} {
+			host, _, err := net.SplitHostPort(address)
+			ip := net.ParseIP(host)
+			if err != nil || (host != "localhost" && (ip == nil || !ip.IsLoopback())) {
+				return errors.New("development mode requires loopback listeners and dependencies")
+			}
 		}
 	}
 	return nil

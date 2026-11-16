@@ -1,4 +1,4 @@
-// Package billing adapts authenticated Core requests to the Commerce service.
+// Package billing adapts authenticated Core requests to local billing operations.
 package billing
 
 import (
@@ -10,9 +10,9 @@ import (
 )
 
 // Service owns browser-facing identity and job visibility. Payment workflows
-// and all gateway credentials belong to Commerce.
+// and all gateway credentials belong to Core.
 type Service struct {
-	Engine   *commerce.Client
+	Engine   commerce.Backend
 	Database db.Database
 }
 
@@ -42,7 +42,7 @@ func (s *Service) VerifyIdempotent(ctx context.Context, key, id, payment, signat
 	return s.Engine.VerifyCheckout(ctx, user, key, id, payment, signature)
 }
 
-// Webhook forwards the exact body bytes. Only Commerce verifies and parses them.
+// Webhook preserves the exact signed body bytes. Local billing verifies and parses them.
 func (s *Service) Webhook(ctx context.Context, id string, body []byte, signature string) error {
 	return s.Engine.ReceiveWebhook(ctx, id, body, signature)
 }

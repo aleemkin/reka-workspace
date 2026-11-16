@@ -5,9 +5,9 @@ import (
 	"context"
 	"testing"
 
-	commerce "github.com/aleemkin/reka/internal/commerce/accounting"
-	"github.com/aleemkin/reka/internal/commerce/migrations"
 	"github.com/aleemkin/reka/internal/contracts/learning"
+	commerce "github.com/aleemkin/reka/internal/core/billing/accounting"
+	"github.com/aleemkin/reka/internal/core/billing/migrations"
 	"github.com/aleemkin/reka/internal/core/store/system"
 	"github.com/aleemkin/reka/internal/core/testkit"
 )

@@ -4,17 +4,16 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
-	commerce "github.com/aleemkin/reka/internal/commerce/accounting"
-	"github.com/aleemkin/reka/internal/commerce/migrations"
-	"github.com/aleemkin/reka/internal/commerce/rpcserver"
 	api "github.com/aleemkin/reka/internal/contracts/commerce"
-	pb "github.com/aleemkin/reka/internal/contracts/rpc/v1"
+	localbilling "github.com/aleemkin/reka/internal/core/billing"
+	commerce "github.com/aleemkin/reka/internal/core/billing/accounting"
+	"github.com/aleemkin/reka/internal/core/billing/migrations"
+	payments "github.com/aleemkin/reka/internal/core/billing/payments"
 	"github.com/aleemkin/reka/internal/core/domain/model"
 	"github.com/aleemkin/reka/internal/core/httpapi"
 	"github.com/aleemkin/reka/internal/core/identity"
@@ -32,8 +31,6 @@ import (
 	"github.com/aleemkin/reka/internal/core/testkit"
 	"github.com/aleemkin/reka/internal/core/testkit/fakes"
 	"github.com/aleemkin/reka/internal/core/worker"
-	"github.com/aleemkin/reka/internal/platform/transport"
-	transporttestkit "github.com/aleemkin/reka/internal/platform/transport/testkit"
 )
 
 type httpOptions struct {
@@ -210,30 +207,7 @@ func (fixture *httpFixture) seedPractice(t *testing.T, noteID string) {
 
 }
 
-func remoteCommerce(t *testing.T, e *commerce.Engine) *api.Client {
+func remoteCommerce(t *testing.T, e *commerce.Engine) api.Backend {
 	t.Helper()
-	pki := transporttestkit.New(t)
-	pki.Role("commerce")
-	server, _, err := transport.NewServer("core")
-	if err != nil {
-		t.Fatal(err)
-	}
-	pb.RegisterCommerceServer(server, &rpcserver.Server{Engine: e})
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	go server.Serve(listener)
-	t.Cleanup(func() { server.Stop(); listener.Close() })
-	pki.Role("core")
-	conn, err := transport.Dial(listener.Addr().String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { conn.Close() })
-	client, err := api.NewClient(context.Background(), conn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return client
+	return &localbilling.Local{Engine: e, Payments: &payments.Service{Engine: e}}
 }

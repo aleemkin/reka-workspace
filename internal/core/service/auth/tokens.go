@@ -48,7 +48,7 @@ func (s *Service) CreateAPIToken(ctx context.Context, userID, name string) (rawT
 }
 
 // CreateUserWithToken creates or finds a user by email and issues a named token (for CLI bootstrapping).
-func (s *Service) CreateUserWithToken(ctx context.Context, email, name, tokenName string) (user *storeAuth.User, rawToken string, err error) {
+func (s *Service) CreateUserWithToken(ctx context.Context, email, name, tokenName string, expires ...int64) (user *storeAuth.User, rawToken string, err error) {
 	now := s.clock.Now().UnixMilli()
 	user, err = s.authRepo.GetUserByEmail(ctx, email)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -71,7 +71,11 @@ func (s *Service) CreateUserWithToken(ctx context.Context, email, name, tokenNam
 		return nil, "", err
 	}
 
-	rawToken, _, err = s.createTokenRecord(ctx, user.ID, tokenName, nil)
+	var expiresAt *int64
+	if len(expires) > 0 {
+		expiresAt = &expires[0]
+	}
+	rawToken, _, err = s.createTokenRecord(ctx, user.ID, tokenName, expiresAt)
 	if err != nil {
 		return nil, "", fmt.Errorf("minting token: %w", err)
 	}

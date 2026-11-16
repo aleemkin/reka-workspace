@@ -49,7 +49,7 @@ export default function () {
   }] }));
   check(upload, { 'sync persisted its note': r => r.results.length === 1 && ['created', 'updated', 'unchanged'].includes(r.results[0].status) });
 
-  const next = request('GET', `${vault}/practice/next`, client, 'next');
+  const next = request('POST', `${vault}/practice/acquire`, client, 'acquire', '{}');
   if (!next.done) {
     served.add(1);
     const started = Date.now();

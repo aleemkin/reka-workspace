@@ -14,13 +14,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aleemkin/reka/internal/commerce/accounting"
-	"github.com/aleemkin/reka/internal/commerce/migrations"
-	commercerpc "github.com/aleemkin/reka/internal/commerce/rpcserver"
-	commercepool "github.com/aleemkin/reka/internal/commerce/workersai"
 	"github.com/aleemkin/reka/internal/contracts/commerce"
 	"github.com/aleemkin/reka/internal/contracts/learning"
 	pb "github.com/aleemkin/reka/internal/contracts/rpc/v1"
+	localbilling "github.com/aleemkin/reka/internal/core/billing"
+	"github.com/aleemkin/reka/internal/core/billing/accounting"
+	"github.com/aleemkin/reka/internal/core/billing/migrations"
+	payments "github.com/aleemkin/reka/internal/core/billing/payments"
+	commercerpc "github.com/aleemkin/reka/internal/core/billing/rpcserver"
+	commercepool "github.com/aleemkin/reka/internal/core/billing/workersai"
 	"github.com/aleemkin/reka/internal/core/domain/model"
 	"github.com/aleemkin/reka/internal/core/jobs"
 	"github.com/aleemkin/reka/internal/core/llm/client"
@@ -150,9 +152,9 @@ func TestSpokenPracticeAcrossServices(t *testing.T) {
 		t.Fatal(err)
 	}
 	certs := pki.New(t)
-	certs.Role("commerce")
+	certs.Role("core")
 	commerceAddr := serve(t, func(s *grpc.Server) {
-		pb.RegisterCommerceServer(s, &commercerpc.Server{Engine: engine, WorkersAI: ledger})
+		pb.RegisterAdmissionServer(s, &commercerpc.Server{Engine: engine, WorkersAI: ledger})
 	}, "core", "inference")
 
 	// Inference.
@@ -190,15 +192,7 @@ func TestSpokenPracticeAcrossServices(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer learningClient.Close()
-	coreConn, err := transport.DialTimeout(commerceAddr, 10*time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
-	coreCommerce, err := commerce.NewClient(ctx, coreConn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer coreCommerce.Close()
+	coreCommerce := &localbilling.Local{Engine: engine, Payments: &payments.Service{Engine: engine}}
 	queue := jobs.NewJobQueue(fixture.Store.Jobs())
 	queue.Commerce = coreCommerce
 	queue.NeuronCeilings = coreCommerce.Config().TaskNeuronCeilings

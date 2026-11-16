@@ -1,0 +1,22 @@
+# Development dependencies only. Production uses deploy/helm/reka.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: reka
+      POSTGRES_PASSWORD: development-only
+      POSTGRES_DB: reka
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["postgres:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reka -d reka"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  fake-ai:
+    image: python:3.13-alpine
+    command: ["python", "/devprovider.py"]
+    volumes: ["./deploy/dev/provider.py:/devprovider.py:ro"]
+    ports: ["127.0.0.1:9080:9080"]
+volumes:
+  postgres:

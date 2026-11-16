@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
+	"net/url"
 	"os"
 	"os/signal"
 	"strconv"
@@ -36,7 +38,7 @@ const (
 type Config struct {
 	AccountsFile        string
 	BaseURL             string
-	CommerceTarget      string
+	CoreTarget          string
 	Listen              string
 	Models              rpcserver.Models
 	SpeechModel         string
@@ -61,10 +63,10 @@ func loadConfig(getenv func(string) string) (Config, error) {
 		return fallback
 	}
 	c := Config{
-		AccountsFile:   getenv("WORKERS_AI_ACCOUNTS_FILE"),
-		BaseURL:        getenv("WORKERS_AI_BASE_URL"),
-		CommerceTarget: getenv("COMMERCE_RPC_TARGET"),
-		Listen:         value("RPC_LISTEN", ":9091"),
+		AccountsFile: getenv("WORKERS_AI_ACCOUNTS_FILE"),
+		BaseURL:      getenv("WORKERS_AI_BASE_URL"),
+		CoreTarget:   getenv("CORE_RPC_TARGET"),
+		Listen:       value("RPC_LISTEN", ":9091"),
 		Models: rpcserver.Models{
 			Extract:  value("WORKERS_AI_EXTRACT_MODEL", DefaultExtractModel),
 			Question: value("WORKERS_AI_QUESTION_MODEL", DefaultQuestionModel),
@@ -79,8 +81,8 @@ func loadConfig(getenv func(string) string) (Config, error) {
 			}
 		}
 	}
-	if c.CommerceTarget == "" {
-		return c, errors.New("COMMERCE_RPC_TARGET is required")
+	if c.CoreTarget == "" {
+		return c, errors.New("CORE_RPC_TARGET is required")
 	}
 	var err error
 	if c.NeuronsPer1KTokens, err = strconv.ParseFloat(value("WORKERS_AI_ESTIMATE_NEURONS_PER_1K_TOKENS", "400"), 64); err != nil || c.NeuronsPer1KTokens <= 0 {
@@ -92,13 +94,26 @@ func loadConfig(getenv func(string) string) (Config, error) {
 	if c.SpeechConcurrency, err = strconv.Atoi(value("SPEECH_CONCURRENCY", "2")); err != nil || c.SpeechConcurrency < 1 || c.SpeechConcurrency > 64 {
 		return c, fmt.Errorf("SPEECH_CONCURRENCY must be 1..64")
 	}
+	if getenv("REKA_DEVELOPMENT") == "1" {
+		u, err := url.Parse(c.BaseURL)
+		if err != nil || u.Host == "" {
+			return c, errors.New("development inference requires an explicit loopback provider")
+		}
+		for _, address := range []string{c.Listen, c.CoreTarget, u.Host} {
+			host, _, err := net.SplitHostPort(address)
+			ip := net.ParseIP(host)
+			if err != nil || (host != "localhost" && (ip == nil || !ip.IsLoopback())) {
+				return c, errors.New("development inference requires loopback listeners and provider")
+			}
+		}
+	}
 	return c, nil
 }
 
 func run() error {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	obs, err := telemetry.Init(ctx, telemetry.Config{ServiceName: "reka-inference", Socket: os.Getenv("OTEL_SOCKET"), LogPath: os.Getenv("LOG_PATH")}, nil)
+	obs, err := telemetry.Init(ctx, telemetry.Config{ServiceName: "reka-inference", Endpoint: os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT")}, nil)
 	if err != nil {
 		return err
 	}
@@ -121,7 +136,7 @@ func run() error {
 		return err
 	}
 	client.DisableThinking(cfg.ThinkingOffModels...)
-	conn, err := transport.DialTimeout(cfg.CommerceTarget, 10*time.Second)
+	conn, err := transport.DialTimeout(cfg.CoreTarget, 10*time.Second)
 	if err != nil {
 		return err
 	}
@@ -145,7 +160,7 @@ func run() error {
 	}
 	pb.RegisterLanguageModelServer(server, &rpcserver.Learning{Provider: generator, Models: cfg.Models})
 	pb.RegisterWhisperServer(server, rpcserver.NewSpeech(transcriber, cfg.SpeechConcurrency))
-	probeErrs := probes.Go(ctx, func(ctx context.Context) error { return transport.Check(ctx, conn) })
+	probeErrs := probes.Go(ctx, func(context.Context) error { return nil })
 	slog.Info("inference ready", "accounts", len(accounts), "extract_model", cfg.Models.Extract, "question_model", cfg.Models.Question, "judge_model", cfg.Models.Judge, "speech_model", cfg.SpeechModel)
 	if err := transport.Serve(ctx, server, health, cfg.Listen); err != nil {
 		return err

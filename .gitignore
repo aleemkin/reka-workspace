@@ -8,10 +8,7 @@ __pycache__/
 *.pyc
 .env
 .vscode/settings.json
-mobile_app/
-obsidian_plugin/
 /reka-core
 /reka-inference
-/reka-commerce
 /devcerts
 /temp/

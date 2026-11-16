@@ -23,17 +23,6 @@ func TestPracticeService(t *testing.T) {
 		t.Errorf("TotalAvailable = %d, want 0", summary.TotalAvailable)
 	}
 
-	// Start session
-	resp, err := practiceSvc.StartSession(ctx, practice.StartPracticeRequest{
-		VaultID: vaultID,
-	})
-	if err != nil {
-		t.Fatalf("StartSession: %v", err)
-	}
-	if resp.SessionID == "" {
-		t.Error("expected non-empty SessionID")
-	}
-
 	// Get next item on empty queue
 	nextResp, err := practiceSvc.GetNextItem(ctx, vaultID)
 	if err != nil {

@@ -9,12 +9,9 @@ import (
 	"testing"
 	"time"
 
-	commerce "github.com/aleemkin/reka/internal/commerce/accounting"
-	"github.com/aleemkin/reka/internal/commerce/bootstrap"
-	"github.com/aleemkin/reka/internal/commerce/migrations"
-	"github.com/aleemkin/reka/internal/commerce/rpcserver"
-	pb "github.com/aleemkin/reka/internal/contracts/rpc/v1"
 	"github.com/aleemkin/reka/internal/core/app"
+	"github.com/aleemkin/reka/internal/core/billing/bootstrap"
+	"github.com/aleemkin/reka/internal/core/billing/migrations"
 	"github.com/aleemkin/reka/internal/core/store/postgres"
 	"github.com/aleemkin/reka/internal/core/testkit/fakes"
 	"github.com/aleemkin/reka/internal/platform/testdb"
@@ -24,7 +21,7 @@ import (
 
 func hostedEnv(t *testing.T) {
 	t.Helper()
-	for key, value := range map[string]string{"DATABASE_URL": "postgres://example.invalid/reka", "PUBLIC_BASE_URL": "https://reka.example", "TLS_CERT_FILE": "cert", "TLS_KEY_FILE": "key", "INFERENCE_RPC_TARGET": "inference:9091", "COMMERCE_RPC_TARGET": "commerce:9093"} {
+	for key, value := range map[string]string{"DATABASE_URL": "postgres://example.invalid/reka", "PUBLIC_BASE_URL": "https://reka.example", "TLS_CERT_FILE": "cert", "TLS_KEY_FILE": "key", "INFERENCE_RPC_TARGET": "inference:9091"} {
 		t.Setenv(key, value)
 	}
 }
@@ -64,31 +61,31 @@ func TestAppLifecycle(t *testing.T) {
 	if err = bootstrap.WithLock(ctx, pool, func(conn *sql.Conn) error { return bootstrap.Activate(ctx, conn) }); err != nil {
 		t.Fatal(err)
 	}
-	engine, err := commerce.New(ctx, pool, commerce.Config{Mode: commerce.ModeOff})
-	if err != nil {
-		t.Fatal(err)
-	}
 	pki := testkit.New(t)
-	pki.Role("commerce")
-	server, _, err := transport.NewServer("core")
+	pki.Role("core")
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	pb.RegisterCommerceServer(server, &rpcserver.Server{Engine: engine})
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	server, _, err := transport.NewServer("core")
 	if err != nil {
 		t.Fatal(err)
 	}
 	go server.Serve(listener)
 	defer server.Stop()
 	defer listener.Close()
-	pki.Role("core")
+	accounts := t.TempDir() + "/accounts.json"
+	if err := os.WriteFile(accounts, []byte(`[{"name":"test","accountId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","weight":1}]`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("WORKERS_AI_ACCOUNTS_FILE", accounts)
+	t.Setenv("BILLING_MODE", "off")
 	cfg := app.DefaultConfig()
 	cfg.DatabaseURL = dsn
 	cfg.HTTPSAddr = "127.0.0.1:0"
 	cfg.TLSCertFile = os.Getenv("RPC_CERT_FILE")
 	cfg.TLSKeyFile = os.Getenv("RPC_KEY_FILE")
-	cfg.CommerceRPCTarget = listener.Addr().String()
+	cfg.AdmissionListen = "127.0.0.1:0"
 	cfg.InferenceRPCTarget = listener.Addr().String()
 	cfg.LLMProvider = fakes.NewFakeProvider()
 	application, err := app.New(cfg, nil)
@@ -120,7 +117,7 @@ func TestAppLifecycle(t *testing.T) {
 }
 func TestAppRequiresHostedDependencies(t *testing.T) {
 	hostedEnv(t)
-	for _, change := range []func(*app.Config){func(c *app.Config) { c.DatabaseURL = "local.db" }, func(c *app.Config) { c.TLSKeyFile = "" }, func(c *app.Config) { c.InferenceRPCTarget = "/tmp/inference.sock" }, func(c *app.Config) { c.Role = "scheduler" }, func(c *app.Config) { c.CommerceRPCTarget = "" }} {
+	for _, change := range []func(*app.Config){func(c *app.Config) { c.DatabaseURL = "local.db" }, func(c *app.Config) { c.TLSKeyFile = "" }, func(c *app.Config) { c.InferenceRPCTarget = "/tmp/inference.sock" }, func(c *app.Config) { c.Role = "scheduler" }} {
 		cfg := app.DefaultConfig()
 		change(&cfg)
 		if _, err := app.New(cfg, nil); err == nil {

@@ -190,7 +190,7 @@ func renderLoginSuccessHTML(w http.ResponseWriter, email, name, avatarURL, token
     <p>Signed in as <strong>%s</strong> (%s)</p>
     <div class="token-box" id="token">%s</div>
     <button onclick="copyToken()">Copy Bearer Token</button>
-    <p class="hint">Paste this token into your Obsidian plugin settings or mobile client. You can safely close this window.</p>
+    <p class="hint">Use this token for authenticated API requests. In Obsidian, sign in from Settings → Reka.</p>
   </div>
   <script>
     function copyToken() {

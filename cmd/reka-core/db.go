@@ -2,7 +2,10 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
+	"github.com/aleemkin/reka/internal/core/billing/bootstrap"
+	"github.com/aleemkin/reka/internal/core/billing/migrations"
 	"os"
 	"time"
 
@@ -25,5 +28,12 @@ func runMigrate(args []string) error {
 		return err
 	}
 	defer conn.Close()
-	return database.MigrateConn(ctx, conn)
+	if err := database.MigrateConn(ctx, conn); err != nil {
+		return err
+	}
+	conn.Close()
+	if err := migrations.Apply(ctx, database.Writer()); err != nil {
+		return err
+	}
+	return bootstrap.WithLock(ctx, database.Writer(), func(conn *sql.Conn) error { return bootstrap.Activate(ctx, conn) })
 }

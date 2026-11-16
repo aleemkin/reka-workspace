@@ -7,7 +7,7 @@ the server is one module.
 ## Boundaries and changes
 
 Core owns learning workflows, grading, scheduling, and HTTP. Inference owns model
-prompts, validation, speech, and upstream dispatch. Commerce owns money, payments,
+prompts, validation, speech, and upstream dispatch. Core's billing module owns money, payments,
 checkpoints, and account balancing. Contracts and Platform provide shared APIs
 and runtime support. Architecture tests enforce production dependencies.
 
@@ -23,8 +23,7 @@ configuration, and abstractions without a concrete caller.
 
 Edit protobuf sources and regenerate with `make generate`; commit generated code
 with the schema. Change the learning contract version only for an incompatible
-task contract, and never relabel persisted snapshots. The current database uses
-fresh baselines; see [Database](docs/DATABASE.md). Finalized prompt instructions
+task contract, and never relabel persisted snapshots. Use forward migrations for the live database; see [Database](docs/DATABASE.md). Finalized prompt instructions
 must remain unchanged during provider and infrastructure maintenance.
 
 ## Validation

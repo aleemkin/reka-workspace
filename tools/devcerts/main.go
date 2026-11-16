@@ -101,7 +101,7 @@ func run() error {
 			return err
 		}
 	}
-	for _, role := range []string{"core", "inference", "commerce", "operator"} {
+	for _, role := range []string{"core", "inference", "operator"} {
 		d := filepath.Join(*dir, role)
 		if err := os.MkdirAll(d, 0700); err != nil {
 			return err

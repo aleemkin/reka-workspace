@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	commerce "github.com/aleemkin/reka/internal/commerce/accounting"
+	commerce "github.com/aleemkin/reka/internal/core/billing/accounting"
 	"github.com/aleemkin/reka/internal/core/service/auth"
 )
 

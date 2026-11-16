@@ -19,7 +19,7 @@ import (
 
 var version = "v0.0.1"
 
-const usage = "usage: reka-core <api|worker|serve|migrate|token|health> [flags]"
+const usage = "usage: reka-core <api|worker|serve|migrate|billing|token|health> [flags]"
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -41,6 +41,8 @@ func run(args []string) error {
 		return runServer(app.RoleAll, args[1:])
 	case "migrate":
 		return runMigrate(args[1:])
+	case "billing":
+		return runBillingCommand(args[1:])
 	case "token":
 		return runTokenCommand(args[1:])
 	case "health":

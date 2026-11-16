@@ -6,7 +6,7 @@ variable "REGISTRY" { default = "ghcr.io/aleemkin" }
 variable "TAG" { default = "dev" }
 
 group "default" {
-  targets = ["core", "inference", "commerce", "backup", "collector"]
+  targets = ["core", "inference", "backup"]
 }
 
 target "_service" {
@@ -26,18 +26,8 @@ target "inference" {
   tags     = ["${REGISTRY}/reka-inference:${TAG}"]
 }
 
-target "commerce" {
-  inherits = ["_service"]
-  target   = "commerce"
-  tags     = ["${REGISTRY}/reka-commerce:${TAG}"]
-}
 
 target "backup" {
   context = "deploy/images/backup"
   tags    = ["${REGISTRY}/reka-backup:${TAG}"]
-}
-
-target "collector" {
-  context = "deploy/images/collector"
-  tags    = ["${REGISTRY}/reka-collector:${TAG}"]
 }

@@ -2,11 +2,8 @@ package speech
 
 import (
 	"io"
-	"time"
 
 	"github.com/aleemkin/reka/internal/core/speech/analysis/hallucination"
-	"github.com/aleemkin/reka/internal/core/speech/analysis/keyterms"
-	"github.com/aleemkin/reka/internal/core/speech/analysis/metrics"
 	"github.com/aleemkin/reka/internal/core/speech/asr"
 	"github.com/aleemkin/reka/internal/core/speech/audio"
 )
@@ -25,22 +22,16 @@ var (
 
 // Result types shared by the speech pipeline and its callers.
 type (
-	KeyTerm             = keyterms.KeyTerm
-	KeyTermMatch        = keyterms.KeyTermMatch
-	SpeechMeta          = metrics.SpeechMeta
 	HallucinationResult = hallucination.Result
 )
 
 // TranscribeRequest encapsulates input parameters for transcribing an audio recording.
 type TranscribeRequest struct {
-	AudioData          []byte
-	AudioReader        io.Reader
-	Language           string
-	InitialPrompt      string
-	KeyTerms           []KeyTerm
-	PromptShownAt      *time.Time
-	RecordingStartedAt *time.Time
-	FFmpegPath         string
+	AudioData     []byte
+	AudioReader   io.Reader
+	Language      string
+	InitialPrompt string
+	FFmpegPath    string
 }
 
 // TranscribeResult packages the complete output of the speech recognition pipeline.
@@ -53,7 +44,5 @@ type TranscribeResult struct {
 	LeadingSilenceMS    int                 `json:"leading_silence_ms"`
 	Segments            []asr.Segment       `json:"segments"`
 	Words               []asr.Word          `json:"words"`
-	Metrics             SpeechMeta          `json:"metrics"`
 	Hallucination       HallucinationResult `json:"hallucination"`
-	KeyTerms            []KeyTermMatch      `json:"key_terms,omitempty"`
 }

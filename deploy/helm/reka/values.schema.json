@@ -32,10 +32,6 @@
           "type": "string",
           "pattern": "^[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}$"
         },
-        "commerce": {
-          "type": "string",
-          "pattern": "^[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}$"
-        },
         "backup": {
           "type": "string",
           "pattern": "^[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}$"
@@ -49,7 +45,6 @@
       "required": [
         "core",
         "inference",
-        "commerce",
         "backup",
         "cloudflared"
       ]
@@ -68,11 +63,6 @@
           "maximum": 20
         },
         "inference": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 20
-        },
-        "commerce": {
           "type": "integer",
           "minimum": 1,
           "maximum": 20
@@ -110,11 +100,6 @@
               "maximum": 20
             },
             "inference": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 20
-            },
-            "commerce": {
               "type": "integer",
               "minimum": 1,
               "maximum": 20
@@ -169,26 +154,6 @@
           ]
         },
         "inference": {
-          "type": "object",
-          "properties": {
-            "request": {
-              "type": "integer",
-              "minimum": 16,
-              "maximum": 65536
-            },
-            "limit": {
-              "type": "integer",
-              "minimum": 16,
-              "maximum": 65536
-            }
-          },
-          "additionalProperties": false,
-          "required": [
-            "request",
-            "limit"
-          ]
-        },
-        "commerce": {
           "type": "object",
           "properties": {
             "request": {
@@ -313,17 +278,6 @@
               "redirect_uris"
             ]
           }
-        }
-      },
-      "additionalProperties": false
-    },
-    "commerce": {
-      "type": "object",
-      "properties": {
-        "databaseConnections": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 100
         }
       },
       "additionalProperties": false
@@ -516,7 +470,6 @@
         "mode": {
           "enum": [
             "none",
-            "local",
             "cloud"
           ]
         },
@@ -524,50 +477,6 @@
           "type": "object",
           "properties": {
             "collector": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}$"
-                },
-                {
-                  "maxLength": 0
-                }
-              ]
-            },
-            "grafana": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}$"
-                },
-                {
-                  "maxLength": 0
-                }
-              ]
-            },
-            "tempo": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}$"
-                },
-                {
-                  "maxLength": 0
-                }
-              ]
-            },
-            "loki": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}$"
-                },
-                {
-                  "maxLength": 0
-                }
-              ]
-            },
-            "prometheus": {
               "type": "string",
               "anyOf": [
                 {
@@ -597,47 +506,6 @@
             }
           },
           "additionalProperties": false
-        },
-        "storage": {
-          "type": "object",
-          "properties": {
-            "tempo": {
-              "type": "string"
-            },
-            "loki": {
-              "type": "string"
-            },
-            "grafana": {
-              "type": "string"
-            },
-            "prometheus": {
-              "type": "string",
-              "pattern": "^[1-9][0-9]*(Mi|Gi|Ti)$"
-            }
-          },
-          "additionalProperties": false
-        },
-        "metrics": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "enabled": {
-              "type": "boolean"
-            },
-            "retention": {
-              "type": "string",
-              "pattern": "^[1-9][0-9]*(h|d|w|y)$"
-            },
-            "retentionSize": {
-              "type": "string",
-              "pattern": "^[1-9][0-9]*(MB|GB|TB)$"
-            }
-          },
-          "required": [
-            "enabled",
-            "retention",
-            "retentionSize"
-          ]
         }
       },
       "additionalProperties": false
@@ -750,9 +618,6 @@
         "telemetryCloudAuthorization": {
           "type": "string",
           "pattern": "^[ -~]*$"
-        },
-        "grafanaAdminPassword": {
-          "type": "string"
         },
         "workersAIAccounts": {
           "type": "array",

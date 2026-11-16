@@ -152,6 +152,7 @@ func (repository *QuestionRepo) GetActiveQuestionVersionByConceptID(ctx context.
 		FROM question_versions qv
 		JOIN questions q ON q.id = qv.question_id
 		WHERE q.primary_concept_id = ? AND q.status = 'active'
+ AND EXISTS (SELECT 1 FROM concepts c WHERE c.id=q.primary_concept_id AND jsonb_exists(qv.concept_version_ids::jsonb,c.current_version_id))
 		ORDER BY qv.times_asked ASC, qv.version DESC
 		LIMIT 1
 	`

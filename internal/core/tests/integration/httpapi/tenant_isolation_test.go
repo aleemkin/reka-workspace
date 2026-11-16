@@ -55,13 +55,14 @@ func (fixture *httpFixture) assertTenantIsolation(t *testing.T, vaultID, noteID,
 		t.Fatal(err)
 	}
 	unownedAttempt.ID = "unowned-attempt"
+	unownedAttempt.IdempotencyKey = nil
 	unownedAttempt.VaultID = "unowned"
 	unownedAttempt.NoteID = unownedNote.ID
 	if err := attemptRepo.InsertAttempt(ctx, unownedAttempt); err != nil {
 		t.Fatal(err)
 	}
 	vaultRoutes := []struct{ method, suffix string }{
-		{"GET", ""}, {"PATCH", "/settings"}, {"POST", "/sync/manifest"}, {"POST", "/sync/notes"}, {"POST", "/notes/rename"}, {"DELETE", "/notes?path=Bio/Plant.md"}, {"GET", "/notes"}, {"GET", "/concepts"}, {"POST", "/practice/start"}, {"GET", "/practice/next"}, {"GET", "/practice/summary"}, {"GET", "/practice/history"}, {"GET", "/analytics"}, {"POST", "/practice/finish"},
+		{"GET", ""}, {"PATCH", "/settings"}, {"POST", "/sync/manifest"}, {"POST", "/sync/notes"}, {"POST", "/notes/rename"}, {"DELETE", "/notes?path=Bio/Plant.md"}, {"GET", "/notes"}, {"GET", "/concepts"}, {"POST", "/practice/acquire"}, {"GET", "/practice/pending"}, {"GET", "/practice/summary"}, {"GET", "/practice/history"}, {"GET", "/analytics"},
 	}
 	for _, route := range vaultRoutes {
 		for _, vaultID := range []string{vaultID, "missing", "unowned"} {

@@ -1,69 +1,65 @@
 # Reka
 
-Reka turns your notes into spoken retrieval practice. It reads notes from
-your vault, extracts the ideas worth remembering, asks you questions out loud,
-grades your spoken answers against the source, and schedules each idea with the
-FSRS spaced-repetition algorithm.
+Reka turns selected Obsidian notes into source-grounded spoken practice:
+**publish → extract concepts → generate questions → answer aloud → grade → schedule with FSRS**.
 
-Clients are an [Android app](mobile_app/README.md) and an
-[Obsidian plugin](obsidian_plugin/README.md); each has its own build. This
-repository contains the server.
+Two Go services run as three application Deployments on Kubernetes:
 
-## Components
-
-The server consists of four independently scalable components, built from three binaries:
-
-| Component | Binary | Role |
+| Process | Binary | Responsibility |
 |---|---|---|
-| **api** | `reka-core api` | Public HTTPS API, sign-in, note sync, practice and audio upload |
-| **worker** | `reka-core worker` | Durable jobs: concept extraction, question generation and answer grading |
-| **inference** | `reka-inference` | Runs language model and speech tasks on Cloudflare Workers AI |
-| **commerce** | `reka-commerce` | Prepaid billing, payments, and the Workers AI account balancer |
+| API | `reka-core api` | HTTPS, Google/PKCE login, publishing, practice/audio, billing and private AI admission |
+| Worker | `reka-core worker` | Durable extraction, question generation, grading and scheduling |
+| Inference | `reka-inference` | Model prompts, validation, STT and Workers AI dispatch; holds provider tokens, has no SQL |
 
-```mermaid
-flowchart LR
-  Client -->|HTTPS via Cloudflare Tunnel| api
-  api -->|speech| inference
-  worker -->|learning tasks| inference
-  api -->|billing| commerce
-  worker -->|billing| commerce
-  inference -->|admission and usage| commerce
-  inference --> WorkersAI[Workers AI]
-  commerce --> Razorpay
-  api --> PostgreSQL
-  worker --> PostgreSQL
-  commerce --> PostgreSQL
-```
+Core owns PostgreSQL, the durable queue, financial ledger and shared account quotas.
+Inference requests admission and reports usage through Core's private mTLS gRPC
+endpoint. API/worker call inference over mTLS. Cloudflare Tunnel exposes only
+Core's HTTPS API. Production uses Helm/Kubernetes; Compose is for development.
 
-Services talk over gRPC with mutual TLS. Only api, worker and commerce use the
-database. Inference holds the Workers AI credentials and spreads calls across
-several Cloudflare accounts by neuron usage.
+The [Obsidian plugin](obsidian_plugin/README.md) is the client. It publishes
+notes, records answers, reads questions/feedback using device TTS, displays
+results and opens original source notes. Unanswered questions resume across
+restarts/devices. The standalone Flutter app and Commerce service are removed.
+Actual microphone/TTS behavior needs verification on the intended devices.
 
-## Quick start
+## Work locally
 
-Requirements: Go 1.26, PostgreSQL 16 server tools, FFmpeg, and Docker.
+Requirements: Go 1.26.11 or a newer patched release, Node 22+, FFmpeg, Docker with Compose.
 
 ```sh
-make test          # all tests against a disposable PostgreSQL
-make build         # bin/reka-core, bin/reka-inference, bin/reka-commerce
-make images        # container images
+make dev                 # local database + fake AI + API/worker + inference
+cd obsidian_plugin
+npm ci
+REKA_BASE_URL=https://localhost:8443 npm run dev
 ```
 
-No test makes a paid provider call.
+Trust the generated development CA for local Obsidian HTTPS; see
+[Development](docs/DEVELOPMENT.md). Development uses fixture AI responses,
+never real provider credentials. Hosted builds use Google login and Workers AI.
 
-## Documentation
+## Check and build
 
-| Topic | Document |
-|---|---|
-| How the system fits together | [Architecture](docs/ARCHITECTURE.md) |
-| Local setup and testing | [Development](docs/DEVELOPMENT.md) |
-| Running it on Kubernetes | [Deployment](docs/DEPLOYMENT.md) |
-| Every setting | [Configuration](docs/CONFIGURATION.md) |
-| HTTP endpoints | [API](docs/API.md) |
-| Extraction, questions, grading and FSRS | [Learning](docs/LEARNING.md) |
-| Prices, payments and refunds | [Billing](docs/BILLING.md) |
-| Schema and migrations | [Database](docs/DATABASE.md) |
-| Traces, logs and dashboards | [Observability](docs/OBSERVABILITY.md) |
-| Terms | [Glossary](docs/GLOSSARY.md) |
+```sh
+make test                # PostgreSQL integration/unit tests; fake providers
+make build               # two binaries
+make chart-test          # Helm + Kubernetes schema checks
+make images              # Core, Inference and backup images
+cd obsidian_plugin
+npm run build
+npm test
+npm run package
+```
 
-See [CONTRIBUTING](CONTRIBUTING.md) before opening a change.
+`make test` uses local PostgreSQL tools or an isolated Docker/Podman container.
+Set `REKA_TEST_POSTGRES_DSN` to supply an isolated test database instead.
+
+## Reference
+
+- [Architecture](docs/ARCHITECTURE.md): responsibilities and failure handling
+- [Development](docs/DEVELOPMENT.md): local commands, tests and generators
+- [Deployment and recovery](docs/DEPLOYMENT.md): Kubernetes and the migration cutover
+- [Configuration](docs/CONFIGURATION.md): environment and Helm settings
+- [HTTP/RPC contracts](docs/API.md), [learning](docs/LEARNING.md), [billing](docs/BILLING.md)
+- [Database](docs/DATABASE.md), [observability](docs/OBSERVABILITY.md)
+
+See [Contributing](CONTRIBUTING.md) before changing learning, money or concurrency rules.

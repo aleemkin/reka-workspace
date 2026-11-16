@@ -18,7 +18,7 @@ func TestObsidianPublisherBridge(t *testing.T) {
 	if os.Getenv("REKA_TEST_OBSIDIAN") != "1" {
 		t.Skip("run npm run test:core from obsidian_plugin to check the TypeScript client")
 	}
-	plugin, err := filepath.Abs("../../../../obsidian_plugin")
+	plugin, err := filepath.Abs("../../../../../obsidian_plugin")
 	if err != nil {
 		t.Fatal(err)
 	}

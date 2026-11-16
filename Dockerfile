@@ -1,8 +1,7 @@
 # syntax=docker/dockerfile:1
-# Builds every Reka service image. Select one with --target (core, inference,
-# commerce); docker-bake.hcl builds them all.
+# Builds every Reka service image. Select one with --target (core, inference); docker-bake.hcl builds them all.
 
-FROM golang:1.26-alpine AS build
+FROM golang:1.26.11-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
@@ -10,7 +9,7 @@ COPY cmd ./cmd
 COPY internal ./internal
 ARG TARGETOS TARGETARCH
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
-    for service in reka-core reka-inference reka-commerce; do \
+    set -eu; for service in reka-core reka-inference; do \
       CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/$service ./cmd/$service; \
     done
 
@@ -30,8 +29,3 @@ CMD ["api"]
 FROM runtime AS inference
 COPY --from=build /out/reka-inference /usr/local/bin/reka-inference
 ENTRYPOINT ["/usr/local/bin/reka-inference"]
-
-FROM runtime AS commerce
-COPY --from=build /out/reka-commerce /usr/local/bin/reka-commerce
-ENTRYPOINT ["/usr/local/bin/reka-commerce"]
-CMD ["serve"]

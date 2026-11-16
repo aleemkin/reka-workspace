@@ -1,5 +1,5 @@
 // Package workersai parses the Cloudflare Workers AI account pool shared by
-// the inference and commerce services.
+// the Inference and Core.
 package workersai
 
 import (
@@ -21,7 +21,7 @@ type Account struct {
 	// AccountID is the 32-character Cloudflare account identifier.
 	AccountID string `json:"accountId"`
 	// APIToken is an account-scoped token with Workers AI run permission.
-	// Commerce receives the pool without tokens.
+	// Core receives the pool without tokens.
 	APIToken string `json:"apiToken,omitempty"`
 	// Weight scales this account's share of traffic; the default is 1.
 	Weight int64 `json:"weight,omitempty"`

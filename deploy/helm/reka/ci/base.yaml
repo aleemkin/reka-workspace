@@ -4,7 +4,6 @@ tunnelId: 00000000-0000-0000-0000-000000000000
 images:
   core: ghcr.io/example/reka-core@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
   inference: ghcr.io/example/reka-inference@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-  commerce: ghcr.io/example/reka-commerce@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
   backup: ghcr.io/example/reka-backup@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 billing:
   mode: enforced
@@ -27,7 +26,6 @@ secrets:
     AccountTag: test
     TunnelID: 00000000-0000-0000-0000-000000000000
     TunnelSecret: test
-  grafanaAdminPassword: test
   telemetryCloudAuthorization: Basic dGVzdA==
   workersAIAccounts:
     - name: primary

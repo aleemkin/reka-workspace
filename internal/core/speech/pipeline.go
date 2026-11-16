@@ -5,8 +5,6 @@ import (
 	"fmt"
 
 	"github.com/aleemkin/reka/internal/core/speech/analysis/hallucination"
-	"github.com/aleemkin/reka/internal/core/speech/analysis/keyterms"
-	"github.com/aleemkin/reka/internal/core/speech/analysis/metrics"
 	"github.com/aleemkin/reka/internal/core/speech/asr"
 	"github.com/aleemkin/reka/internal/core/speech/audio"
 	"github.com/aleemkin/reka/internal/core/speech/audio/vad"
@@ -15,7 +13,7 @@ import (
 // Pipeline manages the 3-stage speech recognition lifecycle:
 //  1. Acoustic Ingestion & Conditioning (audio.Processor & vad.Detect)
 //  2. ASR Transcription (asr.ASREngine)
-//  3. Post-ASR Enrichment (Hallucination detection, Keyterm spotting, Delivery metrics)
+//  3. Degenerate/silence transcript checks
 type Pipeline struct {
 	processor audio.Processor
 	vadConfig vad.Config
@@ -41,18 +39,8 @@ func (p *Pipeline) Execute(ctx context.Context, req TranscribeRequest) (*Transcr
 
 	vadRes := vad.Detect(samples, p.vadConfig)
 
-	metricsIn := metrics.MetricsInput{
-		DurationMS:         durationMS,
-		SpeechMS:           vadRes.SpeechMS,
-		LeadingSilenceMS:   vadRes.LeadingSilenceMS,
-		Segments:           vadRes.Segments,
-		PromptShownAt:      req.PromptShownAt,
-		RecordingStartedAt: req.RecordingStartedAt,
-	}
-
 	// Short-circuit gatekeeper: if speech duration < 400ms, skip ASR to save compute/API tokens
 	if vadRes.SpeechMS < 400 {
-		speechMetrics := metrics.Compute(metricsIn)
 		return &TranscribeResult{
 			Text:             "",
 			Language:         "",
@@ -61,7 +49,6 @@ func (p *Pipeline) Execute(ctx context.Context, req TranscribeRequest) (*Transcr
 			LeadingSilenceMS: vadRes.LeadingSilenceMS,
 			Segments:         nil,
 			Words:            nil,
-			Metrics:          speechMetrics,
 			Hallucination:    hallucination.Result{IsHallucination: false},
 		}, nil
 	}
@@ -80,22 +67,11 @@ func (p *Pipeline) Execute(ctx context.Context, req TranscribeRequest) (*Transcr
 		return nil, fmt.Errorf("transcription failed: %w", err)
 	}
 
-	// Stage 3: Post-ASR Enrichment
-	// 3a. Hallucination check
+	// Stage 3: Reject hallucinated silence or degenerate output
 	hallucinationRes := hallucination.Check(transcript, vadRes.SpeechMS)
 	if hallucinationRes.IsHallucination {
 		transcript.Text = ""
 	}
-
-	// 3b. Key terms spotting
-	var termMatches []keyterms.KeyTermMatch
-	if len(req.KeyTerms) > 0 {
-		termMatches = keyterms.Spot(transcript, req.KeyTerms)
-	}
-
-	// 3c. Compute final speech delivery metrics
-	metricsIn.Transcript = transcript
-	speechMetrics := metrics.Compute(metricsIn)
 
 	return &TranscribeResult{
 		Text:                transcript.Text,
@@ -106,8 +82,6 @@ func (p *Pipeline) Execute(ctx context.Context, req TranscribeRequest) (*Transcr
 		LeadingSilenceMS:    vadRes.LeadingSilenceMS,
 		Segments:            transcript.Segments,
 		Words:               transcript.Words,
-		Metrics:             speechMetrics,
 		Hallucination:       hallucinationRes,
-		KeyTerms:            termMatches,
 	}, nil
 }

@@ -33,9 +33,6 @@ func TestService_ProcessAndTranscribe_Speech(t *testing.T) {
 	res, err := svc.ProcessAndTranscribe(context.Background(), speech.TranscribeRequest{
 		AudioData: wavBytes,
 		Language:  "en",
-		KeyTerms: []speech.KeyTerm{
-			{Term: "polymorphism"},
-		},
 	})
 	if err != nil {
 		t.Fatalf("ProcessAndTranscribe failed: %v", err)
@@ -43,9 +40,6 @@ func TestService_ProcessAndTranscribe_Speech(t *testing.T) {
 
 	if res.Text != "polymorphism is dynamic dispatch" {
 		t.Errorf("Text = %q, want 'polymorphism is dynamic dispatch'", res.Text)
-	}
-	if len(res.KeyTerms) != 1 || res.KeyTerms[0].Term != "polymorphism" {
-		t.Errorf("expected key term match for polymorphism, got: %+v", res.KeyTerms)
 	}
 	if res.SpeechMS == 0 {
 		t.Error("expected non-zero speech_ms")

@@ -10,14 +10,14 @@ import (
 )
 
 type Client struct {
-	rpc         pb.CommerceClient
+	rpc         pb.AdmissionClient
 	conn        io.Closer
 	cfg         Config
 	checkpoints bool
 }
 
 func NewClient(ctx context.Context, conn grpc.ClientConnInterface) (*Client, error) {
-	client := &Client{rpc: pb.NewCommerceClient(conn)}
+	client := &Client{rpc: pb.NewAdmissionClient(conn)}
 	if closer, ok := conn.(io.Closer); ok {
 		client.conn = closer
 	}
@@ -43,7 +43,7 @@ func (client *Client) Close() error {
 	return nil
 }
 
-// PublicConfig waits for commerce to become reachable, so dependent services
+// PublicConfig waits for Core admission to become reachable, so dependent services
 // can start in any order; the caller's context bounds the wait.
 func (client *Client) PublicConfig(ctx context.Context) (Config, bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)

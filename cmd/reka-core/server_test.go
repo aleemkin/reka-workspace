@@ -5,15 +5,15 @@ import (
 	"database/sql"
 	"testing"
 
-	"github.com/aleemkin/reka/internal/commerce/bootstrap"
-	"github.com/aleemkin/reka/internal/commerce/migrations"
 	"github.com/aleemkin/reka/internal/core/app"
+	"github.com/aleemkin/reka/internal/core/billing/bootstrap"
+	"github.com/aleemkin/reka/internal/core/billing/migrations"
 	"github.com/aleemkin/reka/internal/platform/testdb"
 )
 
 func serverEnv(t *testing.T) {
 	t.Helper()
-	for key, value := range map[string]string{"DATABASE_URL": "postgres://example.invalid/reka", "PUBLIC_BASE_URL": "https://reka.example", "TLS_CERT_FILE": "cert", "TLS_KEY_FILE": "key", "INFERENCE_RPC_TARGET": "inference:9091", "COMMERCE_RPC_TARGET": "commerce:9093"} {
+	for key, value := range map[string]string{"DATABASE_URL": "postgres://example.invalid/reka", "PUBLIC_BASE_URL": "https://reka.example", "TLS_CERT_FILE": "cert", "TLS_KEY_FILE": "key", "INFERENCE_RPC_TARGET": "inference:9091"} {
 		t.Setenv(key, value)
 	}
 }

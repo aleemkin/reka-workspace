@@ -37,8 +37,7 @@ K6_VUS=10 REKA_LOAD_USERS=5 REKA_LOAD_CONCEPTS=1000 K6_DURATION=2m make load-tes
 
 Thresholds fail the command on request errors, failed business checks, slow
 summary/sync operations, or slow answer-to-feedback completion. At least one
-question must be served and completed. Concepts enter the production cooldown
-after selection, so use enough concepts for longer runs and inspect the
+question must be served and completed. Submitted/skipped concepts enter the production cooldown, so use enough concepts for longer runs and inspect the
 `practice_served` count to distinguish useful practice traffic from empty queues.
 Audio admission rejections count as failures; lower the audio limit explicitly
 when exploring saturation.

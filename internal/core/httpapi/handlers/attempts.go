@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"time"
@@ -29,7 +30,9 @@ func UploadAudioHandler(svc *attempt.Service) http.HandlerFunc {
 			return
 		}
 
-		res, err := svc.SubmitAudio(r.Context(), attemptID, audioBytes)
+		ctx, cancel := context.WithTimeout(r.Context(), 115*time.Second)
+		defer cancel()
+		res, err := svc.SubmitAudio(ctx, attemptID, audioBytes)
 		if err != nil {
 			if errors.Is(err, attempt.ErrConflict) {
 				httputil.WriteJSONError(w, http.StatusConflict, "attempt changed or already submitted", "")

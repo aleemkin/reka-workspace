@@ -19,6 +19,8 @@ import (
 
 // App holds a running Core process: its listeners, job runner and clients.
 type App struct {
+	admission            func(context.Context) error
+	maintenance          func(context.Context)
 	jobQueue             *jobs.JobQueue
 	attemptNotifications *attempt.Notifications
 	background           sync.WaitGroup

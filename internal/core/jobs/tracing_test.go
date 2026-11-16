@@ -7,7 +7,6 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -24,9 +23,7 @@ import (
 // HTTP, durable storage, provider HTTP and hosted mTLS gRPC must remain one trace.
 func TestRequestJobHTTPAndGRPCTrace(t *testing.T) {
 	t.Setenv("OTEL_METRICS_EXPORTER", "none")
-	directory := t.TempDir()
-	collectorSocket := filepath.Join(directory, "o.sock")
-	collectorListener, err := net.Listen("unix", collectorSocket)
+	collectorListener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +49,7 @@ func TestRequestJobHTTPAndGRPCTrace(t *testing.T) {
 	})}
 	go collector.Serve(collectorListener)
 	defer collector.Close()
-	provider, err := telemetry.Init(context.Background(), telemetry.Config{ServiceName: "trace-fixture", Socket: collectorSocket}, nil)
+	provider, err := telemetry.Init(context.Background(), telemetry.Config{ServiceName: "trace-fixture", Endpoint: "http://" + collectorListener.Addr().String()}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

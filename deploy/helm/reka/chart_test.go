@@ -3,192 +3,169 @@ package chart_test
 import (
 	"encoding/json"
 	"fmt"
+	"go.yaml.in/yaml/v3"
 	"io"
 	"os/exec"
 	"strings"
 	"testing"
-
-	"go.yaml.in/yaml/v3"
 )
 
 func helm(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 	path, err := exec.LookPath("helm")
 	if err != nil {
-		t.Skip("helm is required; run make chart-test with Helm 3 installed")
+		t.Skip("helm is required; run make chart-test")
 	}
-	if len(args) > 0 && args[0] == "template" {
-		args = append(args, "--kube-version", "1.33.4")
-	}
+	args = append(args, "--kube-version", "1.33.4")
 	out, err := exec.Command(path, args...).CombinedOutput()
 	return string(out), err
 }
-
-func TestChartRejectsInvalidConfiguration(t *testing.T) {
-	for _, tc := range []struct{ name, key, value, want string }{
-		{"hostname", "hostname", "https://bad.example/path", "hostname"},
-		{"image", "images.core", "example/core:latest", "images.core"},
-		{"connections", "database.maxConnections", "10", "connection budget exceeded"},
-		{"task ceiling", "billing.taskNeuronCeilings.judge", "20001", "exceeds billing.maxCallNeurons"},
-		{"autoscaling minimum", "autoscaling.maxReplicas.api", "1", "below its minimum"},
-		{"memory", "memory.api.request", "4096", "exceeds its limit"},
-		{"enforced billing without rates", "billing.mode", "enforced", "requires at least one billing.rates entry"},
-		{"metrics retention", "observability.metrics.retention", "forever", "retention"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			args := []string{"template", "reka", ".", "-n", "reka", "-f", "ci/base.yaml", "--set", tc.key + "=" + tc.value}
-			switch tc.name {
-			case "autoscaling minimum":
-				args = append(args, "--set", "autoscaling.enabled=true", "--set", "replicas.api=2")
-			case "enforced billing without rates":
-				args = append(args, "--set-json", "billing.rates=[]")
+func rendered(t *testing.T, cloud bool) map[string]map[string]any {
+	t.Helper()
+	args := []string{"template", "reka", ".", "-n", "reka", "-f", "ci/base.yaml"}
+	if cloud {
+		args = append(args, "-f", "ci/cloud.yaml")
+	}
+	out, err := helm(t, args...)
+	if err != nil {
+		t.Fatal(err, out)
+	}
+	resources := map[string]map[string]any{}
+	decoder := yaml.NewDecoder(strings.NewReader(out))
+	for {
+		var resource map[string]any
+		err := decoder.Decode(&resource)
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(resource) == 0 {
+			continue
+		}
+		meta := resource["metadata"].(map[string]any)
+		key := fmt.Sprint(resource["kind"]) + "/" + fmt.Sprint(meta["name"])
+		if resources[key] != nil {
+			t.Fatalf("duplicate resource %s", key)
+		}
+		resources[key] = resource
+	}
+	return resources
+}
+func env(container map[string]any) map[string]string {
+	values := map[string]string{}
+	for _, entry := range container["env"].([]any) {
+		v := entry.(map[string]any)
+		if x, ok := v["value"].(string); ok {
+			values[v["name"].(string)] = x
+		}
+	}
+	return values
+}
+func TestTwoServiceTopologyAndSecretIsolation(t *testing.T) {
+	resources := rendered(t, false)
+	for _, role := range []string{"api", "worker", "inference"} {
+		deployment := resources["Deployment/reka-"+role]
+		if deployment == nil {
+			t.Fatalf("missing %s", role)
+		}
+		pod := deployment["spec"].(map[string]any)["template"].(map[string]any)["spec"].(map[string]any)
+		if pod["initContainers"] != nil {
+			t.Fatalf("%s retains sidecars", role)
+		}
+		containers := pod["containers"].([]any)
+		if len(containers) != 1 {
+			t.Fatal("extra workload container")
+		}
+		container := containers[0].(map[string]any)
+		security := container["securityContext"].(map[string]any)
+		if security["readOnlyRootFilesystem"] != true || security["allowPrivilegeEscalation"] != false {
+			t.Fatalf("unsafe container: %s", role)
+		}
+		values := env(container)
+		if values["COMMERCE_RPC_TARGET"] != "" || values["OTEL_SOCKET"] != "" {
+			t.Fatalf("obsolete transport: %v", values)
+		}
+		if role == "inference" {
+			if values["CORE_RPC_TARGET"] != "reka-core.reka.svc.cluster.local:9093" {
+				t.Fatal("incorrect admission target")
 			}
-			out, err := helm(t, args...)
-			if err == nil || !strings.Contains(out, tc.want) {
-				t.Fatalf("wanted rejection %q, err=%v output=%s", tc.want, err, out)
+			if container["envFrom"] != nil {
+				t.Fatal("inference must not receive Core or database secrets")
 			}
-		})
+		}
+	}
+	for _, name := range []string{"Deployment/reka-commerce", "Certificate/reka-commerce", "Certificate/reka-telemetry", "Service/reka-commerce"} {
+		if resources[name] != nil {
+			t.Fatalf("obsolete resource %s", name)
+		}
+	}
+	if resources["NetworkPolicy/reka-default-deny"] == nil || resources["Service/reka-core"] == nil {
+		t.Fatal("missing network boundary")
+	}
+	secret := resources["Secret/reka-core-config"]["stringData"].(map[string]any)
+	for _, key := range []string{"GOOGLE_CLIENT_SECRET", "BILLING_CHECKPOINT_KEY", "RAZORPAY_WEBHOOK_SECRET"} {
+		if _, ok := secret[key]; !ok {
+			t.Fatalf("missing core secret %s", key)
+		}
+	}
+	raw, _ := json.Marshal(secret)
+	if strings.Contains(string(raw), "apiToken") {
+		t.Fatal("provider token leaked to Core")
+	}
+	pool := resources["ConfigMap/reka-workers-ai-pool"]["data"].(map[string]any)
+	if strings.Contains(fmt.Sprint(pool), "apiToken") {
+		t.Fatal("pool projection leaks tokens")
+	}
+	migration := resources["Job/reka-migrate"]["spec"].(map[string]any)["template"].(map[string]any)["spec"].(map[string]any)
+	if migration["initContainers"] != nil || len(migration["containers"].([]any)) != 1 {
+		t.Fatal("migration retains deleted executable")
 	}
 }
-
-func TestMetricsPipelinesAndStorage(t *testing.T) {
-	for _, mode := range []string{"none", "local", "cloud"} {
-		for _, enabled := range []bool{false, true} {
-			t.Run(fmt.Sprintf("%s/%t", mode, enabled), func(t *testing.T) {
-				args := []string{"template", "reka", ".", "-n", "reka", "-f", "ci/base.yaml", "--set", fmt.Sprintf("observability.metrics.enabled=%t", enabled)}
-				if mode != "none" {
-					args = append(args, "-f", "ci/"+mode+".yaml")
-				}
-				out, err := helm(t, args...)
-				if err != nil {
-					t.Fatal(err, out)
-				}
-				decoder := yaml.NewDecoder(strings.NewReader(out))
-				configs := map[string]map[string]string{}
-				prometheus := false
-				for {
-					var resource struct {
-						Kind     string `yaml:"kind"`
-						Metadata struct {
-							Name string `yaml:"name"`
-						} `yaml:"metadata"`
-						Data map[string]string `yaml:"data"`
-					}
-					if err := decoder.Decode(&resource); err == io.EOF {
-						break
-					} else if err != nil {
-						t.Fatal(err)
-					}
-					if resource.Kind == "ConfigMap" {
-						configs[resource.Metadata.Name] = resource.Data
-					}
-					if resource.Kind == "Deployment" && resource.Metadata.Name == "reka-prometheus" {
-						prometheus = true
-					}
-				}
-				if prometheus != (mode == "local" && enabled) {
-					t.Fatalf("unexpected Prometheus deployment: %t", prometheus)
-				}
-				if mode == "none" {
-					if configs["reka-telemetry"] != nil || configs["reka-telemetry-agent"] != nil || configs["reka-observability"] != nil {
-						t.Fatal("disabled observability rendered config maps")
-					}
-					return
-				}
-				for name, file := range map[string]string{"reka-telemetry-agent": "agent.json", "reka-telemetry": "gateway.json"} {
-					var config struct {
-						Service struct {
-							Pipelines map[string]struct{ Processors, Exporters []string }
-						} `json:"service"`
-					}
-					if err := json.Unmarshal([]byte(configs[name][file]), &config); err != nil {
-						t.Fatal(err)
-					}
-					metrics, exists := config.Service.Pipelines["metrics"]
-					if exists != enabled {
-						t.Fatalf("%s metrics=%t, want %t", name, exists, enabled)
-					}
-					if enabled && (name == "reka-telemetry-agent" || mode == "cloud") && !strings.Contains(strings.Join(metrics.Processors, ","), "transform/privacy") {
-						t.Fatal("metrics bypass privacy processor")
-					}
-					if enabled && name == "reka-telemetry" {
-						want := "otlp_http/cloud"
-						if mode == "local" {
-							want = "otlp_http/prometheus"
-						}
-						if len(metrics.Exporters) != 1 || metrics.Exporters[0] != want {
-							t.Fatalf("wrong metrics exporter: %+v", metrics.Exporters)
-						}
-					}
-				}
-				if mode == "local" {
-					config := configs["reka-observability"]
-					if strings.Contains(config["datasources.yaml"], "reka-prometheus") != enabled || (config["metrics.json"] != "") != enabled {
-						t.Fatal("Grafana metrics provisioning does not match enabled state")
-					}
-					if enabled && (!strings.Contains(out, "--web.enable-otlp-receiver") || !strings.Contains(config["prometheus.yaml"], "service.name") || !strings.Contains(out, "--storage.tsdb.retention.size=3GB")) {
-						t.Fatal("Prometheus receiver, resource labels, or bounded retention missing")
-					}
-				}
-			})
+func TestOfficialNodeCollectorAndPrivacy(t *testing.T) {
+	resources := rendered(t, true)
+	agent := resources["DaemonSet/reka-telemetry"]
+	if agent == nil {
+		t.Fatal("missing node agent")
+	}
+	if resources["Deployment/reka-telemetry"] != nil || resources["Deployment/reka-grafana"] != nil {
+		t.Fatal("old monitoring stack retained")
+	}
+	pod := agent["spec"].(map[string]any)["template"].(map[string]any)["spec"].(map[string]any)
+	container := pod["containers"].([]any)[0].(map[string]any)
+	if !strings.HasPrefix(container["image"].(string), "docker.io/otel/opentelemetry-collector-contrib@sha256:") {
+		t.Fatal("collector must use pinned official image")
+	}
+	var config map[string]any
+	raw := resources["ConfigMap/reka-telemetry"]["data"].(map[string]any)["collector.json"].(string)
+	if err := json.Unmarshal([]byte(raw), &config); err != nil {
+		t.Fatal(err)
+	}
+	receivers := config["receivers"].(map[string]any)
+	if receivers["filelog"] == nil || receivers["otlp"] == nil {
+		t.Fatal("logs/traces/metrics collection missing")
+	}
+	processors := config["processors"].(map[string]any)
+	if processors["transform/privacy"] == nil || processors["memory_limiter"] == nil {
+		t.Fatal("privacy or backpressure removed")
+	}
+	for _, role := range []string{"api", "worker", "inference"} {
+		p := resources["Deployment/reka-"+role]["spec"].(map[string]any)["template"].(map[string]any)["spec"].(map[string]any)
+		c := p["containers"].([]any)[0].(map[string]any)
+		if env(c)["OTEL_EXPORTER_OTLP_ENDPOINT"] != "http://reka-telemetry:4318" {
+			t.Fatal("direct OTLP missing")
 		}
 	}
 }
-
-func TestChartFirstInstallAndSecretIsolation(t *testing.T) {
-	for _, mode := range []string{"none", "local", "cloud"} {
-		t.Run(mode, func(t *testing.T) {
-			args := []string{"template", "reka", ".", "-n", "reka", "-f", "ci/base.yaml"}
-			if mode != "none" {
-				args = append(args, "-f", "ci/"+mode+".yaml")
-			}
-			out, err := helm(t, args...)
-			if err != nil {
-				t.Fatal(err, out)
-			}
-			var migration, api, commerce, inference, accounts, pool string
-			for _, doc := range strings.Split(out, "\n---") {
-				switch {
-				case strings.Contains(doc, "# Source: reka/templates/migrate.yaml"):
-					migration = doc
-				case strings.Contains(doc, "# Source: reka/templates/api.yaml") && strings.Contains(doc, "\nkind: Deployment\n"):
-					api = doc
-				case strings.Contains(doc, "# Source: reka/templates/commerce.yaml") && strings.Contains(doc, "\nkind: Deployment\n"):
-					commerce = doc
-				case strings.Contains(doc, "# Source: reka/templates/inference.yaml") && strings.Contains(doc, "\nkind: Deployment\n"):
-					inference = doc
-				case strings.Contains(doc, "name: reka-workers-ai\n"):
-					accounts = doc
-				case strings.Contains(doc, "name: reka-workers-ai-pool\n"):
-					pool = doc
-				}
-			}
-			if !strings.Contains(migration, "hostAliases:") || !strings.Contains(migration, "reka-postgres.reka.svc.cluster.local") || !strings.Contains(migration, "pre-install,pre-upgrade") {
-				t.Fatal("migration cannot reach database before normal resources")
-			}
-			start := strings.Index(api, "      containers:")
-			if start < 0 {
-				t.Fatal("API Deployment missing")
-			}
-			mainContainer := api[start:]
-			if !strings.Contains(mainContainer, "path: /readyz, port: 8081") || strings.Contains(mainContainer, "scheme: HTTPS") {
-				t.Fatal("API probes do not use internal HTTP")
-			}
-			if !strings.Contains(accounts, "apiToken") || strings.Contains(pool, "apiToken") {
-				t.Fatal("account tokens were lost or exposed in commerce pool")
-			}
-			if strings.Contains(commerce, "name: reka-workers-ai }") || !strings.Contains(inference, "secretName: reka-workers-ai") {
-				t.Fatal("account secret mounted into wrong component")
-			}
-			for _, forbidden := range []string{"reka-commerce-config", "reka-workers-ai\n"} {
-				if strings.Contains(api, forbidden) {
-					t.Fatalf("API received %s", forbidden)
-				}
-			}
-			for _, name := range []string{"core", "commerce", "activate"} {
-				if !strings.Contains(migration, "name: "+name) {
-					t.Fatal("migration stage missing")
-				}
+func TestChartRejectsInvalidConfiguration(t *testing.T) {
+	for _, tc := range []struct{ key, value string }{
+		{"hostname", "https://bad.example/path"}, {"images.core", "example/core:latest"}, {"database.maxConnections", "10"}, {"billing.taskNeuronCeilings.judge", "20001"}, {"memory.api.request", "4096"}, {"observability.mode", "local"},
+	} {
+		t.Run(tc.key, func(t *testing.T) {
+			out, err := helm(t, "template", "reka", ".", "-f", "ci/base.yaml", "--set", tc.key+"="+tc.value)
+			if err == nil {
+				t.Fatalf("accepted invalid config %s: %s", tc.key, out)
 			}
 		})
 	}

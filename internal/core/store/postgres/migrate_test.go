@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aleemkin/reka/internal/commerce/bootstrap"
 	"github.com/aleemkin/reka/internal/contracts/learning"
+	"github.com/aleemkin/reka/internal/core/billing/bootstrap"
 	"github.com/aleemkin/reka/internal/platform/testdb"
 )
 

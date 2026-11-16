@@ -1,0 +1,9 @@
+{
+  "id": "reka",
+  "name": "Reka",
+  "version": "0.2.0",
+  "minAppVersion": "1.11.4",
+  "description": "Publish your notes to Reka for spoken recall practice and learning insights.",
+  "author": "Reka",
+  "isDesktopOnly": false
+}

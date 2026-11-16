@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -14,8 +13,8 @@ import (
 
 func TestMetricsExportCanBeDeferred(t *testing.T) {
 	t.Setenv("OTEL_METRICS_EXPORTER", "none")
-	socket := filepath.Join(t.TempDir(), "otel.sock")
-	listener, err := net.Listen("unix", socket)
+	socket := "127.0.0.1:0"
+	listener, err := net.Listen("tcp", socket)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +29,7 @@ func TestMetricsExportCanBeDeferred(t *testing.T) {
 	})}
 	go server.Serve(listener)
 	defer server.Close()
-	p, err := Init(context.Background(), Config{ServiceName: "deferred", Socket: socket}, slog.New(slog.NewJSONHandler(io.Discard, nil)))
+	p, err := Init(context.Background(), Config{ServiceName: "deferred", Endpoint: "http://" + listener.Addr().String()}, slog.New(slog.NewJSONHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

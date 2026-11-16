@@ -31,6 +31,22 @@ func (application *App) Start(ctx context.Context) error {
 			}
 		}
 	}()
+	if application.admission != nil {
+		application.background.Add(1)
+		go func() {
+			defer application.background.Done()
+			if err := application.admission(runnerCtx); err != nil {
+				select {
+				case application.serverErrCh <- err:
+				default:
+				}
+			}
+		}()
+	}
+	if application.maintenance != nil {
+		application.background.Add(1)
+		go func() { defer application.background.Done(); application.maintenance(runnerCtx) }()
+	}
 	if application.runner != nil {
 		application.background.Add(1)
 		go func() {

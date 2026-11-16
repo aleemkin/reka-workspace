@@ -25,25 +25,10 @@ spec:
         - ip: {{ .Values.database.host | quote }}
           hostnames: [{{ printf "reka-postgres.%s.svc.cluster.local" .Release.Namespace | quote }}]
       restartPolicy: Never
-      initContainers:
-        - name: core
+      containers:
+        - name: migrate
           image: {{ .Values.images.core }}
           args: ["migrate"]
-          env: [{ name: PGSSLROOTCERT, value: /etc/postgres-ca/ca.crt }]
-          envFrom: [{ secretRef: { name: reka-database } }]
-          {{- include "reka.containerSecurity" $c | nindent 10 }}
-          volumeMounts: [{ name: postgres-ca, mountPath: /etc/postgres-ca, readOnly: true }]
-        - name: commerce
-          image: {{ .Values.images.commerce }}
-          args: ["migrate"]
-          env: [{ name: PGSSLROOTCERT, value: /etc/postgres-ca/ca.crt }]
-          envFrom: [{ secretRef: { name: reka-database } }]
-          {{- include "reka.containerSecurity" $c | nindent 10 }}
-          volumeMounts: [{ name: postgres-ca, mountPath: /etc/postgres-ca, readOnly: true }]
-      containers:
-        - name: activate
-          image: {{ .Values.images.commerce }}
-          args: ["activate"]
           env: [{ name: PGSSLROOTCERT, value: /etc/postgres-ca/ca.crt }]
           envFrom: [{ secretRef: { name: reka-database } }]
           {{- include "reka.containerSecurity" $c | nindent 10 }}

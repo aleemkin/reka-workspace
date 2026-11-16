@@ -1,75 +1,43 @@
 # Database
 
-Core and Commerce share PostgreSQL 16. Inference has no database connection.
-The SQL baselines are the authoritative definitions:
+Core owns one PostgreSQL database. API and worker share its transaction boundary;
+Inference has no SQL connection. Existing financial tables retain their
+`commerce_*` names and migration history so production data is preserved.
 
-- [Core schema](../internal/core/store/postgres/migrations/0001_schema.sql)
-- [Commerce and Workers AI schema](../internal/commerce/migrations/commerce.go)
-
-## Entity groups
-
-| Owner | Tables and responsibility |
-|---|---|
-| Core identity | Users, browser/native login state, sessions, and bearer tokens |
-| Knowledge | Vault ownership/settings, notes, immutable note revisions |
-| Cognitive | Concepts, concept versions, schedules, review logs |
-| Curriculum | Questions, immutable question versions, concept-version links |
-| Practice | Attempts, takes, confidence, evaluations, concept results, flags |
-| Jobs | Durable jobs, claim fencing, fair dispatch state, audio admission leases |
-| Commerce | Accounts, tariffs, journal/entries, funding lots, holds and allocations |
-| Calls | Invocation usage, dispositions, and encrypted replay checkpoints |
-| Payments | Checkouts, verifications, receipts, refunds, disputes, webhook inbox, audit |
-| Workers AI | Account configuration/cooldowns, daily UTC usage, reserved and settled calls |
-
-## Initialization and compatibility
-
-The project uses fresh database baselines; old development databases have no
-upgrade path. With `DATABASE_URL` set, initialize an empty database explicitly:
+Core's numbered migrations live in `internal/core/store/postgres/migrations`.
+Billing migrations live in `internal/core/billing/migrations`.
 
 ```sh
 reka-core migrate
-reka-commerce migrate
-reka-commerce activate
 ```
 
-Runtime startup only checks schema versions and activation. It never creates or
-upgrades tables. Migrations use database locks to serialize concurrent operators.
-The Helm migration hook runs the same sequence before a release starts.
+This explicitly applies both histories and activates the database after version
+checks. Runtime startup checks exact schema compatibility and activation but
+never creates/upgrades tables. Add forward migrations; do not edit applied
+baselines, reset databases, relabel old task versions or discard payment history.
 
-The Core schema is baseline version 1. Jobs store their learning contract
-version, tariff, billing exemption, hold, and neuron ceiling. These are snapshots,
-not values recomputed from current deployment settings. An incompatible learning
-contract is rejected before calling a model.
+Migration 3 cancels older duplicate pending questions without grading them,
+enforces one `awaiting_input` attempt per vault and adds upload digest/ownership,
+deadline and resolution metadata. Submitted attempts and financial history remain.
 
-## Transactions and replicas
+Entity groups: users/sessions/native grants; owned vaults/settings; notes and
+immutable revisions; concepts/versions; questions/versions; attempts/evaluations;
+FSRS schedules/review logs; durable jobs; billing journal/holds; payments/webhooks;
+provider reservations/usage and encrypted checkpoints.
 
-A vault row lock serializes conflicting note, practice, evaluation, and settings
-writes across independent processes. Claims use row locks with `SKIP LOCKED`,
-leases, and fresh tokens. A worker must recheck its claim before committing
-results. Network calls happen outside domain write transactions.
+Vault row locks serialize conflicting writes. Queue claims use `SKIP LOCKED`,
+leases and fresh fencing tokens; stale workers cannot commit learning effects.
+Notifications wake workers/status polls, with database polling as a fallback.
+No request transcript or authorization decision is carried in a notification.
+External calls occur outside transactions. A committed transcript, grading job
+and its billing hold move together. Financial settlement/checkpoints use the
+same authoritative ledger rather than process-local usage counters.
 
-Enqueue sends `reka_jobs` notifications within the write transaction, so rollback
-never wakes another process for uncommitted work. Evaluation insertion sends the
-attempt ID on `reka_attempts`. Listeners reconnect and wake readers to recover
-missed hints. Workers and status long polls also poll committed database state.
-A notification contains no transcript, evaluation, or authorization decision.
+Practice selection/history/analytics SQL uses committed sqlc output alongside
+its queries. After editing schema/queries, run `make generate-sql`; CI rejects
+stale bindings with `make check-sql`.
 
-Account selection locks the Workers AI pool and records capacity plus customer
-admission in a single transaction. A successful settlement updates account
-usage, invocation outcome, charge, and checkpoint atomically. Speech updates
-account usage without creating a customer invocation. Journal, receipt, and
-rate-card immutability are enforced by database triggers.
-
-## Connections and recovery
-
-Each API and worker keeps one dedicated notification connection in addition to
-its query pool. The Helm budget includes these sessions, maximum replica counts,
-rolling-update surge pods, Commerce pools, and reserved administrative capacity.
-The chart's default query pool is seven connections; standalone Core defaults to
-eight query connections.
-
-Use an isolated database for tests. The test helper creates a separate schema
-per test and drops it afterward. Production backups use encrypted restic storage
-and PostgreSQL tooling from the backup image. Preserve the checkpoint encryption
-key outside the database backup. Restore and financial recovery are described
-in [Deployment](DEPLOYMENT.md) and [Billing](BILLING.md).
+Connection budgeting includes query pools, notification listeners, maximum
+replicas, rollout surge and administrative capacity. Keep recovery credentials
+and checkpoint encryption keys available outside database backups. Test restores
+in an isolated database; see [Deployment](DEPLOYMENT.md).

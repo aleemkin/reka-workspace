@@ -31,7 +31,7 @@ spec:
   ca:
     secretName: reka-ca
 {{- $root := . }}
-{{- $identities := dict "core" (list "api") "inference" (list "inference") "commerce" (list "commerce") "telemetry" (list "telemetry") }}
+{{- $identities := dict "core" (list "api" "core") "inference" (list "inference") }}
 {{- range $identity, $services := $identities }}
 ---
 apiVersion: cert-manager.io/v1

@@ -17,6 +17,8 @@ import (
 	"unicode/utf8"
 )
 
+var ErrOutcomeUnknown = errors.New("transcription outcome unknown; recover before retrying")
+
 type GRPCEngine struct {
 	conn    *grpc.ClientConn
 	service v1.WhisperClient
@@ -78,7 +80,7 @@ func (c *GRPCEngine) Transcribe(ctx context.Context, pcm []float32, o Transcribe
 			}
 			return nil, &BusyError{At: at}
 		}
-		return nil, err
+		return nil, errors.Join(ErrOutcomeUnknown, err)
 	}
 	out := &Transcript{Text: r.Text, Language: r.Language, WordTimingAvailable: r.WordTimingAvailable}
 	for _, s := range r.Segments {

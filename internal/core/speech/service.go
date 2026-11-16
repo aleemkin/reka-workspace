@@ -9,7 +9,7 @@ import (
 )
 
 // Service provides a high-level facade for speech transcription, acoustic conditioning,
-// and pronunciation-tolerant NLP verification.
+// and silence/degenerate-output checks.
 type Service struct {
 	pipeline  *Pipeline
 	asrEngine asr.ASREngine

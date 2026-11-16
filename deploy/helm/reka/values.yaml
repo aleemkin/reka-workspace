@@ -10,7 +10,6 @@ tunnelId: ""
 images:
   core: ""
   inference: ""
-  commerce: ""
   backup: ""
   cloudflared: cloudflare/cloudflared@sha256:4955524aeaa379e154023d5a027c250f7b35041a2e7e950cf13f144bc9b9c5ba
 
@@ -19,7 +18,6 @@ replicas:
   api: 1
   worker: 1
   inference: 1
-  commerce: 1
   cloudflared: 1
 
 autoscaling:
@@ -29,14 +27,12 @@ autoscaling:
     api: 3
     worker: 3
     inference: 3
-    commerce: 2
 
 # Memory requests and limits in MiB.
 memory:
   api: { request: 128, limit: 384 }
   worker: { request: 128, limit: 384 }
   inference: { request: 64, limit: 256 }
-  commerce: { request: 96, limit: 256 }
 
 # PostgreSQL runs outside the chart. The chart creates a reka-postgres Service
 # pointing at this IPv4 address; the server certificate must name
@@ -67,11 +63,6 @@ core:
   nativeClients:
     - client_id: obsidian
       redirect_uris: ["obsidian://reka/auth"]
-    - client_id: android
-      redirect_uris: ["in.aleemk.reka://oauth/callback"]
-
-commerce:
-  databaseConnections: 4
 
 billing:
   # off, shadow (measure without charging) or enforced.
@@ -132,28 +123,14 @@ networkPolicies:
   enabled: true
   podCIDR: 10.42.0.0/16
 
-# OpenTelemetry: none, local (Tempo, Loki, Prometheus and Grafana in the cluster) or
-# cloud (forward to an external OTLP/HTTP endpoint).
+# OpenTelemetry: none or cloud (node agent forwards to an external OTLP/HTTP endpoint).
 observability:
-  mode: none
-  metrics:
-    enabled: true
-    retention: 15d
-    retentionSize: 3GB
+  mode: none # none or cloud
   images:
-    collector: ""
-    prometheus: prom/prometheus@sha256:aafa9d694e6a883c02db516d9f6e5b84e14195f49a2a6456a4cca815edda72b9
-    grafana: grafana/grafana@sha256:dbbc38ea21103cefb50396340cd88afec779c7e070b0a7bf5a75b4ce46651d3f
-    tempo: grafana/tempo@sha256:12b0820f13ffa10ce956b6e9acc3b03f3cffded99109be6cc09d106fe56e5d38
-    loki: grafana/loki@sha256:0f9cbc340cbe33ee498e654075034336962057db072f57b37f253e14d476443a
+    # Official collector contrib image, pinned by digest at release time.
+    collector: docker.io/otel/opentelemetry-collector-contrib@sha256:bda8c1d727effc2f937d2a3470ea3f9ee189b8dd96d2385a2475b0b6f16ec3f8
   cloud:
-    # HTTPS base URL of the OTLP/HTTP endpoint, port 443.
     endpoint: ""
-  storage:
-    prometheus: 4Gi
-    tempo: 4Gi
-    loki: 8Gi
-    grafana: 1Gi
 
 # Secrets. Supply these from a private values file; never commit them.
 secrets:
@@ -179,7 +156,6 @@ secrets:
   # Locally managed tunnel credentials: AccountTag, TunnelID, TunnelSecret.
   tunnelCredentials: {}
   telemetryCloudAuthorization: ""
-  grafanaAdminPassword: ""
   # Workers AI account pool shared by language model and speech calls.
   workersAIAccounts: []
   #  - name: primary

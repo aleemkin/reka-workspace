@@ -22,7 +22,6 @@ spec:
       {{- include "reka.spread" $c | nindent 6 }}
       # Running jobs finish or hand back their lease before the pod stops.
       terminationGracePeriodSeconds: 360
-      {{- include "reka.telemetrySidecar" $c | nindent 6 }}
       containers:
         - name: worker
           image: {{ .Values.images.core }}
@@ -30,6 +29,7 @@ spec:
           env:
             {{- include "reka.identityEnv" $c | nindent 12 }}
             {{- include "reka.coreEnv" . | nindent 12 }}
+            {{- include "reka.billingEnv" . | nindent 12 }}
             - { name: WORKER_INTERACTIVE, value: {{ .Values.core.workers.interactive | quote }} }
             - { name: WORKER_BACKGROUND, value: {{ .Values.core.workers.background | quote }} }
             - { name: WORKER_MAINTENANCE, value: {{ .Values.core.workers.maintenance | quote }} }
@@ -38,13 +38,13 @@ spec:
             {{- include "reka.telemetryEnv" . | nindent 12 }}
           envFrom:
             - secretRef: { name: reka-database }
+            - secretRef: { name: reka-core-config }
           {{- include "reka.resources" $c | nindent 10 }}
           {{- include "reka.containerSecurity" $c | nindent 10 }}
           {{- include "reka.probes" $c | nindent 10 }}
           volumeMounts:
             {{- include "reka.identityMounts" $c | nindent 12 }}
             - { name: postgres-ca, mountPath: /etc/postgres-ca, readOnly: true }
-            {{- include "reka.telemetryMounts" . | nindent 12 }}
       volumes:
         {{- include "reka.identityVolumes" $c | nindent 8 }}
         - name: postgres-ca
@@ -52,5 +52,4 @@ spec:
             secretName: reka-database
             defaultMode: 0440
             items: [{ key: ca.crt, path: ca.crt }]
-        {{- include "reka.telemetryVolumes" . | nindent 8 }}
 {{- include "reka.availability" $c }}

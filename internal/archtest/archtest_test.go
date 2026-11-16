@@ -35,30 +35,17 @@ func forbid(t *testing.T, label string, packages []string, forbidden ...string) 
 
 func TestInferenceHasNoDatabaseOrOtherServices(t *testing.T) {
 	forbid(t, "inference", []string{module + "cmd/reka-inference"},
-		"database/sql", "github.com/jackc/pgx/v5", module+"internal/core", module+"internal/commerce")
+		"database/sql", "github.com/jackc/pgx/v5", module+"internal/core")
 }
 
-func TestCoreUsesOnlySharedCommercePackages(t *testing.T) {
-	allowed := map[string]bool{module + "internal/commerce/bootstrap": true, module + "internal/commerce/coordination": true, module + "internal/commerce/migrations": true}
-	for _, dep := range deps(t, module+"cmd/reka-core") {
-		if strings.HasPrefix(dep, module+"internal/commerce") && !allowed[dep] {
-			t.Errorf("core depends on commerce implementation %s", dep)
-		}
-		if strings.HasPrefix(dep, module+"internal/inference") {
-			t.Errorf("core depends on inference implementation %s", dep)
-		}
-	}
+func TestCoreDoesNotLinkInference(t *testing.T) {
+	forbid(t, "core", []string{module + "cmd/reka-core"}, module+"internal/inference")
 }
-
-func TestCommerceHasNoCoreOrInference(t *testing.T) {
-	forbid(t, "commerce", []string{module + "cmd/reka-commerce"}, module+"internal/core", module+"internal/inference")
-}
-
 func TestSharedPackagesStayIndependent(t *testing.T) {
 	forbid(t, "contracts", []string{module + "internal/contracts/..."},
-		"database/sql", module+"internal/core", module+"internal/inference", module+"internal/commerce", module+"internal/platform")
+		"database/sql", module+"internal/core", module+"internal/inference", module+"internal/platform")
 	forbid(t, "platform", []string{module + "internal/platform/..."},
-		module+"internal/core", module+"internal/inference", module+"internal/commerce", module+"internal/contracts")
+		module+"internal/core", module+"internal/inference", module+"internal/contracts")
 }
 
 func TestBinariesExcludeTestInfrastructure(t *testing.T) {

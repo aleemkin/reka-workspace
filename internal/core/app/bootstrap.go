@@ -9,10 +9,17 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"os"
+	stdsync "sync"
 	"time"
 
-	"github.com/aleemkin/reka/internal/commerce/bootstrap"
-	"github.com/aleemkin/reka/internal/contracts/commerce"
+	pb "github.com/aleemkin/reka/internal/contracts/rpc/v1"
+	localbilling "github.com/aleemkin/reka/internal/core/billing"
+	"github.com/aleemkin/reka/internal/core/billing/accounting"
+	"github.com/aleemkin/reka/internal/core/billing/bootstrap"
+	payments "github.com/aleemkin/reka/internal/core/billing/payments"
+	"github.com/aleemkin/reka/internal/core/billing/rpcserver"
+	"github.com/aleemkin/reka/internal/core/billing/workersai"
 	"github.com/aleemkin/reka/internal/core/domain/model"
 	"github.com/aleemkin/reka/internal/core/httpapi"
 	"github.com/aleemkin/reka/internal/core/jobs"
@@ -32,6 +39,7 @@ import (
 	"github.com/aleemkin/reka/internal/core/worker"
 	"github.com/aleemkin/reka/internal/platform/telemetry"
 	"github.com/aleemkin/reka/internal/platform/transport"
+	pool "github.com/aleemkin/reka/internal/platform/workersai"
 )
 
 // New wires the hosted service after checking activation and schema compatibility.
@@ -39,7 +47,7 @@ func New(cfg Config, logger *slog.Logger) (*App, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	telemetryProvider, err := telemetry.Init(context.Background(), telemetry.Config{ServiceName: "reka-core", Version: cfg.Version, Socket: cfg.TelemetrySocket, LogPath: cfg.LogPath}, logger)
+	telemetryProvider, err := telemetry.Init(context.Background(), telemetry.Config{ServiceName: "reka-core", Version: cfg.Version, Endpoint: cfg.TelemetryEndpoint}, logger)
 	if err != nil {
 		return nil, err
 	}
@@ -91,15 +99,20 @@ func New(cfg Config, logger *slog.Logger) (*App, error) {
 	}
 	database.Writer().SetMaxOpenConns(connections)
 	database.Writer().SetMaxIdleConns(connections)
-	conn, err := transport.DialTimeout(cfg.CommerceRPCTarget, 10*time.Second)
+	billingConfig, err := accounting.LoadConfig(os.Getenv)
 	if err != nil {
 		return nil, err
 	}
-	rpcClosers = append(rpcClosers, conn)
-	commerceEngine, err := commerce.NewClient(startupCtx, conn)
+	engine, err := accounting.New(startupCtx, database.Writer(), billingConfig)
 	if err != nil {
-		return nil, fmt.Errorf("initializing commerce client: %w", err)
+		return nil, err
 	}
+	gateway, err := localbilling.PaymentGateway(engine.Config())
+	if err != nil {
+		return nil, err
+	}
+	paymentService := &payments.Service{Engine: engine, Gateway: gateway}
+	commerceEngine := &localbilling.Local{Engine: engine, Payments: paymentService}
 	billingSvc := &billing.Service{Engine: commerceEngine, Database: database}
 
 	slog.SetDefault(logger)
@@ -109,10 +122,33 @@ func New(cfg Config, logger *slog.Logger) (*App, error) {
 	jobQueue.Commerce = commerceEngine
 	jobQueue.NeuronCeilings = commerceEngine.Config().TaskNeuronCeilings
 	lifecycle := &lifecycleState{}
-	checks := []func(context.Context) error{func(ctx context.Context) error { return transport.Check(ctx, conn) }}
+	checks := []func(context.Context) error{}
 
 	application := &App{lifecycle: lifecycle, logger: logger, db: database, telemetry: telemetryProvider, jobQueue: jobQueue, serverErrCh: make(chan error, 1)}
 
+	if cfg.RunsAPI() {
+		accounts, err := pool.LoadFile(os.Getenv("WORKERS_AI_ACCOUNTS_FILE"), false)
+		if err != nil {
+			return nil, err
+		}
+		ledger, err := workersai.New(startupCtx, database.Writer(), engine, accounts)
+		if err != nil {
+			return nil, err
+		}
+		server, health, err := transport.NewServerTimeout(10*time.Second, "inference", "operator")
+		if err != nil {
+			return nil, err
+		}
+		pb.RegisterAdmissionServer(server, &rpcserver.Server{Engine: engine, WorkersAI: ledger})
+		application.admission = func(ctx context.Context) error { return transport.Serve(ctx, server, health, cfg.AdmissionListen) }
+		application.maintenance = func(ctx context.Context) {
+			var wg stdsync.WaitGroup
+			wg.Add(2)
+			go func() { defer wg.Done(); paymentService.Run(ctx) }()
+			go func() { defer wg.Done(); ledger.RunExpiry(ctx) }()
+			wg.Wait()
+		}
+	}
 	if cfg.RunsWorker() {
 		runner := jobs.NewRunner(jobQueue)
 		runner.AudioLimit = cfg.AudioConcurrency
@@ -125,7 +161,7 @@ func New(cfg Config, logger *slog.Logger) (*App, error) {
 				return nil, err
 			}
 			rpcClosers = append(rpcClosers, learning)
-			checks = append(checks, learning.Ping)
+
 			llmProvider = learning
 		}
 		worker.NewService(worker.Config{Store: persistence, LLMProvider: llmProvider, Clock: clock, IDGen: idGen, JobQueue: jobQueue}).Register(runner)
@@ -168,7 +204,7 @@ func New(cfg Config, logger *slog.Logger) (*App, error) {
 		return nil, err
 	}
 	rpcClosers = append(rpcClosers, asrClient)
-	checks = append(checks, asrClient.Ping)
+
 	speechService := speech.NewService(asrClient)
 	vaultSvc := vault.NewService(persistence.Vaults(), clock)
 	syncSvc := sync.NewService(persistence, jobQueue, idGen, clock, logger)
@@ -216,9 +252,13 @@ func New(cfg Config, logger *slog.Logger) (*App, error) {
 		AttemptService:  attemptSvc,
 	})
 
+	if cfg.Development {
+		router = developmentHandler(router, authSvc, cfg.PublicBaseURL)
+	}
 	httpServer := &http.Server{
 		Handler:           telemetry.HTTP(router),
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       120 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
 

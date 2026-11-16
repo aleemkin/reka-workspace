@@ -21,7 +21,6 @@ spec:
       {{- include "reka.podSecurity" $c | nindent 6 }}
       {{- include "reka.spread" $c | nindent 6 }}
       terminationGracePeriodSeconds: 360
-      {{- include "reka.telemetrySidecar" $c | nindent 6 }}
       containers:
         - name: api
           image: {{ .Values.images.core }}
@@ -29,9 +28,13 @@ spec:
           ports:
             - { name: https, containerPort: 8443 }
             - { name: probes, containerPort: 8081 }
+            - { name: admission, containerPort: 9093 }
           env:
             {{- include "reka.identityEnv" $c | nindent 12 }}
             {{- include "reka.coreEnv" . | nindent 12 }}
+            {{- include "reka.billingEnv" . | nindent 12 }}
+            - { name: ADMISSION_LISTEN, value: ":9093" }
+            - { name: WORKERS_AI_ACCOUNTS_FILE, value: /etc/workers-ai/accounts.json }
             - { name: HTTPS_ADDR, value: ":8443" }
             - { name: PUBLIC_BASE_URL, value: {{ printf "https://%s" .Values.hostname | quote }} }
             - { name: GOOGLE_REDIRECT_URL, value: {{ printf "https://%s/api/v1/auth/google/callback" .Values.hostname | quote }} }
@@ -50,16 +53,17 @@ spec:
           {{- include "reka.probes" $c | nindent 10 }}
           volumeMounts:
             {{- include "reka.identityMounts" $c | nindent 12 }}
+            - { name: workers-ai-pool, mountPath: /etc/workers-ai, readOnly: true }
             - { name: postgres-ca, mountPath: /etc/postgres-ca, readOnly: true }
-            {{- include "reka.telemetryMounts" . | nindent 12 }}
       volumes:
         {{- include "reka.identityVolumes" $c | nindent 8 }}
+        - name: workers-ai-pool
+          configMap: { name: reka-workers-ai-pool }
         - name: postgres-ca
           secret:
             secretName: reka-database
             defaultMode: 0440
             items: [{ key: ca.crt, path: ca.crt }]
-        {{- include "reka.telemetryVolumes" . | nindent 8 }}
 ---
 apiVersion: v1
 kind: Service
@@ -71,3 +75,13 @@ spec:
   ports:
     - { name: https, port: 8443, targetPort: 8443 }
 {{- include "reka.availability" $c }}
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: reka-core
+spec:
+  selector: {{- include "reka.selector" $c | nindent 4 }}
+  ports:
+    - { name: admission, port: 9093, targetPort: 9093 }

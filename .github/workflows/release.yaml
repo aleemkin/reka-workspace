@@ -13,6 +13,10 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: '22', cache: npm, cache-dependency-path: obsidian_plugin/package-lock.json}
+      - run: npm ci && npm run package
+        working-directory: obsidian_plugin
       - name: Publish multi-platform images
         env:
           GH_TOKEN: ${{ github.token }}
@@ -22,4 +26,4 @@ jobs:
           printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
           mkdir -p dist
           docker buildx bake --push --set "*.platform=linux/amd64,linux/arm64" --metadata-file dist/images.json
-          gh release upload "$TAG" dist/images.json --clobber
+          gh release upload "$TAG" dist/images.json obsidian_plugin/dist/reka-obsidian.zip obsidian_plugin/dist/SHA256SUMS --clobber

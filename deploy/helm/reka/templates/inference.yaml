@@ -21,7 +21,6 @@ spec:
       {{- include "reka.podSecurity" $c | nindent 6 }}
       {{- include "reka.spread" $c | nindent 6 }}
       terminationGracePeriodSeconds: 360
-      {{- include "reka.telemetrySidecar" $c | nindent 6 }}
       containers:
         - name: inference
           image: {{ .Values.images.inference }}
@@ -30,7 +29,7 @@ spec:
           env:
             {{- include "reka.identityEnv" $c | nindent 12 }}
             - { name: RPC_LISTEN, value: ":9091" }
-            - { name: COMMERCE_RPC_TARGET, value: {{ printf "%s:9093" (include "reka.host" (dict "root" . "component" "commerce")) | quote }} }
+            - { name: CORE_RPC_TARGET, value: {{ printf "%s:9093" (include "reka.host" (dict "root" . "component" "core")) | quote }} }
             - { name: WORKERS_AI_ACCOUNTS_FILE, value: /etc/workers-ai/accounts.json }
             - { name: WORKERS_AI_EXTRACT_MODEL, value: {{ $m.models.extract | quote }} }
             - { name: WORKERS_AI_QUESTION_MODEL, value: {{ $m.models.question | quote }} }
@@ -49,14 +48,12 @@ spec:
           volumeMounts:
             {{- include "reka.identityMounts" $c | nindent 12 }}
             - { name: workers-ai, mountPath: /etc/workers-ai, readOnly: true }
-            {{- include "reka.telemetryMounts" . | nindent 12 }}
       volumes:
         {{- include "reka.identityVolumes" $c | nindent 8 }}
         - name: workers-ai
           secret:
             secretName: reka-workers-ai
             defaultMode: 0440
-        {{- include "reka.telemetryVolumes" . | nindent 8 }}
 ---
 # Headless: DNS lists every pod so gRPC clients balance calls round-robin.
 apiVersion: v1

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/aleemkin/reka/internal/core/domain/model"
 	"github.com/aleemkin/reka/internal/core/identity"
 	"github.com/aleemkin/reka/internal/core/store"
 	"github.com/aleemkin/reka/internal/core/store/curriculum"
@@ -34,39 +33,6 @@ func NewService(st store.Store) *Service {
 	}
 }
 
-// StartSession initializes a session identifier and returns real-time queue limits.
-func (s *Service) StartSession(ctx context.Context, req StartPracticeRequest) (*StartPracticeResponse, error) {
-	if err := identity.AuthorizeVault(ctx, s.vaultRepo, req.VaultID); err != nil {
-		return nil, err
-	}
-	nowMS := time.Now().UnixMilli()
-
-	filter := storepractice.CandidateFilter{
-		VaultID:    req.VaultID,
-		NoteIDs:    req.NoteIDs,
-		NowMS:      nowMS,
-		CooldownMS: 30 * 60 * 1000,
-	}
-
-	candidates, err := s.practiceRepo.LoadCandidates(ctx, filter)
-	if err != nil {
-		return nil, fmt.Errorf("loading candidates: %w", err)
-	}
-
-	var reviewedToday int
-	if s.reviewRepo != nil {
-		now := time.Now()
-		startOfDay := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-		reviewedToday, _ = s.reviewRepo.CountReviewsSince(ctx, req.VaultID, startOfDay.UnixMilli())
-	}
-
-	limits := ComputeQueueLimits(candidates, nowMS, reviewedToday)
-	return &StartPracticeResponse{
-		SessionID: model.NewULIDGen().NewID(),
-		Limits:    limits,
-	}, nil
-}
-
 // GetSummary retrieves real-time queue limits for a vault without popping a question.
 func (s *Service) GetSummary(ctx context.Context, vaultID string) (*QueueLimits, error) {
 	if err := identity.AuthorizeVault(ctx, s.vaultRepo, vaultID); err != nil {
@@ -85,11 +51,9 @@ func (s *Service) GetSummary(ctx context.Context, vaultID string) (*QueueLimits,
 		return nil, fmt.Errorf("loading candidates: %w", err)
 	}
 
-	var reviewedToday int
-	if s.reviewRepo != nil {
-		now := time.Now()
-		startOfDay := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-		reviewedToday, _ = s.reviewRepo.CountReviewsSince(ctx, vaultID, startOfDay.UnixMilli())
+	reviewedToday, err := s.reviewedToday(ctx, vaultID)
+	if err != nil {
+		return nil, err
 	}
 
 	limits := ComputeQueueLimits(candidates, nowMS, reviewedToday)
@@ -116,4 +80,32 @@ func (s *Service) GetAnalytics(ctx context.Context, vaultID string) (*storepract
 		return &storepractice.VaultAnalytics{VaultID: vaultID}, nil
 	}
 	return s.reviewRepo.GetVaultAnalytics(ctx, vaultID)
+}
+
+// reviewedToday uses the vault's configured local study-day boundary.
+func (s *Service) reviewedToday(ctx context.Context, vault string) (int, error) {
+	if s.reviewRepo == nil {
+		return 0, nil
+	}
+	settings, err := s.vaultRepo.GetSettings(ctx, vault)
+	if err != nil {
+		return 0, err
+	}
+	location := time.UTC
+	hour := 0
+	if settings != nil {
+		hour = settings.DayStartHour
+		if settings.Timezone != "" {
+			location, err = time.LoadLocation(settings.Timezone)
+			if err != nil {
+				return 0, err
+			}
+		}
+	}
+	now := time.Now().In(location)
+	start := time.Date(now.Year(), now.Month(), now.Day(), hour, 0, 0, 0, location)
+	if now.Before(start) {
+		start = start.AddDate(0, 0, -1)
+	}
+	return s.reviewRepo.CountReviewsSince(ctx, vault, start.UnixMilli())
 }

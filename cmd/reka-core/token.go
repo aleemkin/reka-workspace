@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aleemkin/reka/internal/commerce/bootstrap"
+	"github.com/aleemkin/reka/internal/core/billing/bootstrap"
 	"github.com/aleemkin/reka/internal/core/domain/model"
 	"github.com/aleemkin/reka/internal/core/identity"
 	serviceAuth "github.com/aleemkin/reka/internal/core/service/auth"

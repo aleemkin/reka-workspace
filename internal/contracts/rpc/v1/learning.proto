@@ -1,7 +1,7 @@
 syntax = "proto3";
 package reka.internal.v1;
 option go_package = "github.com/aleemkin/reka/internal/contracts/rpc/v1;v1";
-import "rpc/v1/commerce.proto";
+import "rpc/v1/admission.proto";
 service LanguageModel {
  rpc ExtractConcepts(ExtractConceptsRequest) returns (ExtractionResponse);
  rpc GenerateQuestion(GenerateQuestionRequest) returns (QuestionResponse);

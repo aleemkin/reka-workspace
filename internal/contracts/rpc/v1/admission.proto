@@ -1,0 +1,117 @@
+syntax = "proto3";
+package reka.internal.v1;
+option go_package = "github.com/aleemkin/reka/internal/contracts/rpc/v1;v1";
+
+// Named, typed RPCs. Money is encoded as exact signed 64-bit integer units.
+service Admission {
+  rpc LookupCall(LookupCallRequest) returns (LookupCallResponse);
+  rpc LatestCall(LatestCallRequest) returns (LatestCallResponse);
+  rpc PublicConfig(PublicConfigRequest) returns (PublicConfigResponse);
+  rpc WorkersAIReserve(WorkersAIReserveRequest) returns (WorkersAIReserveResponse);
+  rpc WorkersAISettle(WorkersAISettleRequest) returns (WorkersAISettleResponse);
+  rpc WorkersAIReportFailure(WorkersAIReportFailureRequest) returns (WorkersAIReportFailureResponse);
+}
+
+message Config {
+  string mode = 1;
+  reserved 2 to 5, 7 to 11;
+  int64 max_call_neurons = 6;
+  TaskNeuronCeilings task_neuron_ceilings = 12;
+}
+
+message TaskNeuronCeilings {
+  int64 extract = 1;
+  int64 question = 2;
+  int64 judge = 3;
+}
+
+message UsageReport {
+  bool known = 1;
+  int64 input_tokens = 2;
+  int64 output_tokens = 3;
+  int64 neurons = 4;
+  string actual_model = 5;
+  bytes response = 6;
+}
+
+message Call {
+  string id = 1;
+  string fingerprint = 2;
+  string state = 3;
+  string invocation_id = 4;
+  bytes response = 5;
+  int64 attempt = 6;
+}
+
+message Identity {
+  string tenant_id = 1;
+  string operation_id = 2;
+  string job_id = 3;
+  string purpose = 4;
+  string tariff_version = 5;
+  string logical_call_id = 6;
+  string claim_token = 7;
+  string hold_id = 8;
+  string pool = 9;
+}
+
+message LookupCallRequest {
+  string tenant = 1;
+  string logical_id = 2;
+  string fingerprint = 3;
+}
+
+message LookupCallResponse {
+  Call value = 1;
+}
+
+message LatestCallRequest {
+  string tenant = 1;
+  string group = 2;
+  string fingerprint = 3;
+}
+
+message LatestCallResponse {
+  Call value = 1;
+}
+
+message PublicConfigRequest {
+
+}
+
+message PublicConfigResponse {
+  Config config = 1;
+  bool checkpoints = 2;
+}
+
+message WorkersAIReserveRequest {
+  string id = 1;
+  string task = 2;
+  string model = 3;
+  int64 estimated_neurons = 4;
+  repeated string exclude_accounts = 5;
+  Identity identity = 6;
+  string fingerprint = 7;
+  string call_group = 8;
+  int64 call_attempt = 9;
+}
+
+message WorkersAIReserveResponse {
+  string account = 1;
+}
+
+message WorkersAISettleRequest {
+  string id = 1;
+  string outcome = 2;
+  UsageReport usage = 3;
+}
+
+message WorkersAISettleResponse {}
+
+message WorkersAIReportFailureRequest {
+  string account = 1;
+  string reason = 2;
+  int64 until = 3;
+}
+
+message WorkersAIReportFailureResponse {}

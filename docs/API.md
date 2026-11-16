@@ -99,12 +99,13 @@ Each result reports the note's status and `note_id`. Practice responses use `que
 
 | Method | Route | Behavior |
 | --- | --- | --- |
-| POST | `/api/v1/vaults/{id}/practice/start` | Start a session; optional `note_ids` stay vault-scoped. |
-| GET | `/api/v1/vaults/{id}/practice/next` | Transactionally select a question and create an attempt; optional comma-separated `note_ids` (maximum 100), constrained to this vault. |
+| GET | `/api/v1/vaults/{id}/practice/pending` | Observe an existing pending question without creating one. |
+| POST | `/api/v1/vaults/{id}/practice/acquire` | Resume the valid pending question or create one under the vault lock; optional `note_ids`. |
+| POST | `/api/v1/vaults/{id}/practice/{attempt}/skip` | Idempotently skip that pending attempt; no review/charge. |
+| POST | `/api/v1/vaults/{id}/practice/{attempt}/recover-upload` | Explicitly unlock an interrupted upload after its deadline plus the ten-minute recovery window. |
 | GET | `/api/v1/vaults/{id}/practice/summary` | Current queue counts. |
 | GET | `/api/v1/vaults/{id}/practice/history` | Review history, with limit/time filters. |
 | GET | `/api/v1/vaults/{id}/analytics` | Learning analytics. |
-| POST | `/api/v1/vaults/{id}/practice/finish` | Finish the session. |
 | POST | `/api/v1/attempts/{id}/audio` | Authorize, accept raw audio, transcribe, and enqueue evaluation. |
 | GET | `/api/v1/attempts/{id}/status` | Wait up to 15 seconds for completion, with shared-storage rechecks. |
 | GET | `/api/v1/attempts/{id}/evaluation` | Current owned evaluation. |
@@ -117,14 +118,40 @@ Accepted audio submissions return `202` with `{attempt_id, transcript, status:"p
 
 A flag body contains `reason` and optional `note`. Reasons are `bad_question`, `wrong_evaluation`, `bad_asr`, `concept_incorrect`, or `other`.
 
-The native Android client uses `client_id=android` and `redirect_uri=in.aleemk.reka://oauth/callback` in Core's registry. Google continues to use Core's web-client HTTPS callback; the Google Android client ID is a separate registration and is not this identifier.
+The Obsidian client uses `client_id=obsidian` and
+`redirect_uri=obsidian://reka/auth` in Core's registry. Google uses Core's
+web-client HTTPS callback. Native PKCE grants and the single-use exchange
+remain required for the plugin.
 
 Content responses contain `{note_id,revision_id,content,word_count,extraction_state,updated_at}`, and note listings include `extraction_state` for each note's current revision: `pending`, `done`, `skipped` or `failed`. An extraction is `failed` after its retries, including one more try after the next 00:00 UTC, are used up; offer the retry endpoint then. Concepts return `{concepts:[],next_cursor:""}`; each concept includes its current version and source revision, source note ID/title/path, terms/anchors as JSON arrays, and a `schedule` object. Suspended/retired concepts are excluded. Notes may be active, archived, or excluded; lifecycle remains a note-level preference.
 
+## Pending questions and retries
+
+Acquisition returns the same attempt/question version until submitted, explicitly
+skipped or invalidated by source changes. One unanswered attempt per owned vault
+is enforced across replicas/devices. `scope_conflict:true` with HTTP 409 returns
+that authorized pending question; continue it or explicitly skip before changing
+note scope. `uploading:true` means an upload is active/interrupted, so skip and
+new dispatch are blocked. Acquisition never calls a model or updates FSRS.
+
+Uploads use a payload digest and an exclusive owner before provider dispatch.
+Replaying identical accepted bytes returns acceptance without another STT/job;
+a different payload conflicts. After response loss, read status before retrying.
+Ambiguous provider outcomes stay interrupted until explicit recovery; a crash
+without a transcript checkpoint may require resending retained client audio.
+Empty/silent transcription is rejected without scheduling a graded review.
+Evaluation details include `source_path` for a local Obsidian source link.
+
 ## Health and internal RPC
 
-`GET /healthz` and `GET /api/v1/health` expose public health/discovery metadata. Audio health checks the speech connection. Internal service connections use configured mTLS gRPC targets.
+`/startupz`, `/livez`, `/readyz` expose lifecycle checks. Readiness does not
+recursively depend on the other service/provider. The worker calls typed
+`ExtractConcepts`, `GenerateQuestion`, `JudgeAttempt`; Core API calls `Transcribe`.
+Inference owns prompts/validation and sends admission/usage to Core privately.
 
-The worker calls the typed `ExtractConcepts`, `GenerateQuestion` and `JudgeAttempt` gRPC methods with task inputs, the persisted task version, tenant, operation, job, claim token and tariff. Inference chooses the model for each task, builds the prompt, validates and repairs the response, and returns typed results. It admits and settles every Workers AI call through Commerce. Internal errors carry typed status and retry details; the job runner defers work when no Workers AI capacity is available without spending a retry.
-
-Core forwards Razorpay webhooks through a typed Commerce RPC, preserving the bounded raw body and signature. Commerce verifies the signature and parses the payload. Public billing routes and the browser portal are documented in [Billing](BILLING.md).
+The Admission service exposes only `PublicConfig`, `LookupCall`, `LatestCall`,
+`WorkersAIReserve`, `WorkersAISettle`, `WorkersAIReportFailure`. Calls use mTLS,
+service-role authorization and persisted tenant/job/claim/tariff identities.
+There is no remote payment/admin Commerce service. Core handles Razorpay raw
+webhooks through its local billing module; signature verification precedes parsing.
+See [Billing](BILLING.md) for the browser portal and financial contract.

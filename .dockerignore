@@ -6,7 +6,6 @@
 **/dist
 **/bin
 **/node_modules
-mobile_app
 obsidian_plugin
 deploy/helm
 docs

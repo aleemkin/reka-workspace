@@ -4,7 +4,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/aleemkin/reka/internal/commerce/bootstrap"
+	"github.com/aleemkin/reka/internal/core/billing/bootstrap"
 	"github.com/aleemkin/reka/internal/core/store/db"
 	"github.com/aleemkin/reka/internal/core/store/testdb"
 )

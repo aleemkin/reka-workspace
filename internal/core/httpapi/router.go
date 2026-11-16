@@ -148,12 +148,13 @@ func registerSyncRoutes(mux *http.ServeMux, svc *sync.Service, vs *vault.Service
 
 func registerPracticeRoutes(mux *http.ServeMux, svc *practice.Service, vs *vault.Service) {
 	if svc != nil {
-		mux.Handle("POST /api/v1/vaults/{id}/practice/start", middleware.RequireVaultAccess(vs, handlers.StartPracticeHandler(svc)))
-		mux.Handle("GET /api/v1/vaults/{id}/practice/next", middleware.RequireVaultAccess(vs, handlers.GetNextPracticeHandler(svc)))
+		mux.Handle("GET /api/v1/vaults/{id}/practice/pending", middleware.RequireVaultAccess(vs, handlers.PendingPracticeHandler(svc)))
+		mux.Handle("POST /api/v1/vaults/{id}/practice/acquire", middleware.RequireVaultAccess(vs, handlers.AcquirePracticeHandler(svc)))
+		mux.Handle("POST /api/v1/vaults/{id}/practice/{attempt}/recover-upload", middleware.RequireVaultAccess(vs, handlers.RecoverPracticeUploadHandler(svc)))
+		mux.Handle("POST /api/v1/vaults/{id}/practice/{attempt}/skip", middleware.RequireVaultAccess(vs, handlers.SkipPracticeHandler(svc)))
 		mux.Handle("GET /api/v1/vaults/{id}/practice/summary", middleware.RequireVaultAccess(vs, handlers.GetPracticeSummaryHandler(svc)))
 		mux.Handle("GET /api/v1/vaults/{id}/practice/history", middleware.RequireVaultAccess(vs, handlers.GetPracticeHistoryHandler(svc)))
 		mux.Handle("GET /api/v1/vaults/{id}/analytics", middleware.RequireVaultAccess(vs, handlers.GetPracticeAnalyticsHandler(svc)))
-		mux.Handle("POST /api/v1/vaults/{id}/practice/finish", middleware.RequireVaultAccess(vs, handlers.FinishPracticeHandler(svc)))
 	}
 }
 

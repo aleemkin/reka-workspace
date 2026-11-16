@@ -12,16 +12,16 @@ import (
 )
 
 type configServer struct {
-	pb.UnimplementedCommerceServer
+	pb.UnimplementedAdmissionServer
 }
 
 func (configServer) PublicConfig(context.Context, *pb.PublicConfigRequest) (*pb.PublicConfigResponse, error) {
 	return &pb.PublicConfigResponse{Config: &pb.Config{Mode: "shadow"}}, nil
 }
 
-// Services start in any order on Kubernetes; a client created before commerce
+// Services start in any order on Kubernetes; a client created before Core admission
 // listens must wait for it rather than fail.
-func TestNewClientWaitsForCommerce(t *testing.T) {
+func TestNewClientWaitsForAdmission(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -36,7 +36,7 @@ func TestNewClientWaitsForCommerce(t *testing.T) {
 	defer conn.Close()
 
 	server := grpc.NewServer()
-	pb.RegisterCommerceServer(server, configServer{})
+	pb.RegisterAdmissionServer(server, configServer{})
 	defer server.Stop()
 	go func() {
 		time.Sleep(300 * time.Millisecond)

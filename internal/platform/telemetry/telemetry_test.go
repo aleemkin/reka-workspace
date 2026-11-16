@@ -8,7 +8,6 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -19,9 +18,9 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-func TestUDSExportAndTraceLogs(t *testing.T) {
-	socket := filepath.Join(t.TempDir(), "otel.sock")
-	listener, err := net.Listen("unix", socket)
+func TestHTTPExportAndTraceLogs(t *testing.T) {
+	socket := "127.0.0.1:0"
+	listener, err := net.Listen("tcp", socket)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +60,7 @@ func TestUDSExportAndTraceLogs(t *testing.T) {
 	go server.Serve(listener)
 	defer server.Close()
 	var logs bytes.Buffer
-	provider, err := Init(context.Background(), Config{ServiceName: "test", Socket: socket}, slog.New(slog.NewJSONHandler(&logs, nil)))
+	provider, err := Init(context.Background(), Config{ServiceName: "test", Endpoint: "http://" + listener.Addr().String()}, slog.New(slog.NewJSONHandler(&logs, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,12 +96,12 @@ func TestSafeRoutesAndNoTokenQuery(t *testing.T) {
 			t.Fatalf("unsafe label %q", got)
 		}
 	}
-	if _, err := Init(context.Background(), Config{Socket: "http://localhost:4318"}, nil); err == nil {
-		t.Fatal("accepted TCP telemetry target")
+	if _, err := Init(context.Background(), Config{Endpoint: "unix:///tmp/obsolete.sock"}, nil); err == nil {
+		t.Fatal("accepted obsolete socket target")
 	}
 }
 func TestCollectorOutageDoesNotBlockRequest(t *testing.T) {
-	provider, err := Init(context.Background(), Config{ServiceName: "test", Socket: filepath.Join(t.TempDir(), "missing.sock")}, nil)
+	provider, err := Init(context.Background(), Config{ServiceName: "test", Endpoint: "http://127.0.0.1:1"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,8 +119,8 @@ func TestCollectorOutageDoesNotBlockRequest(t *testing.T) {
 
 func TestExporterFailureAndQueueDropsAreObservable(t *testing.T) {
 	t.Setenv("OTEL_GO_X_OBSERVABILITY", "true")
-	socket := filepath.Join(t.TempDir(), "otel.sock")
-	listener, err := net.Listen("unix", socket)
+	socket := "127.0.0.1:0"
+	listener, err := net.Listen("tcp", socket)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +169,7 @@ func TestExporterFailureAndQueueDropsAreObservable(t *testing.T) {
 	})}
 	go server.Serve(listener)
 	defer server.Close()
-	provider, err := Init(context.Background(), Config{ServiceName: "test", Socket: socket}, slog.New(slog.NewJSONHandler(io.Discard, nil)))
+	provider, err := Init(context.Background(), Config{ServiceName: "test", Endpoint: "http://" + listener.Addr().String()}, slog.New(slog.NewJSONHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

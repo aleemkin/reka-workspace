@@ -79,19 +79,17 @@ func TestFullHTTPAPILifecycle(t *testing.T) {
 		t.Fatalf("cursor repeated concept: %+v", concepts)
 	}
 	var filtered practice.NextPracticeItemResponse
-	fixture.json(t, "GET", base+"/practice/next?note_ids=missing-note", nil, &filtered)
+	fixture.json(t, "POST", base+"/practice/acquire", map[string]any{"note_ids": []string{"missing-note"}}, &filtered)
 	if !filtered.Done {
 		t.Fatalf("note filter escaped its scope: %+v", filtered)
 	}
 
-	var started practice.StartPracticeResponse
-	fixture.json(t, "POST", base+"/practice/start", practice.StartPracticeRequest{}, &started)
 	var summary practice.QueueLimits
 	fixture.json(t, "GET", base+"/practice/summary", nil, &summary)
 	var next practice.NextPracticeItemResponse
-	fixture.json(t, "GET", base+"/practice/next?note_ids="+noteID, nil, &next)
-	if started.Limits.TotalAvailable != 1 || summary.TotalAvailable != 1 || next.Done || next.Limits.TotalAvailable != 1 {
-		t.Fatalf("practice start=%+v summary=%+v next=%+v", started, summary, next)
+	fixture.json(t, "POST", base+"/practice/acquire", map[string]any{"note_ids": []string{noteID}}, &next)
+	if summary.TotalAvailable != 1 || next.Done || next.Limits.TotalAvailable != 1 {
+		t.Fatalf("practice summary=%+v next=%+v", summary, next)
 	}
 	rec := fixture.doRequest("POST", "/api/v1/attempts/"+next.AttemptID+"/audio", toneWAV(t), true)
 	if rec.Code != http.StatusAccepted {

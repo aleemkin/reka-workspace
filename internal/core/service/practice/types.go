@@ -24,22 +24,12 @@ type QueueLimits struct {
 	NextDueAtMS int64 `json:"next_due_at,omitempty"`
 }
 
-// StartPracticeRequest specifies preferences when initiating a practice review session.
-type StartPracticeRequest struct {
-	VaultID string   `json:"vault_id"`
-	NoteIDs []string `json:"note_ids,omitempty"`
-}
-
-// StartPracticeResponse summarizes the practice session and returns live queue bounds.
-type StartPracticeResponse struct {
-	SessionID string      `json:"session_id"`
-	Limits    QueueLimits `json:"limits"`
-}
-
 // NextPracticeItemResponse describes the active question served to the user along with real-time limits.
 type NextPracticeItemResponse struct {
+	NoteID            string      `json:"note_id,omitempty"`
 	Done              bool        `json:"done"`
-	PracticeItemID    string      `json:"practice_item_id,omitempty"`
+	ScopeConflict     bool        `json:"scope_conflict,omitempty"`
+	Uploading         bool        `json:"uploading,omitempty"`
 	AttemptID         string      `json:"attempt_id,omitempty"`
 	ConceptID         string      `json:"concept_id,omitempty"`
 	QuestionVersionID string      `json:"question_version_id,omitempty"`

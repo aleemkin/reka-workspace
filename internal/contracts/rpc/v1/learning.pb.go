@@ -1110,7 +1110,7 @@ var File_rpc_v1_learning_proto protoreflect.FileDescriptor
 
 const file_rpc_v1_learning_proto_rawDesc = "" +
 	"\n" +
-	"\x15rpc/v1/learning.proto\x12\x10reka.internal.v1\x1a\x15rpc/v1/commerce.proto\"\xfe\x01\n" +
+	"\x15rpc/v1/learning.proto\x12\x10reka.internal.v1\x1a\x16rpc/v1/admission.proto\"\xfe\x01\n" +
 	"\x16ExtractConceptsRequest\x126\n" +
 	"\bidentity\x18\x01 \x01(\v2\x1a.reka.internal.v1.IdentityR\bidentity\x12!\n" +
 	"\ftask_version\x18\x02 \x01(\tR\vtaskVersion\x12\x1d\n" +
@@ -1283,7 +1283,7 @@ func file_rpc_v1_learning_proto_init() {
 	if File_rpc_v1_learning_proto != nil {
 		return
 	}
-	file_rpc_v1_commerce_proto_init()
+	file_rpc_v1_admission_proto_init()
 	file_rpc_v1_learning_proto_msgTypes[5].OneofWrappers = []any{}
 	file_rpc_v1_learning_proto_msgTypes[7].OneofWrappers = []any{}
 	type x struct{}

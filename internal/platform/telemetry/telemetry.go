@@ -1,4 +1,4 @@
-// Package telemetry provides bounded, content-free instrumentation and UDS OTLP export.
+// Package telemetry provides bounded, content-free instrumentation and direct OTLP export.
 package telemetry
 
 import (
@@ -7,14 +7,11 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
-	"net"
 	"net/http"
+	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
@@ -31,11 +28,10 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-type Config struct{ ServiceName, Version, Socket, LogPath string }
+type Config struct{ ServiceName, Version, Endpoint string }
 type Provider struct {
 	traces  *sdktrace.TracerProvider
 	metrics *sdkmetric.MeterProvider
-	log     *rotatingLog
 	Logger  *slog.Logger
 }
 
@@ -48,17 +44,8 @@ var age, _ = meter.Float64Gauge("reka.queue.oldest_age", metric.WithUnit("s"))
 
 func Init(ctx context.Context, c Config, logger *slog.Logger) (*Provider, error) {
 	p := &Provider{}
-	var output io.Writer = os.Stderr
-	if c.LogPath != "" {
-		log, err := newRotatingLog(c.LogPath)
-		if err != nil {
-			return nil, err
-		}
-		p.log = log
-		output = io.MultiWriter(output, log)
-	}
-	if logger == nil || c.LogPath != "" {
-		logger = slog.New(slog.NewJSONHandler(output, nil))
+	if logger == nil {
+		logger = slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	}
 	instance := os.Getenv("SERVICE_INSTANCE_ID")
 	if instance == "" {
@@ -72,30 +59,27 @@ func Init(ctx context.Context, c Config, logger *slog.Logger) (*Provider, error)
 	}
 	p.Logger = slog.New(traceHandler{Handler: logger.With("service", c.ServiceName, "instance_id", instance).Handler()})
 	otel.SetTextMapPropagator(propagation.TraceContext{})
-	if c.Socket == "" {
+	if c.Endpoint == "" {
+		c.Endpoint = os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT")
+	}
+	if c.Endpoint == "" {
 		return p, nil
 	}
-	socket := strings.TrimPrefix(c.Socket, "unix://")
-	if !filepath.IsAbs(socket) || strings.Contains(socket, "://") {
-		p.CloseLogs()
-		return nil, errors.New("telemetry requires an absolute UNIX socket path")
+	endpoint, err := url.Parse(c.Endpoint)
+	if err != nil || endpoint.Host == "" || (endpoint.Scheme != "http" && endpoint.Scheme != "https") || endpoint.User != nil || endpoint.RawQuery != "" || endpoint.Fragment != "" {
+		return nil, errors.New("OTLP endpoint must be an HTTP(S) origin/path without credentials or query")
 	}
-	transport := &http.Transport{Proxy: nil, DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-		var d net.Dialer
-		return d.DialContext(ctx, "unix", socket)
-	}, MaxIdleConns: 2, MaxConnsPerHost: 2, IdleConnTimeout: 30 * time.Second}
-	client := &http.Client{Transport: transport, Timeout: 2 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return errors.New("telemetry redirects disabled") }}
-	tx, err := otlptracehttp.New(ctx, otlptracehttp.WithHTTPClient(client), otlptracehttp.WithEndpointURL("http://unix/v1/traces"))
+	base := strings.TrimRight(c.Endpoint, "/")
+	client := &http.Client{Timeout: 2 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return errors.New("telemetry redirects disabled") }}
+	tx, err := otlptracehttp.New(ctx, otlptracehttp.WithHTTPClient(client), otlptracehttp.WithEndpointURL(base+"/v1/traces"))
 	if err != nil {
-		p.CloseLogs()
 		return nil, err
 	}
 	var reader sdkmetric.Reader
 	if os.Getenv("OTEL_METRICS_EXPORTER") != "none" {
-		mx, err := otlpmetrichttp.New(ctx, otlpmetrichttp.WithHTTPClient(client), otlpmetrichttp.WithEndpointURL("http://unix/v1/metrics"))
+		mx, err := otlpmetrichttp.New(ctx, otlpmetrichttp.WithHTTPClient(client), otlpmetrichttp.WithEndpointURL(base+"/v1/metrics"))
 		if err != nil {
 			_ = tx.Shutdown(ctx)
-			p.CloseLogs()
 			return nil, err
 		}
 		reader = sdkmetric.NewPeriodicReader(mx, sdkmetric.WithInterval(10*time.Second), sdkmetric.WithTimeout(2*time.Second))
@@ -131,13 +115,7 @@ func (p *Provider) Shutdown(ctx context.Context) error {
 	if p.metrics != nil {
 		errs = append(errs, p.metrics.Shutdown(ctx))
 	}
-	p.CloseLogs()
 	return errors.Join(errs...)
-}
-func (p *Provider) CloseLogs() {
-	if p.log != nil {
-		_ = p.log.Close()
-	}
 }
 func Start(ctx context.Context, name string) (context.Context, func(error)) {
 	started := time.Now()
@@ -187,7 +165,7 @@ func safeRoute(r *http.Request) string {
 		parts[4] = "{id}"
 		route := strings.Join(parts, "/")
 		switch route {
-		case "/api/v1/vaults/{id}", "/api/v1/vaults/{id}/settings", "/api/v1/vaults/{id}/sync/manifest", "/api/v1/vaults/{id}/sync/notes", "/api/v1/vaults/{id}/notes", "/api/v1/vaults/{id}/notes/rename", "/api/v1/vaults/{id}/practice/start", "/api/v1/vaults/{id}/practice/next", "/api/v1/vaults/{id}/practice/history", "/api/v1/vaults/{id}/practice/summary", "/api/v1/vaults/{id}/practice/finish", "/api/v1/vaults/{id}/analytics", "/api/v1/notes/{id}", "/api/v1/attempts/{id}/audio", "/api/v1/attempts/{id}/status", "/api/v1/attempts/{id}/evaluation", "/api/v1/evaluations/{id}/flag":
+		case "/api/v1/vaults/{id}", "/api/v1/vaults/{id}/settings", "/api/v1/vaults/{id}/sync/manifest", "/api/v1/vaults/{id}/sync/notes", "/api/v1/vaults/{id}/notes", "/api/v1/vaults/{id}/notes/rename", "/api/v1/vaults/{id}/practice/acquire", "/api/v1/vaults/{id}/practice/pending", "/api/v1/vaults/{id}/practice/{attempt}/recover-upload", "/api/v1/vaults/{id}/practice/{attempt}/skip", "/api/v1/vaults/{id}/practice/history", "/api/v1/vaults/{id}/practice/summary", "/api/v1/vaults/{id}/analytics", "/api/v1/notes/{id}", "/api/v1/attempts/{id}/audio", "/api/v1/attempts/{id}/status", "/api/v1/attempts/{id}/evaluation", "/api/v1/evaluations/{id}/flag":
 			return route
 		}
 	}
@@ -226,62 +204,3 @@ func (h traceHandler) WithAttrs(a []slog.Attr) slog.Handler {
 func (h traceHandler) WithGroup(g string) slog.Handler {
 	return traceHandler{Handler: h.Handler.WithGroup(g)}
 }
-
-type rotatingLog struct {
-	mu   sync.Mutex
-	path string
-	file *os.File
-	size int64
-}
-
-func newRotatingLog(path string) (*rotatingLog, error) {
-	if err := os.MkdirAll(filepath.Dir(path), 0750); err != nil {
-		return nil, err
-	}
-	r := &rotatingLog{path: path}
-	if err := r.open(); err != nil {
-		return nil, err
-	}
-	return r, nil
-}
-func (r *rotatingLog) open() error {
-	f, err := os.OpenFile(r.path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0640)
-	if err != nil {
-		return err
-	}
-	stat, err := f.Stat()
-	if err != nil {
-		f.Close()
-		return err
-	}
-	r.file = f
-	r.size = stat.Size()
-	return nil
-}
-func (r *rotatingLog) Write(p []byte) (int, error) {
-	originalLength := len(p)
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if len(p) > 1<<20 {
-		p = []byte("{\"level\":\"WARN\",\"msg\":\"oversized log record omitted\"}\n")
-	}
-	if r.size+int64(len(p)) > 10<<20 {
-		if err := r.file.Close(); err != nil {
-			return 0, err
-		}
-		for i := 3; i >= 1; i-- {
-			_ = os.Rename(fmt.Sprintf("%s.%d", r.path, i), fmt.Sprintf("%s.%d", r.path, i+1))
-		}
-		_ = os.Rename(r.path, r.path+".1")
-		if err := r.open(); err != nil {
-			return 0, err
-		}
-	}
-	n, err := r.file.Write(p)
-	r.size += int64(n)
-	if err == nil {
-		return originalLength, nil
-	}
-	return n, err
-}
-func (r *rotatingLog) Close() error { r.mu.Lock(); defer r.mu.Unlock(); return r.file.Close() }
