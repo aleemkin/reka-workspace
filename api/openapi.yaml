@@ -1,0 +1,1796 @@
+openapi: 3.1.0
+info:
+  title: Reka HTTP API
+  version: 1.0.0
+  description: First-party HTTP endpoints for the Obsidian plugin and native clients. The vault replication proxy
+    has a separate [CouchDB protocol reference](replication.md).
+security:
+- bearerAuth: []
+paths:
+  /startupz:
+    get:
+      operationId: checkStartup
+      tags: [System]
+      summary: Check process health
+      security: []
+      responses:
+        '200':
+          description: Check process health
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: {type: string, enum: [ok]}
+        '503':
+          description: Probe failed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        default: {$ref: '#/components/responses/Failure'}
+  /livez:
+    get:
+      operationId: checkLiveness
+      tags: [System]
+      summary: Check process health
+      security: []
+      responses:
+        '200':
+          description: Check process health
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: {type: string, enum: [ok]}
+        '503':
+          description: Probe failed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        default: {$ref: '#/components/responses/Failure'}
+  /readyz:
+    get:
+      operationId: checkReadiness
+      tags: [System]
+      summary: Check process health
+      security: []
+      responses:
+        '200':
+          description: Check process health
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: {type: string, enum: [ok]}
+        '503':
+          description: Probe failed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        default: {$ref: '#/components/responses/Failure'}
+  /healthz:
+    get:
+      operationId: readHealth
+      tags: [System]
+      summary: Read instance health
+      security: []
+      responses:
+        '200':
+          description: Read instance health
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Health'}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/health:
+    get:
+      operationId: readAPIHealth
+      tags: [System]
+      summary: Read instance health
+      security: []
+      responses:
+        '200':
+          description: Read instance health
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Health'}
+        default: {$ref: '#/components/responses/Failure'}
+  /downloads/reka.apk:
+    get:
+      operationId: downloadApp
+      tags: [System]
+      summary: Download reka.apk
+      security: []
+      responses:
+        '200':
+          description: Download reka.apk
+          content:
+            application/vnd.android.package-archive:
+              schema: {type: string, format: binary}
+        default: {$ref: '#/components/responses/Failure'}
+  /downloads/reka-obsidian.zip:
+    get:
+      operationId: downloadPlugin
+      tags: [System]
+      summary: Download reka-obsidian.zip
+      security: []
+      responses:
+        '200':
+          description: Download reka-obsidian.zip
+          content:
+            application/zip:
+              schema: {type: string, format: binary}
+        default: {$ref: '#/components/responses/Failure'}
+  /downloads/SHA256SUMS:
+    get:
+      operationId: downloadChecksums
+      tags: [System]
+      summary: Download SHA256SUMS
+      security: []
+      responses:
+        '200':
+          description: Download SHA256SUMS
+          content:
+            text/plain:
+              schema: {type: string, format: binary}
+        default: {$ref: '#/components/responses/Failure'}
+  /downloads/release.json:
+    get:
+      operationId: downloadRelease
+      tags: [System]
+      summary: Download release.json
+      security: []
+      responses:
+        '200':
+          description: Download release.json
+          content:
+            application/json:
+              schema: {}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/auth/google/login:
+    get:
+      operationId: startGoogleLogin
+      tags: [Authentication]
+      summary: Start Google sign-in
+      security: []
+      parameters:
+      - name: intent
+        in: query
+        description: Login intent.
+        schema: {type: string}
+      - name: client_id
+        in: query
+        description: Registered native client.
+        schema: {type: string}
+      - name: redirect_uri
+        in: query
+        description: Registered native callback.
+        schema: {type: string}
+      - name: client_state
+        in: query
+        description: State echoed to the native client.
+        schema: {type: string}
+      - name: code_challenge
+        in: query
+        description: Native PKCE challenge.
+        schema: {type: string}
+      - name: code_challenge_method
+        in: query
+        description: Native PKCE challenge method.
+        schema: {type: string, enum: [S256]}
+      responses:
+        '302':
+          description: Browser redirect
+          headers:
+            Location:
+              schema: {type: string, format: uri}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/auth/google/callback:
+    get:
+      operationId: finishGoogleLogin
+      tags: [Authentication]
+      summary: Complete Google sign-in
+      security: []
+      parameters:
+      - name: code
+        in: query
+        description: Google authorization code.
+        schema: {type: string}
+      - name: state
+        in: query
+        description: State bound to the OAuth cookie.
+        schema: {type: string}
+      - name: error
+        in: query
+        description: Google authorization failure code.
+        schema: {type: string}
+      responses:
+        '200':
+          description: Browser confirmation or token response
+          content:
+            text/html:
+              schema: {type: string}
+            application/json:
+              schema:
+                type: object
+                required: [token, user]
+                properties:
+                  token: {type: string}
+                  user: {$ref: '#/components/schemas/User'}
+        '302':
+          description: Browser redirect
+          headers:
+            Location:
+              schema: {type: string, format: uri}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/auth/exchange:
+    post:
+      operationId: exchangeNativeGrant
+      tags: [Authentication]
+      summary: Exchange a native sign-in grant
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NativeExchange'}
+      responses:
+        '200':
+          description: Exchange a native sign-in grant
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NativeSession'}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/auth/development:
+    post:
+      operationId: developmentLogin
+      tags: [Authentication]
+      summary: Sign in to a local development server
+      description: Available when the API is running with development login enabled on loopback.
+      security: []
+      responses:
+        '200':
+          description: Sign in to a local development server
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NativeSession'}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/auth/me:
+    get:
+      operationId: readCurrentUser
+      tags: [Authentication]
+      summary: Read the authenticated user
+      responses:
+        '200':
+          description: Read the authenticated user
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user]
+                properties:
+                  user: {$ref: '#/components/schemas/User'}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/auth/logout:
+    post:
+      operationId: logout
+      tags: [Authentication]
+      summary: Revoke the current bearer token
+      responses:
+        '204':
+          description: Revoke the current bearer token
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/auth/tokens:
+    get:
+      operationId: listTokens
+      tags: [Authentication]
+      summary: List active API tokens
+      responses:
+        '200':
+          description: List active API tokens
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tokens]
+                properties:
+                  tokens: {type: [array, 'null'], items: {$ref: '#/components/schemas/AuthToken'}}
+        default: {$ref: '#/components/responses/Failure'}
+    post:
+      operationId: createToken
+      tags: [Authentication]
+      summary: Create an API token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string}
+      responses:
+        '201':
+          description: Create an API token
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, details]
+                properties:
+                  token: {type: string}
+                  details: {$ref: '#/components/schemas/AuthToken'}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/auth/tokens/{id}:
+    parameters:
+    - name: id
+      in: path
+      description: Resource identifier in this path.
+      schema: {type: string}
+      required: true
+    delete:
+      operationId: revokeToken
+      tags: [Authentication]
+      summary: Revoke an API token
+      responses:
+        '200':
+          description: Revoke an API token
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: {type: string, enum: [revoked]}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/vaults:
+    get:
+      operationId: listVaults
+      tags: [Vaults]
+      summary: List owned vaults
+      responses:
+        '200':
+          description: List owned vaults
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [vaults]
+                properties:
+                  vaults: {type: [array, 'null'], items: {$ref: '#/components/schemas/Vault'}}
+        default: {$ref: '#/components/responses/Failure'}
+    post:
+      operationId: createVault
+      tags: [Vaults]
+      summary: Create or link a vault
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                vault_id: {type: string}
+                name: {type: string}
+      responses:
+        '200':
+          description: Create or link a vault
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [vault]
+                properties:
+                  vault: {$ref: '#/components/schemas/Vault'}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/vaults/{id}:
+    parameters:
+    - name: id
+      in: path
+      description: Resource identifier in this path.
+      schema: {type: string}
+      required: true
+    get:
+      operationId: readVault
+      tags: [Vaults]
+      summary: Read a vault and its settings
+      responses:
+        '200':
+          description: Read a vault and its settings
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [vault, settings]
+                properties:
+                  vault: {$ref: '#/components/schemas/Vault'}
+                  settings: {$ref: '#/components/schemas/VaultSettings'}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/vaults/{id}/settings:
+    parameters:
+    - name: id
+      in: path
+      description: Resource identifier in this path.
+      schema: {type: string}
+      required: true
+    patch:
+      operationId: updateVaultSettings
+      tags: [Vaults]
+      summary: Update vault settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/VaultSettingsPatch'}
+      responses:
+        '200':
+          description: Update vault settings
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [settings]
+                properties:
+                  settings: {$ref: '#/components/schemas/VaultSettings'}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/vaults/{id}/concepts:
+    parameters:
+    - name: id
+      in: path
+      description: Resource identifier in this path.
+      schema: {type: string}
+      required: true
+    get:
+      operationId: listConcepts
+      tags: [Vaults]
+      summary: List concept library entries
+      parameters:
+      - name: limit
+        in: query
+        description: Maximum items returned.
+        schema: {type: integer}
+      - name: cursor
+        in: query
+        description: Cursor from the previous response.
+        schema: {type: string}
+      responses:
+        '200':
+          description: List concept library entries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [concepts, next_cursor]
+                properties:
+                  concepts: {type: array, items: {$ref: '#/components/schemas/LibraryConcept'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/vaults/{id}/notes:
+    parameters:
+    - name: id
+      in: path
+      description: Resource identifier in this path.
+      schema: {type: string}
+      required: true
+    get:
+      operationId: listNotes
+      tags: [Notes]
+      summary: List notes in a vault
+      parameters:
+      - name: limit
+        in: query
+        description: Maximum items returned.
+        schema: {type: integer}
+      - name: cursor
+        in: query
+        description: Cursor from the previous response.
+        schema: {type: string}
+      - name: lifecycle
+        in: query
+        description: Note status filter.
+        schema: {type: string, enum: [active, archived, excluded, all]}
+      responses:
+        '200':
+          description: List notes in a vault
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [notes, cursor]
+                properties:
+                  notes: {type: [array, 'null'], items: {$ref: '#/components/schemas/Note'}}
+                  cursor: {type: string}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/notes/{id}/content:
+    parameters:
+    - name: id
+      in: path
+      description: Resource identifier in this path.
+      schema: {type: string}
+      required: true
+    get:
+      operationId: readNoteContent
+      tags: [Notes]
+      summary: Read the latest note revision
+      responses:
+        '200':
+          description: Read the latest note revision
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NoteContent'}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/notes/{id}:
+    parameters:
+    - name: id
+      in: path
+      description: Resource identifier in this path.
+      schema: {type: string}
+      required: true
+    patch:
+      operationId: updateNote
+      tags: [Notes]
+      summary: Update note enrollment and lifecycle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NotePatch'}
+      responses:
+        '200':
+          description: Update note enrollment and lifecycle
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Note'}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/notes/{id}/extraction/retry:
+    parameters:
+    - name: id
+      in: path
+      description: Resource identifier in this path.
+      schema: {type: string}
+      required: true
+    post:
+      operationId: retryExtraction
+      tags: [Notes]
+      summary: Retry failed concept extraction
+      responses:
+        '202':
+          description: Retry failed concept extraction
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [extraction_state]
+                properties:
+                  extraction_state: {type: string, enum: [pending]}
+        '409':
+          description: The current extraction has not failed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/vaults/{id}/practice/pending:
+    parameters:
+    - name: id
+      in: path
+      description: Resource identifier in this path.
+      schema: {type: string}
+      required: true
+    get:
+      operationId: readPendingAttempt
+      tags: [Practice]
+      summary: Read the pending practice attempt
+      description: The response has done set to true when there is no pending attempt.
+      responses:
+        '200':
+          description: Read the pending practice attempt
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PracticeItem'}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/vaults/{id}/practice/acquire:
+    parameters:
+    - name: id
+      in: path
+      description: Resource identifier in this path.
+      schema: {type: string}
+      required: true
+    post:
+      operationId: acquirePracticeItem
+      tags: [Practice]
+      summary: Acquire a practice question
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note_ids: {type: array, items: {type: string}, maxItems: 100}
+      responses:
+        '200':
+          description: Acquire a practice question
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PracticeItem'}
+        '409':
+          description: An unresolved attempt belongs to another scope.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PracticeItem'}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/vaults/{id}/practice/{attempt}/skip:
+    parameters:
+    - name: id
+      in: path
+      description: Resource identifier in this path.
+      schema: {type: string}
+      required: true
+    - name: attempt
+      in: path
+      description: Practice attempt identifier.
+      schema: {type: string}
+      required: true
+    post:
+      operationId: skipPracticeItem
+      tags: [Practice]
+      summary: Skip an unsubmitted attempt
+      responses:
+        '200':
+          description: Skip an unsubmitted attempt
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: {type: string, enum: [skipped]}
+        '409':
+          description: Attempt state changed or the recording is still pending.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/vaults/{id}/practice/summary:
+    parameters:
+    - name: id
+      in: path
+      description: Resource identifier in this path.
+      schema: {type: string}
+      required: true
+    get:
+      operationId: readPracticeSummary
+      tags: [Practice]
+      summary: Read practice queue totals
+      responses:
+        '200':
+          description: Read practice queue totals
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QueueLimits'}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/vaults/{id}/practice/history:
+    parameters:
+    - name: id
+      in: path
+      description: Resource identifier in this path.
+      schema: {type: string}
+      required: true
+    get:
+      operationId: readPracticeHistory
+      tags: [Practice]
+      summary: List practice reviews
+      parameters:
+      - name: limit
+        in: query
+        description: Maximum items returned.
+        schema: {type: integer}
+      - name: since
+        in: query
+        description: Inclusive start in Unix milliseconds.
+        schema: {type: integer, format: int64}
+      - name: until
+        in: query
+        description: End in Unix milliseconds.
+        schema: {type: integer, format: int64}
+      responses:
+        '200':
+          description: List practice reviews
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reviews]
+                properties:
+                  reviews: {type: [array, 'null'], items: {$ref: '#/components/schemas/PracticeHistoryEntry'}}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/vaults/{id}/analytics:
+    parameters:
+    - name: id
+      in: path
+      description: Resource identifier in this path.
+      schema: {type: string}
+      required: true
+    get:
+      operationId: readVaultAnalytics
+      tags: [Practice]
+      summary: Read practice and retention analytics
+      responses:
+        '200':
+          description: Read practice and retention analytics
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VaultAnalytics'}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/attempts/{id}/recording:
+    parameters:
+    - name: id
+      in: path
+      description: Resource identifier in this path.
+      schema: {type: string}
+      required: true
+    post:
+      operationId: authorizeRecording
+      tags: [Practice]
+      summary: Authorize a direct recording upload
+      description: PUT the recording bytes to the returned URL with If-None-Match set to *, then confirm the returned
+        key. Use the Reka bearer only for the Reka API.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RecordingRequest'}
+      responses:
+        '200':
+          description: Authorize a direct recording upload
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UploadGrant'}
+        '409':
+          description: Attempt state changed or the recording is still pending.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '429':
+          description: The outstanding upload limit was reached.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/attempts/{id}/recording/confirm:
+    parameters:
+    - name: id
+      in: path
+      description: Resource identifier in this path.
+      schema: {type: string}
+      required: true
+    post:
+      operationId: confirmRecording
+      tags: [Practice]
+      summary: Confirm a recording and queue transcription
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key]
+              properties:
+                key: {type: string}
+      responses:
+        '202':
+          description: Confirm a recording and queue transcription
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AudioSubmitResult'}
+        '409':
+          description: Attempt state changed or the recording is still pending.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/attempts/{id}/recording/retry:
+    parameters:
+    - name: id
+      in: path
+      description: Resource identifier in this path.
+      schema: {type: string}
+      required: true
+    post:
+      operationId: retryRecording
+      tags: [Practice]
+      summary: Reset a failed recording for a new take
+      responses:
+        '204':
+          description: Reset a failed recording for a new take
+        '409':
+          description: Attempt state changed or the recording is still pending.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/attempts/{id}/status:
+    parameters:
+    - name: id
+      in: path
+      description: Resource identifier in this path.
+      schema: {type: string}
+      required: true
+    get:
+      operationId: readAttemptStatus
+      tags: [Practice]
+      summary: Read the attempt processing state
+      parameters:
+      - name: wait
+        in: query
+        description: Pass 0 to return immediately instead of waiting for a state change.
+        schema: {type: string, enum: ['0']}
+      responses:
+        '200':
+          description: Read the attempt processing state
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttemptStatus'}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/attempts/{id}/evaluation:
+    parameters:
+    - name: id
+      in: path
+      description: Resource identifier in this path.
+      schema: {type: string}
+      required: true
+    get:
+      operationId: readEvaluation
+      tags: [Practice]
+      summary: Read feedback and review details
+      responses:
+        '200':
+          description: Read feedback and review details
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EvaluationDetails'}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/evaluations/{id}/flag:
+    parameters:
+    - name: id
+      in: path
+      description: Resource identifier in this path.
+      schema: {type: string}
+      required: true
+    post:
+      operationId: flagEvaluation
+      tags: [Practice]
+      summary: Flag an evaluation for review
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: {type: string}
+                note: {type: string}
+      responses:
+        '201':
+          description: Flag an evaluation for review
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, flag_id]
+                properties:
+                  status: {type: string, enum: [flagged]}
+                  flag_id: {type: string}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/me/speech-settings:
+    get:
+      operationId: readSpeechSettings
+      tags: [Speech]
+      summary: Read the selected speaking voice
+      responses:
+        '200':
+          description: Read the selected speaking voice
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SpeechSettings'}
+        default: {$ref: '#/components/responses/Failure'}
+    patch:
+      operationId: updateSpeechSettings
+      tags: [Speech]
+      summary: Select a speaking voice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SpeechSettings'}
+      responses:
+        '200':
+          description: Select a speaking voice
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SpeechSettings'}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/speech/previews/{version}/{voice}:
+    parameters:
+    - name: version
+      in: path
+      description: Voice preview model version.
+      schema: {type: string, enum: [english_2026-10]}
+      required: true
+    - name: voice
+      in: path
+      description: Voice identifier.
+      schema: {type: string, enum: [alba, mary, vera, anna, marius, charles]}
+      required: true
+    get:
+      operationId: previewVoice
+      tags: [Speech]
+      summary: Download a voice preview
+      responses:
+        '200':
+          description: Download a voice preview
+          content:
+            audio/wav:
+              schema: {type: string, format: binary}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/attempts/{id}/speech:
+    parameters:
+    - name: id
+      in: path
+      description: Resource identifier in this path.
+      schema: {type: string}
+      required: true
+    get:
+      operationId: readSpeechRevision
+      tags: [Speech]
+      summary: Read the cached speech revision
+      parameters:
+      - name: kind
+        in: query
+        description: Question or feedback to synthesize.
+        schema: {type: string, enum: [question, feedback]}
+        required: true
+      responses:
+        '200':
+          description: Read the cached speech revision
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revision]
+                properties:
+                  revision: {type: string}
+        default: {$ref: '#/components/responses/Failure'}
+    post:
+      operationId: streamSpeech
+      tags: [Speech]
+      summary: Stream synthesized speech
+      description: '[Streaming protocol](streaming.md) describes framing and completion.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SpeechRequest'}
+      responses:
+        '200':
+          description: Stream synthesized speech
+          content:
+            application/x-ndjson:
+              schema: {type: string}
+        '429':
+          description: The speech engine is busy or rate limited.
+          headers:
+            Retry-After:
+              schema: {type: integer}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/ai/requests:
+    get:
+      operationId: listUnknownAIRequests
+      tags: [AI]
+      summary: List AI requests with an unknown outcome
+      responses:
+        '200':
+          description: List AI requests with an unknown outcome
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [requests]
+                properties:
+                  requests: {type: [array, 'null'], items: {$ref: '#/components/schemas/PendingRequest'}}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/ai/requests/{id}/recover:
+    parameters:
+    - name: id
+      in: path
+      description: Resource identifier in this path.
+      schema: {type: string}
+      required: true
+    post:
+      operationId: recoverAIRequest
+      tags: [AI]
+      summary: Acknowledge possible duplicate usage and retry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accept_duplicate_usage]
+              properties:
+                accept_duplicate_usage: {type: boolean, const: true}
+      responses:
+        '200':
+          description: Acknowledge possible duplicate usage and retry
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [recovered]
+                properties:
+                  recovered: {type: boolean}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/ai/connection:
+    get:
+      operationId: readAIConnection
+      tags: [AI]
+      summary: Read the connected provider and model settings
+      responses:
+        '200':
+          description: Read the connected provider and model settings
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Connection'}
+        default: {$ref: '#/components/responses/Failure'}
+    delete:
+      operationId: disconnectAI
+      tags: [AI]
+      summary: Disconnect the subscription
+      responses:
+        '200':
+          description: Disconnect the subscription
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [disconnected]
+                properties:
+                  disconnected: {type: boolean}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/ai/provider:
+    put:
+      operationId: saveAIProvider
+      tags: [AI]
+      summary: Select or configure the learning provider
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProviderInput'}
+      responses:
+        '200':
+          description: Select or configure the learning provider
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProviderStatus'}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/ai/provider/key:
+    delete:
+      operationId: removeAIProviderKey
+      tags: [AI]
+      summary: Remove an API key and select the subscription provider
+      responses:
+        '200':
+          description: Remove an API key and select the subscription provider
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProviderStatus'}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/ai/connection/start:
+    post:
+      operationId: beginAIConnection
+      tags: [AI]
+      summary: Start a subscription connection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone_host_id]
+              properties:
+                phone_host_id: {type: string}
+      responses:
+        '200':
+          description: Start a subscription connection
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImportStart'}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/ai/connection/import:
+    post:
+      operationId: importAIConnection
+      tags: [AI]
+      summary: Import and validate subscription credentials
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, credentials]
+              properties:
+                id: {type: string}
+                credentials: {$ref: '#/components/schemas/Credentials'}
+      responses:
+        '200':
+          description: Import and validate subscription credentials
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [connected]
+                properties:
+                  connected: {type: boolean}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/ai/connection/check:
+    post:
+      operationId: verifyAIConnection
+      tags: [AI]
+      summary: Verify the subscription connection
+      responses:
+        '200':
+          description: Verify the subscription connection
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [verified]
+                properties:
+                  verified: {type: boolean}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/ai/models:
+    get:
+      operationId: listAIModels
+      tags: [AI]
+      summary: List available models and capabilities
+      responses:
+        '200':
+          description: List available models and capabilities
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [models]
+                properties:
+                  models: {type: [array, 'null'], items: {$ref: '#/components/schemas/Model'}}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/ai/settings/{task}:
+    parameters:
+    - name: task
+      in: path
+      description: AI task whose model settings are being changed.
+      schema: {type: string, enum: [study, question, judge, chat]}
+      required: true
+    patch:
+      operationId: updateAISetting
+      tags: [AI]
+      summary: Set the model and reasoning level for a task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Setting'}
+      responses:
+        '200':
+          description: Set the model and reasoning level for a task
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Setting'}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/ai/preflight:
+    post:
+      operationId: preflightAI
+      tags: [AI]
+      summary: Measure the token budget for a note
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, content]
+              properties:
+                title: {type: string}
+                content: {type: string}
+      responses:
+        '200':
+          description: Measure the token budget for a note
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Preflight'}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/chats:
+    get:
+      operationId: listChats
+      tags: [Tutor]
+      summary: List tutor conversations
+      responses:
+        '200':
+          description: List tutor conversations
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [threads]
+                properties:
+                  threads: {type: [array, 'null'], items: {$ref: '#/components/schemas/Thread'}}
+        default: {$ref: '#/components/responses/Failure'}
+    post:
+      operationId: createChat
+      tags: [Tutor]
+      summary: Open a concept or evaluation conversation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                concept_id: {type: string}
+                evaluation_id: {type: string}
+      responses:
+        '200':
+          description: Open a concept or evaluation conversation
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Thread'}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/chats/{id}:
+    parameters:
+    - name: id
+      in: path
+      description: Resource identifier in this path.
+      schema: {type: string}
+      required: true
+    get:
+      operationId: readChat
+      tags: [Tutor]
+      summary: Read a conversation and messages
+      responses:
+        '200':
+          description: Read a conversation and messages
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [thread, messages]
+                properties:
+                  thread: {$ref: '#/components/schemas/Thread'}
+                  messages: {type: [array, 'null'], items: {$ref: '#/components/schemas/ChatMessage'}}
+        default: {$ref: '#/components/responses/Failure'}
+    delete:
+      operationId: deleteChat
+      tags: [Tutor]
+      summary: Delete a conversation
+      responses:
+        '200':
+          description: Delete a conversation
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deleted]
+                properties:
+                  deleted: {type: boolean}
+        default: {$ref: '#/components/responses/Failure'}
+  /api/v1/chats/{id}/messages:
+    parameters:
+    - name: id
+      in: path
+      description: Resource identifier in this path.
+      schema: {type: string}
+      required: true
+    post:
+      operationId: streamChat
+      tags: [Tutor]
+      summary: Send a message and stream the tutor's reply
+      description: '[Streaming protocol](streaming.md) describes framing and completion.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChatInput'}
+      responses:
+        '200':
+          description: Send a message and stream the tutor's reply
+          content:
+            text/event-stream:
+              schema: {type: string}
+        default: {$ref: '#/components/responses/Failure'}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: A Reka API token or session token.
+  responses:
+    Failure:
+      description: The request failed. JSON endpoints return an error message or code.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+        text/plain:
+          schema: {type: string}
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: {type: string}
+    Health:
+      type: object
+      required: [status, server_id, version, host, uptime_sec, time]
+      properties:
+        status: {type: string}
+        server_id: {type: string}
+        version: {type: string}
+        host: {type: string}
+        uptime_sec: {type: integer, format: int64}
+        time: {type: integer, format: int64}
+    User:
+      type: object
+      required: [id, google_id, email, name, avatar_url, created_at, updated_at]
+      properties:
+        id: {type: string}
+        google_id: {type: string}
+        email: {type: string}
+        name: {type: string}
+        avatar_url: {type: string}
+        created_at: {type: integer, format: int64}
+        updated_at: {type: integer, format: int64}
+    AuthToken:
+      type: object
+      required: [id, user_id, name, token_prefix, created_at]
+      properties:
+        id: {type: string}
+        user_id: {type: string}
+        name: {type: string}
+        token_prefix: {type: string}
+        created_at: {type: integer, format: int64}
+        expires_at: {type: integer, format: int64}
+        last_used_at: {type: integer, format: int64}
+        revoked_at: {type: integer, format: int64}
+    NativeExchange:
+      type: object
+      required: [client_id, redirect_uri, code, verifier]
+      properties:
+        client_id: {type: string}
+        redirect_uri: {type: string, format: uri}
+        code: {type: string}
+        verifier: {type: string}
+    NativeSession:
+      type: object
+      required: [token, user, expires_in]
+      properties:
+        token: {type: string}
+        user: {$ref: '#/components/schemas/User'}
+        expires_in: {type: integer}
+    Vault:
+      type: object
+      required: [id, name, created_at]
+      properties:
+        id: {type: string}
+        user_id: {type: string}
+        name: {type: string}
+        created_at: {type: integer, format: int64}
+    VaultSettings:
+      type: object
+      required: [vault_id, desired_retention, new_concepts_per_day, new_every_n_reviews, concept_cooldown_min, relearn_delay_min,
+        max_interval_days, allow_practice_ahead, day_start_hour, timezone, language, default_feedback_mode, fsrs_version,
+        fsrs_params, extra]
+      properties:
+        vault_id: {type: string}
+        desired_retention: {type: number}
+        new_concepts_per_day: {type: integer}
+        new_every_n_reviews: {type: integer}
+        concept_cooldown_min: {type: integer}
+        relearn_delay_min: {type: integer}
+        max_interval_days: {type: integer}
+        allow_practice_ahead: {type: boolean}
+        day_start_hour: {type: integer}
+        timezone: {type: string}
+        language: {type: string}
+        default_feedback_mode: {type: string}
+        fsrs_version: {type: string}
+        fsrs_params: {type: string}
+        extra: {type: string}
+    VaultSettingsPatch:
+      type: object
+      properties:
+        desired_retention: {type: number}
+        new_concepts_per_day: {type: integer}
+        new_every_n_reviews: {type: integer}
+        concept_cooldown_min: {type: integer}
+        relearn_delay_min: {type: integer}
+        max_interval_days: {type: integer}
+        allow_practice_ahead: {type: boolean}
+        day_start_hour: {type: integer}
+        timezone: {type: string}
+        language: {type: string}
+        default_feedback_mode: {type: string}
+        fsrs_version: {type: string}
+        fsrs_params: {type: string}
+        extra: {type: string}
+    Note:
+      type: object
+      required: [id, vault_id, path, title, lifecycle, enrolled, knowledge_state, importance, marked_for_review_at,
+        current_revision_id, last_seen_at, updated_at, archived_at]
+      properties:
+        id: {type: string}
+        vault_id: {type: string}
+        path: {type: string}
+        title: {type: string}
+        lifecycle: {type: string}
+        enrolled: {type: boolean}
+        knowledge_state: {type: string}
+        importance: {type: string}
+        marked_for_review_at: {type: [integer, 'null'], format: int64}
+        current_revision_id: {type: [string, 'null']}
+        last_seen_at: {type: integer, format: int64}
+        updated_at: {type: integer, format: int64}
+        archived_at: {type: [integer, 'null'], format: int64}
+        processing_progress: {type: string}
+        extraction_state: {type: string}
+    NotePatch:
+      type: object
+      properties:
+        importance: {type: string}
+        enrolled: {type: boolean}
+        marked_for_review: {type: boolean}
+        lifecycle: {type: string}
+    NoteContent:
+      type: object
+      required: [note_id, revision_id, content, word_count, extraction_state, updated_at]
+      properties:
+        note_id: {type: string}
+        revision_id: {type: string}
+        content: {type: string}
+        word_count: {type: integer}
+        extraction_state: {type: string}
+        updated_at: {type: integer, format: int64}
+    LibraryConcept:
+      type: object
+      required: [id, note_id, note_title, note_path, title, statement, kind, importance, version_id, source_revision_id,
+        position, key_terms, anchors, missing_prerequisites, mastered, schedule]
+      properties:
+        id: {type: string}
+        note_id: {type: string}
+        note_title: {type: string}
+        note_path: {type: string}
+        title: {type: string}
+        statement: {type: string}
+        kind: {type: string}
+        importance: {type: string}
+        version_id: {type: string}
+        source_revision_id: {type: string}
+        position: {type: integer}
+        key_terms: {type: array, items: {}}
+        anchors: {type: array, items: {}}
+        missing_prerequisites: {type: [array, 'null'], items: {type: string}}
+        generation_metadata: {}
+        mastered: {type: boolean}
+        schedule: {$ref: '#/components/schemas/ConceptSchedule'}
+    ConceptSchedule:
+      type: object
+      required: [concept_id, stability, difficulty, due_at, last_reviewed_at, reps, lapses, state, active_misconception,
+        misconception_clear_streak, updated_at]
+      properties:
+        concept_id: {type: string}
+        stability: {type: number}
+        difficulty: {type: number}
+        due_at: {type: integer, format: int64}
+        last_reviewed_at: {type: [integer, 'null'], format: int64}
+        reps: {type: integer}
+        lapses: {type: integer}
+        state: {type: string}
+        active_misconception: {type: boolean}
+        misconception_clear_streak: {type: integer}
+        updated_at: {type: integer, format: int64}
+    PracticeItem:
+      type: object
+      required: [done, limits]
+      properties:
+        note_id: {type: string}
+        done: {type: boolean}
+        scope_conflict: {type: boolean}
+        attempt_id: {type: string}
+        concept_id: {type: string}
+        question_version_id: {type: string}
+        question_text: {type: string}
+        concept_title: {type: string}
+        note_title: {type: string}
+        est_answer_seconds: {type: integer}
+        feedback_mode: {type: string}
+        limits: {$ref: '#/components/schemas/QueueLimits'}
+    QueueLimits:
+      type: object
+      required: [due_count, misconception_count, new_count, total_available, cooldown_count, reviewed_today]
+      properties:
+        due_count: {type: integer}
+        misconception_count: {type: integer}
+        new_count: {type: integer}
+        total_available: {type: integer}
+        cooldown_count: {type: integer}
+        reviewed_today: {type: integer}
+        next_due_at: {type: integer, format: int64}
+    PracticeHistoryEntry:
+      type: object
+      required: [review_log_id, concept_id, concept_title, note_id, note_title, question_text, qtype, rating, state_before,
+        stability_after, interval_days, reviewed_at]
+      properties:
+        review_log_id: {type: string}
+        attempt_id: {type: string}
+        concept_id: {type: string}
+        concept_title: {type: string}
+        note_id: {type: string}
+        note_title: {type: string}
+        question_text: {type: string}
+        qtype: {type: string}
+        rating: {type: integer}
+        state_before: {type: string}
+        stability_after: {type: number}
+        interval_days: {type: number}
+        reviewed_at: {type: integer, format: int64}
+    VaultAnalytics:
+      type: object
+      required: [vault_id, total_reviews, passed_reviews, retention_rate, reviews_today, streak_days, avg_stability_days,
+        volatile_count, consolidating_count, crystallized_count, misconceptions_count, forecast_7d, top_struggling_concepts]
+      properties:
+        vault_id: {type: string}
+        total_reviews: {type: integer}
+        passed_reviews: {type: integer}
+        retention_rate: {type: number}
+        reviews_today: {type: integer}
+        streak_days: {type: integer}
+        avg_stability_days: {type: number}
+        volatile_count: {type: integer}
+        consolidating_count: {type: integer}
+        crystallized_count: {type: integer}
+        misconceptions_count: {type: integer}
+        forecast_7d: {type: [array, 'null'], items: {$ref: '#/components/schemas/DailyForecast'}}
+        top_struggling_concepts: {type: [array, 'null'], items: {$ref: '#/components/schemas/StrugglingConcept'}}
+    DailyForecast:
+      type: object
+      required: [date, due_count]
+      properties:
+        date: {type: string}
+        due_count: {type: integer}
+    StrugglingConcept:
+      type: object
+      required: [concept_id, concept_title, note_title, lapses, stability]
+      properties:
+        concept_id: {type: string}
+        concept_title: {type: string}
+        note_title: {type: string}
+        lapses: {type: integer}
+        stability: {type: number}
+    RecordingRequest:
+      type: object
+      required: [size, sha256]
+      properties:
+        size: {type: integer, minimum: 1, maximum: 33554432}
+        sha256: {type: string, pattern: '^[A-Fa-f0-9]{64}$'}
+    UploadGrant:
+      type: object
+      required: [key, url]
+      properties:
+        key: {type: string}
+        url: {type: string, format: uri}
+    AudioSubmitResult:
+      type: object
+      required: [attempt_id, pipeline_state, status]
+      properties:
+        attempt_id: {type: string}
+        pipeline_state: {type: string}
+        status: {type: string}
+    AttemptStatus:
+      type: object
+      required: [status]
+      properties:
+        pipeline_state: {type: string}
+        transcript: {type: string}
+        status: {type: string}
+        can_rerecord: {type: boolean}
+        blocked_reason: {type: string}
+        evaluation_id: {type: string}
+        overall: {type: string}
+        rating: {type: integer}
+    Evaluation:
+      type: object
+      required: [id, attempt_id, version, is_current, overall, coverage, rating, rating_source, contradiction_kind,
+        misconception_tags, explanation, detail, needs_review, created_at]
+      properties:
+        generation_metadata: {type: string}
+        id: {type: string}
+        attempt_id: {type: string}
+        version: {type: integer}
+        is_current: {type: boolean}
+        overall: {type: string}
+        coverage: {type: number}
+        rating: {type: integer}
+        rating_source: {type: string}
+        contradiction_kind: {type: string}
+        misconception_tags: {type: string}
+        explanation: {type: string}
+        feedback_spoken: {type: string}
+        detail: {type: string}
+        needs_review: {type: boolean}
+        needs_review_reason: {type: string}
+        model: {type: string}
+        prompt_version: {type: string}
+        usage: {type: string}
+        created_at: {type: integer, format: int64}
+    EvaluationDetails:
+      allOf:
+      - {$ref: '#/components/schemas/Evaluation'}
+      - type: object
+        required: [transcript, source_path, rubric]
+        properties:
+          transcript: {type: string}
+          source_path: {type: string}
+          rubric: {type: array, items: {type: object}}
+          review: {$ref: '#/components/schemas/ReviewLog'}
+    ReviewLog:
+      type: object
+      required: [id, concept_id, rating, source, reviewed_at, elapsed_days, state_before, stability_before, difficulty_before,
+        stability_after, difficulty_after, interval_days, params_version]
+      properties:
+        id: {type: string}
+        concept_id: {type: string}
+        attempt_id: {type: string}
+        rating: {type: integer}
+        source: {type: string}
+        reviewed_at: {type: integer, format: int64}
+        elapsed_days: {type: number}
+        state_before: {type: string}
+        stability_before: {type: number}
+        difficulty_before: {type: number}
+        retrievability: {type: number}
+        stability_after: {type: number}
+        difficulty_after: {type: number}
+        interval_days: {type: number}
+        params_version: {type: string}
+        voided_at: {type: integer, format: int64}
+    SpeechSettings:
+      type: object
+      required: [voice_id]
+      properties:
+        voice_id: {type: string, enum: [alba, mary, vera, anna, marius, charles]}
+    SpeechRequest:
+      type: object
+      required: [kind]
+      properties:
+        kind: {type: string, enum: [question, feedback]}
+    Setting:
+      type: object
+      required: [model, reasoning]
+      properties:
+        model: {type: string}
+        reasoning: {type: string}
+    ProviderStatus:
+      type: object
+      required: [mode]
+      properties:
+        mode: {type: string}
+        provider: {type: string}
+        model: {type: string}
+    ProviderInput:
+      type: object
+      required: [mode]
+      properties:
+        mode: {type: string, enum: [chatgpt_subscription, custom_api_key]}
+        provider: {type: string}
+        model: {type: string}
+        api_key: {type: string, writeOnly: true}
+    Connection:
+      type: object
+      required: [connected, status, settings, provider]
+      properties:
+        connected: {type: boolean}
+        client_id: {type: string}
+        email: {type: string}
+        status: {type: string}
+        settings: {type: object, additionalProperties: {$ref: '#/components/schemas/Setting'}}
+        provider: {$ref: '#/components/schemas/ProviderStatus'}
+    ImportStart:
+      type: object
+      required: [id, nonce, client_id, phone_host_id, expires_at]
+      properties:
+        id: {type: string}
+        nonce: {type: string}
+        client_id: {type: string}
+        phone_host_id: {type: string}
+        expires_at: {type: integer, format: int64}
+    Credentials:
+      type: object
+      required: [client_id, access_token, refresh_token, id_token, scope, expires_in]
+      properties:
+        client_id: {type: string}
+        access_token: {type: string}
+        refresh_token: {type: string}
+        id_token: {type: string}
+        scope: {type: string}
+        expires_in: {type: integer, format: int64}
+    Model:
+      type: object
+      required: [slug, display_name, visibility, supported]
+      properties:
+        slug: {type: string}
+        display_name: {type: string}
+        visibility: {type: string}
+        context_window: {type: integer}
+        max_output_tokens: {type: integer}
+        capabilities: {$ref: '#/components/schemas/ModelProfile'}
+        supported: {type: boolean}
+    ModelProfile:
+      type: object
+      required: [context_tokens, max_output_tokens, tokenizer, reasoning_levels, profile_version]
+      properties:
+        context_tokens: {type: integer}
+        max_output_tokens: {type: integer}
+        tokenizer: {type: string}
+        reasoning_levels: {type: [array, 'null'], items: {type: string}}
+        profile_version: {type: string}
+    Preflight:
+      type: object
+      required: [content_tokens, request_tokens, context_tokens, output_reserve, safety_margin, measurement_method,
+        model, allowed]
+      properties:
+        content_tokens: {type: integer}
+        request_tokens: {type: integer}
+        context_tokens: {type: integer}
+        output_reserve: {type: integer}
+        safety_margin: {type: integer}
+        measurement_method: {type: string}
+        model: {type: string}
+        allowed: {type: boolean}
+        rejection_reason: {type: string}
+    PendingRequest:
+      type: object
+      required: [id, model, created_at, recover_after]
+      properties:
+        id: {type: string}
+        model: {type: string}
+        created_at: {type: integer, format: int64}
+        recover_after: {type: integer, format: int64}
+    Thread:
+      type: object
+      required: [id, created_at, expires_at]
+      properties:
+        id: {type: string}
+        concept_id: {type: string}
+        evaluation_id: {type: string}
+        created_at: {type: integer, format: int64}
+        expires_at: {type: integer, format: int64}
+    ChatMessage:
+      type: object
+      required: [id, role, content, created_at]
+      properties:
+        id: {type: string}
+        role: {type: string}
+        content: {type: string}
+        created_at: {type: integer, format: int64}
+    ChatInput:
+      type: object
+      required: [id, content]
+      properties:
+        id: {type: string}
+        content: {type: string}
