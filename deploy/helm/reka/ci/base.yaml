@@ -1,0 +1,35 @@
+hostname: reka.example.com
+tunnelId: 00000000-0000-0000-0000-000000000000
+images:
+  api: ghcr.io/example/reka-api@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  learning: ghcr.io/example/reka-learning@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  transcribe: ghcr.io/example/reka-transcribe@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+recordings:
+  endpoint: https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com
+  bucket: fixture-recordings
+secrets:
+  recordings:
+    writer: {accessKeyId: test-writer, secretAccessKey: test-writer-secret}
+    reader: {accessKeyId: test-reader, secretAccessKey: test-reader-secret}
+  couchdbPassword: fixture-only-0123456789abcdef0123456789abcdef
+  databasePassword: test-password-test-password-test-password
+  chatGPTCredentialKey: AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=
+  backup:
+    resticRepository: s3:https://example.r2.cloudflarestorage.com/bucket/reka
+    resticPassword: test-restic-password
+    accessKeyId: test
+    secretAccessKey: test
+  tunnelCredentials:
+    AccountTag: test
+    TunnelID: 00000000-0000-0000-0000-000000000000
+    TunnelSecret: test
+  telemetryCloudAuthorization: Basic dGVzdA==
+  workersAIAccounts:
+    - name: primary
+      accountId: 0123456789abcdef0123456789abcdef
+      apiToken: test-token
+    - name: secondary
+      accountId: fedcba9876543210fedcba9876543210
+      apiToken: test-token
+      weight: 2
+      dailyNeuronLimit: 100000

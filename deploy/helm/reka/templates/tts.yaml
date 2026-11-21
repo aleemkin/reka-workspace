@@ -1,0 +1,84 @@
+{{- if .Values.images.tts }}
+{{- if not .Values.networkPolicies.enabled }}
+{{- fail "images.tts requires networkPolicies.enabled" }}
+{{- end }}
+{{- $c := dict "root" . "component" "tts" -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reka-tts
+  labels: {{- include "reka.labels" $c | nindent 4 }}
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: {{- include "reka.selector" $c | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "reka.labels" $c | nindent 8 }}
+    spec:
+      {{- include "reka.podDefaults" $c | nindent 6 }}
+      containers:
+        - name: tts
+          image: {{ .Values.images.tts | quote }}
+          env:
+            {{- include "reka.processEnv" $c | nindent 12 }}
+            {{- include "reka.telemetryEnv" . | nindent 12 }}
+          ports: [{ name: speech, containerPort: 9092 }]
+          resources:
+            requests: { cpu: 25m, memory: 800Mi }
+            limits: { memory: 1152Mi }
+          {{- include "reka.containerSecurity" $c | nindent 10 }}
+          startupProbe:
+            httpGet: { path: /health, port: speech }
+            periodSeconds: 2
+            failureThreshold: 45
+          readinessProbe:
+            httpGet: { path: /health, port: speech }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: speech }
+            periodSeconds: 15
+          volumeMounts:
+            - { name: cache, mountPath: /tmp }
+      volumes:
+        - name: cache
+          emptyDir: { medium: Memory, sizeLimit: 64Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: reka-tts
+  labels: {{- include "reka.labels" $c | nindent 4 }}
+spec:
+  selector: {{- include "reka.selector" $c | nindent 4 }}
+  ports: [{ name: speech, port: 9092, targetPort: speech }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: reka-tts
+spec:
+  podSelector:
+    matchLabels: {{- include "reka.selector" $c | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {{- include "reka.selector" (dict "root" . "component" "api") | nindent 14 }}
+      ports: [{ protocol: TCP, port: 9092 }]
+  {{- if eq .Values.observability.mode "cloud" }}
+  egress:
+    - to:
+        - {{- include "reka.peer" "telemetry" | nindent 10 }}
+      ports: [{ protocol: TCP, port: 4318 }]
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { k8s-app: kube-dns }
+      ports: [{ protocol: UDP, port: 53 }, { protocol: TCP, port: 53 }]
+  {{- else }}
+  egress: []
+  {{- end }}
+{{- end }}

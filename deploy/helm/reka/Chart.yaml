@@ -1,0 +1,7 @@
+apiVersion: v2
+name: reka
+description: "Reka spoken retrieval practice: gateway, learning, and speech services."
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.29.0-0"

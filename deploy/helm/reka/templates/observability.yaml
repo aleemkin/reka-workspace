@@ -1,0 +1,93 @@
+{{- if eq .Values.observability.mode "cloud" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: reka-telemetry
+data:
+  collector.json: {{ tpl (.Files.Get "files/collector.json") . | quote }}
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: reka-telemetry
+spec:
+  selector:
+    matchLabels: { app.kubernetes.io/name: reka, app.kubernetes.io/component: telemetry }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: reka, app.kubernetes.io/component: telemetry }
+      annotations:
+        checksum/config: {{ tpl (.Files.Get "files/collector.json") . | sha256sum }}
+    spec:
+      {{- include "reka.nodePlacement" (dict "root" . "component" "telemetry") | nindent 6 }}
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile: { type: RuntimeDefault }
+        fsGroup: 10001
+      containers:
+        - name: collector
+          image: {{ .Values.observability.images.collector }}
+          args: ["--config=/etc/otel/collector.json"]
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 224Mi }
+          env:
+            - name: OTEL_CLOUD_AUTHORIZATION
+              valueFrom: { secretKeyRef: { name: reka-telemetry-cloud, key: authorization } }
+          ports:
+            - { name: otlp, containerPort: 4318 }
+            - { name: health, containerPort: 13133 }
+          readinessProbe: { httpGet: { path: /, port: health } }
+          livenessProbe: { httpGet: { path: /, port: health } }
+          volumeMounts:
+            - { name: config, mountPath: /etc/otel, readOnly: true }
+            - { name: logs, mountPath: /var/log/pods, readOnly: true }
+            - { name: state, mountPath: /var/lib/otelcol }
+      volumes:
+        - name: config
+          configMap: { name: reka-telemetry }
+        - name: logs
+          hostPath: { path: /var/log/pods, type: Directory }
+        - name: state
+          emptyDir: { sizeLimit: 64Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: reka-telemetry
+spec:
+  selector: { app.kubernetes.io/name: reka, app.kubernetes.io/component: telemetry }
+  ports:
+    - { name: otlp, port: 4318, targetPort: 4318 }
+{{- if .Values.networkPolicies.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: reka-telemetry
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/component: telemetry }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - { key: app.kubernetes.io/component, operator: In, values: [api, ingest, learning, transcribe, tts] }
+      ports: [{ protocol: TCP, port: 4318 }]
+    - ports: [{ protocol: TCP, port: 13133 }]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { k8s-app: kube-dns }
+      ports: [{ protocol: UDP, port: 53 }, { protocol: TCP, port: 53 }]
+    - ports: [{ protocol: TCP, port: 443 }]
+{{- end }}
+{{- end }}

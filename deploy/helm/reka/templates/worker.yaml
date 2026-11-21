@@ -1,0 +1,83 @@
+{{- $root := . -}}
+{{- range $component := list "learning" "ingest" "transcribe" }}
+{{- $c := dict "root" $root "component" $component }}
+{{- $learning := eq $component "learning" }}
+{{- $transcribe := eq $component "transcribe" }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reka-{{ $component }}
+  labels: {{- include "reka.labels" $c | nindent 4 }}
+spec:
+  {{- if $learning }}
+  replicas: {{ $root.Values.replicas.learning }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  {{- else }}
+  replicas: 1
+  strategy: { type: Recreate }
+  {{- end }}
+  selector:
+    matchLabels: {{- include "reka.selector" $c | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "reka.labels" $c | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $root.Template.BasePath "/secrets.yaml") $root | sha256sum }}
+        checksum/database: {{ include (print $root.Template.BasePath "/database.yaml") $root | sha256sum }}
+    spec:
+      {{- include "reka.podDefaults" $c | nindent 6 }}
+      terminationGracePeriodSeconds: 360
+      containers:
+        - name: {{ $component }}
+          image: {{ ternary $root.Values.images.transcribe $root.Values.images.learning $transcribe }}
+          {{- if $learning }}
+          args: ["worker"]
+          {{- else if not $transcribe }}
+          args: ["ingest"]
+          {{- end }}
+          env:
+            {{- include "reka.processEnv" $c | nindent 12 }}
+            {{- include "reka.coreEnv" $root | nindent 12 }}
+            - { name: GOMEMLIMIT, value: {{ include "reka.gomemlimit" $c | quote }} }
+            {{- if $learning }}
+            - { name: WORKER_INTERACTIVE, value: {{ $root.Values.core.workers.interactive | quote }} }
+            - { name: WORKER_BACKGROUND, value: {{ $root.Values.core.workers.background | quote }} }
+            {{- else if $transcribe }}
+            - { name: RECORDINGS_ENDPOINT, value: {{ $root.Values.recordings.endpoint | quote }} }
+            - { name: RECORDINGS_BUCKET, value: {{ $root.Values.recordings.bucket | quote }} }
+            - { name: WORKERS_AI_ACCOUNTS_FILE, value: /etc/workers-ai/accounts.json }
+            - { name: WORKERS_AI_SPEECH_MODEL, value: {{ $root.Values.workersAI.models.speech | quote }} }
+            - { name: AUDIO_CONCURRENCY, value: {{ $root.Values.workersAI.speechConcurrency | quote }} }
+            {{- end }}
+            {{- include "reka.telemetryEnv" $root | nindent 12 }}
+          envFrom:
+            - secretRef: { name: reka-database }
+            {{- if $learning }}
+            - secretRef: { name: reka-learning-key }
+            {{- else if $transcribe }}
+            - secretRef: { name: reka-recordings-reader }
+            {{- else }}
+            - secretRef: { name: reka-couchdb-client }
+            {{- end }}
+          {{- include "reka.resources" $c | nindent 10 }}
+          {{- include "reka.containerSecurity" $c | nindent 10 }}
+          {{- include "reka.probes" $c | nindent 10 }}
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            {{- if $transcribe }}
+            - { name: workers-ai, mountPath: /etc/workers-ai, readOnly: true }
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: { medium: Memory, sizeLimit: 32Mi }
+        {{- if $transcribe }}
+        - name: workers-ai
+          secret: { secretName: reka-workers-ai, defaultMode: 0440 }
+        {{- end }}
+{{- if $learning }}
+{{- include "reka.availability" $c }}
+{{- end }}
+{{- end }}
