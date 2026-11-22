@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: reka-downloads
+spec:
+  capacity: { storage: 64Mi }
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  hostPath: { path: /opt/reka/downloads, type: Directory }
+  claimRef: { namespace: reka, name: reka-downloads }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  namespace: reka
+  name: reka-downloads
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: ""
+  volumeName: reka-downloads
+  resources:
+    requests: { storage: 64Mi }

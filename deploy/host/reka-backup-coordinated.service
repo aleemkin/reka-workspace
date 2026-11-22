@@ -1,0 +1,15 @@
+[Unit]
+Description=Encrypted coordinated Reka PostgreSQL and CouchDB backup
+After=k3s.service postgresql.service network-online.target
+Wants=network-online.target
+OnFailure=reka-backup-recover.service
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/usr/bin/python3 /usr/local/lib/reka/backup-coordinated.py
+ExecStopPost=/usr/bin/python3 /usr/local/lib/reka/backup-coordinated.py --recover
+KillMode=control-group
+TimeoutStartSec=1h
+TimeoutStopSec=25min
+Nice=10
