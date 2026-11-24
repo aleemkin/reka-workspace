@@ -1,0 +1,10 @@
+observability:
+  mode: cloud
+  images:
+    collector: docker.io/otel/opentelemetry-collector-contrib@sha256:bda8c1d727effc2f937d2a3470ea3f9ee189b8dd96d2385a2475b0b6f16ec3f8
+  cloud:
+    endpoint: https://otlp.example.com/otlp
+autoscaling:
+  enabled: true
+replicas:
+  api: 2

@@ -1,0 +1,12 @@
+**/.git
+**/.secrets
+**/.generated
+**/.env
+**/.env.*
+**/dist
+**/bin
+**/node_modules
+obsidian
+deploy/helm
+docs
+deploy/host

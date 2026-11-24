@@ -1,0 +1,18 @@
+[Unit]
+Description=Resume Reka workloads after an interrupted backup
+ConditionPathExists=|/var/lib/reka-backup/recovery.json
+ConditionPathExistsGlob=|/var/lib/reka-backup/snapshot-*
+Wants=k3s.service postgresql.service
+After=k3s.service postgresql.service
+Before=reka-backup-coordinated.service
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/usr/bin/python3 /usr/local/lib/reka/backup-coordinated.py --recover
+TimeoutStartSec=25min
+Restart=on-failure
+RestartSec=60s
+
+[Install]
+WantedBy=multi-user.target

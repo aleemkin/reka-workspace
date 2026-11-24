@@ -1,0 +1,98 @@
+nodeName: reka
+
+hostname: reka.example.com
+tunnelId: ""
+
+images:
+  api: ""
+  tts: ""
+  learning: ""
+  transcribe: ""
+  couchdb: docker.io/library/couchdb@sha256:09b52d7ef639c76be25a7e09cfa96f0b5c43716341432af6b9b69296c25d947c
+  cloudflared: cloudflare/cloudflared@sha256:4955524aeaa379e154023d5a027c250f7b35041a2e7e950cf13f144bc9b9c5ba
+
+replicas:
+  api: 1
+  learning: 1
+  cloudflared: 1
+
+autoscaling:
+  enabled: false
+  targetCPUUtilization: 70
+  maxReplicas:
+    api: 3
+    learning: 3
+
+memory:
+  api: { request: 128, limit: 384 }
+  learning: { request: 128, limit: 384 }
+  ingest: { request: 64, limit: 256 }
+  transcribe: { request: 128, limit: 512 }
+
+database:
+  host: 10.10.0.1
+  port: 5432
+  name: reka
+  user: reka
+  maxConnections: 100
+  reservedConnections: 20
+
+couchdb:
+  storage: 10Gi
+  user: reka
+
+core:
+  downloadsClaim: ""
+  databaseConnections: 7
+  workers:
+    interactive: 2
+    background: 1
+  audioPerTenant: 1
+  trustedProxyCIDRs: "10.42.0.0/16,fd42:42::/56"
+  nativeClients:
+    - client_id: obsidian
+      redirect_uris: ["obsidian://reka/auth"]
+
+recordings:
+  endpoint: ""
+  bucket: ""
+
+workersAI:
+  models:
+    speech: "@cf/openai/whisper-large-v3-turbo"
+  speechConcurrency: 2
+
+backup:
+  instanceId: reka-01
+
+health:
+  schedule: "5 * * * *"
+
+networkPolicies:
+  enabled: true
+
+observability:
+  mode: none
+  images:
+    collector: docker.io/otel/opentelemetry-collector-contrib@sha256:bda8c1d727effc2f937d2a3470ea3f9ee189b8dd96d2385a2475b0b6f16ec3f8
+  cloud:
+    endpoint: ""
+
+secrets:
+  couchdbPassword: ""
+  databasePassword: ""
+  google:
+    clientId: ""
+    clientSecret: ""
+  chatGPTCredentialKey: ""
+  backup:
+    resticRepository: ""
+    resticPassword: ""
+    accessKeyId: ""
+    secretAccessKey: ""
+  tunnelCredentials: {}
+  telemetryCloudAuthorization: ""
+  recordings:
+    writer: { accessKeyId: "", secretAccessKey: "" }
+    reader: { accessKeyId: "", secretAccessKey: "" }
+  workersAIAccounts: []

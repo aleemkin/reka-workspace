@@ -1,0 +1,197 @@
+{
+  "receivers": {
+    "otlp": {
+      "protocols": {
+        "http": {
+          "endpoint": "0.0.0.0:4318",
+          "max_request_body_size": 4194304,
+          "read_timeout": "5s",
+          "write_timeout": "5s"
+        }
+      }
+    },
+    "filelog": {
+      "include": [
+        "/var/log/pods/{{ .Release.Namespace }}_reka-api-*/*/*.log",
+        "/var/log/pods/{{ .Release.Namespace }}_reka-learning-*/*/*.log",
+        "/var/log/pods/{{ .Release.Namespace }}_reka-ingest-*/*/*.log",
+        "/var/log/pods/{{ .Release.Namespace }}_reka-transcribe-*/*/*.log"
+      ],
+      "start_at": "end",
+      "include_file_path": true,
+      "max_log_size": "64KiB",
+      "max_concurrent_files": 16,
+      "storage": "file_storage",
+      "operators": [
+        {
+          "type": "container",
+          "id": "container-parser"
+        },
+        {
+          "type": "json_parser",
+          "parse_from": "body",
+          "on_error": "drop"
+        }
+      ]
+    }
+  },
+  "processors": {
+    "memory_limiter": {
+      "check_interval": "1s",
+      "limit_mib": 160,
+      "spike_limit_mib": 32
+    },
+    "batch": {
+      "timeout": "2s",
+      "send_batch_size": 256,
+      "send_batch_max_size": 512
+    },
+    "filter/private_events": {
+      "error_mode": "propagate",
+      "trace_conditions": [
+        {
+          "context": "spanevent",
+          "conditions": [
+            "true"
+          ]
+        }
+      ]
+    },
+    "transform/privacy": {
+      "error_mode": "propagate",
+      "trace_statements": [
+        {
+          "context": "resource",
+          "statements": [
+            "keep_keys(attributes, [\"service.name\", \"service.version\", \"service.instance.id\"])"
+          ]
+        },
+        {
+          "context": "span",
+          "statements": [
+            "keep_keys(attributes, [\"operation\", \"outcome\", \"route\", \"rpc.system\", \"rpc.service\", \"rpc.method\", \"error.type\"])",
+            "set(status.message, \"\")"
+          ]
+        }
+      ],
+      "metric_statements": [
+        {
+          "context": "resource",
+          "statements": [
+            "keep_keys(attributes, [\"service.name\", \"service.version\", \"service.instance.id\"])"
+          ]
+        },
+        {
+          "context": "datapoint",
+          "statements": [
+            "keep_keys(attributes, [\"operation\", \"outcome\", \"route\", \"event\", \"priority\", \"task\", \"state\", \"pool\", \"model\", \"category\", \"reason\", \"error.type\", \"processor\", \"type\", \"name\"])"
+          ]
+        }
+      ],
+      "log_statements": [
+        {
+          "context": "resource",
+          "statements": [
+            "keep_keys(attributes, [\"service.name\", \"service.version\", \"service.instance.id\"])"
+          ]
+        },
+        {
+          "context": "log",
+          "statements": [
+            "keep_keys(attributes, [\"time\", \"level\", \"msg\", \"service\", \"instance_id\", \"trace_id\", \"span_id\", \"job_id\", \"operation_id\", \"invocation_id\", \"error_code\", \"event\", \"operation\", \"outcome\"])",
+            "set(body, attributes)"
+          ]
+        }
+      ]
+    }
+  },
+  "exporters": {
+    "otlphttp/cloud": {
+      "endpoint": "{{ .Values.observability.cloud.endpoint }}",
+      "headers": {
+        "Authorization": "${env:OTEL_CLOUD_AUTHORIZATION}"
+      },
+      "tls": {
+        "min_version": "1.2"
+      },
+      "timeout": "3s",
+      "sending_queue": {
+        "enabled": true,
+        "queue_size": 64,
+        "num_consumers": 2
+      },
+      "retry_on_failure": {
+        "enabled": true,
+        "initial_interval": "1s",
+        "max_interval": "5s",
+        "max_elapsed_time": "30s"
+      }
+    }
+  },
+  "service": {
+    "telemetry": {
+      "logs": {
+        "level": "warn"
+      },
+      "metrics": {
+        "level": "none",
+        "readers": []
+      }
+    },
+    "pipelines": {
+      "traces": {
+        "receivers": [
+          "otlp"
+        ],
+        "processors": [
+          "memory_limiter",
+          "filter/private_events",
+          "transform/privacy",
+          "batch"
+        ],
+        "exporters": [
+          "otlphttp/cloud"
+        ]
+      },
+      "logs": {
+        "receivers": [
+          "filelog"
+        ],
+        "processors": [
+          "memory_limiter",
+          "transform/privacy",
+          "batch"
+        ],
+        "exporters": [
+          "otlphttp/cloud"
+        ]
+      },
+      "metrics": {
+        "receivers": [
+          "otlp"
+        ],
+        "processors": [
+          "memory_limiter",
+          "transform/privacy",
+          "batch"
+        ],
+        "exporters": [
+          "otlphttp/cloud"
+        ]
+      }
+    },
+    "extensions": [
+      "file_storage",
+      "health_check"
+    ]
+  },
+  "extensions": {
+    "file_storage": {
+      "directory": "/var/lib/otelcol",
+      "create_directory": true
+    },
+    "health_check": {
+      "endpoint": "0.0.0.0:13133"
+    }
+  }
+}

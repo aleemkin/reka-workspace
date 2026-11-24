@@ -1,0 +1,47 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: reka
+      POSTGRES_PASSWORD: development-only
+      POSTGRES_DB: reka
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["postgres:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reka -d reka"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  couchdb:
+    image: couchdb:3.5.1
+    environment:
+      COUCHDB_USER: ${COUCHDB_USER:-reka}
+      COUCHDB_PASSWORD: ${COUCHDB_PASSWORD:-development-only}
+    ports: ["127.0.0.1:5984:5984"]
+    volumes:
+      - couchdb:/opt/couchdb/data
+      - ./deploy/dev/couchdb.ini:/opt/couchdb/etc/local.d/reka.ini:ro
+    healthcheck:
+      test: ["CMD-SHELL", 'curl -fsS -u "$$COUCHDB_USER:$$COUCHDB_PASSWORD" http://localhost:5984/_up']
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  fake-ai:
+    image: python:3.13-alpine
+    command: ["python", "/devprovider.py"]
+    volumes: ["./deploy/dev/provider.py:/devprovider.py:ro"]
+    ports: ["127.0.0.1:9080:9080"]
+  recordings:
+    image: ghcr.io/getmoto/motoserver:5.2.4@sha256:120b1589c6df7e35d2092935f6ff724486bb2c4189d0e36ce795baba1400ffd2
+    environment:
+      MOTO_PORT: "9000"
+      S3_IGNORE_SUBDOMAIN_BUCKETNAME: "true"
+    ports: ["127.0.0.1:9000:9000"]
+  tts:
+    profiles: [tts]
+    build: {context: ., dockerfile: deploy/images/tts/Dockerfile}
+    platform: linux/amd64
+    ports: ["127.0.0.1:9092:9092"]
+volumes:
+  postgres:
+  couchdb:

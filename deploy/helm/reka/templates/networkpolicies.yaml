@@ -1,0 +1,72 @@
+{{- if .Values.networkPolicies.enabled }}
+{{- $root := . -}}
+{{- $dns := dict "to" (list (dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" "kube-system")) "podSelector" (dict "matchLabels" (dict "k8s-app" "kube-dns")))) "ports" (list (dict "protocol" "UDP" "port" 53) (dict "protocol" "TCP" "port" 53)) -}}
+{{- $internet := dict "to" (list (dict "ipBlock" (dict "cidr" "0.0.0.0/0" "except" (list "10.0.0.0/8" "172.16.0.0/12" "192.168.0.0/16" "169.254.0.0/16" "127.0.0.0/8"))) (dict "ipBlock" (dict "cidr" "::/0" "except" (list "fc00::/7" "fe80::/10" "::1/128")))) "ports" (list (dict "protocol" "TCP" "port" 443)) -}}
+{{- $postgres := dict "to" (list (dict "ipBlock" (dict "cidr" (printf "%s/32" .Values.database.host)))) "ports" (list (dict "protocol" "TCP" "port" .Values.database.port)) -}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: reka-default-deny
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress", "Egress"]
+{{- $rules := list
+  (list "api" (list (list "tunnel" 8080)) (list (list "couchdb" 5984)) true true)
+  (list "learning" (list) (list) true true)
+  (list "ingest" (list) (list (list "couchdb" 5984)) true false)
+  (list "couchdb" (list (list "api" 5984) (list "ingest" 5984)) (list) false false)
+  (list "transcribe" (list) (list) true true)
+  (list "tunnel" (list) (list (list "api" 8080)) false true)
+  (list "migrate" (list) (list) true false)
+  (list "health" (list) (list) true true)
+}}
+{{- range $rules }}
+{{- $component := index . 0 }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: reka-{{ $component }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: reka
+      app.kubernetes.io/component: {{ $component }}
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - ports: [{ protocol: TCP, port: 8081 }]
+    {{- range index . 1 }}
+    - from:
+        - {{- include "reka.peer" (index . 0) | nindent 10 }}
+      ports: [{ protocol: TCP, port: {{ index . 1 }} }]
+    {{- end }}
+  egress:
+    - {{- toYaml $dns | nindent 6 }}
+    {{- range index . 2 }}
+    - to:
+        - {{- include "reka.peer" (index . 0) | nindent 10 }}
+      ports: [{ protocol: TCP, port: {{ index . 1 }} }]
+    {{- end }}
+    {{- if and (eq $component "api") $root.Values.images.tts }}
+    - to:
+        - podSelector:
+            matchLabels: {{- include "reka.selector" (dict "root" $root "component" "tts") | nindent 14 }}
+      ports: [{ protocol: TCP, port: 9092 }]
+    {{- end }}
+    {{- if index . 3 }}
+    - {{- toYaml $postgres | nindent 6 }}
+    {{- end }}
+    {{- if index . 4 }}
+    - {{- toYaml $internet | nindent 6 }}
+    {{- if eq $component "tunnel" }}
+    - to: {{- toYaml (get $internet "to") | nindent 8 }}
+      ports: [{ protocol: TCP, port: 7844 }, { protocol: UDP, port: 7844 }]
+    {{- end }}
+    {{- end }}
+    {{- if ne $root.Values.observability.mode "none" }}
+    - to:
+        - {{- include "reka.peer" "telemetry" | nindent 10 }}
+      ports: [{ protocol: TCP, port: 4318 }]
+    {{- end }}
+{{- end }}
+{{- end }}

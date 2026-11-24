@@ -1,0 +1,19 @@
+Pocket TTS source and English 2026-10 configuration by Kyutai
+https://github.com/kyutai-labs/pocket-tts/tree/v4.0.1
+
+English model, tokenizer, and published voice embeddings by Kyutai
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://huggingface.co/kyutai/pocket-tts-without-voice-cloning
+https://creativecommons.org/licenses/by/4.0/
+Reka adapted the model configuration to use local file paths.
+
+Preset source recordings and generated previews
+https://huggingface.co/kyutai/tts-voices
+Alba is derived from Casual by Alba MacKenna, CC BY 4.0.
+Anna, Vera, Charles and Mary use speakers p228, p229, p254 and p333
+from the CSTR VCTK Corpus by Junichi Yamagishi, Christophe Veaux and
+Kirsten MacDonald, CC BY 4.0. Kyutai enhanced the source recordings.
+https://doi.org/10.7488/ds/2645
+Marius is derived from Selfie.wav from the Unmute Voice Donation Project, CC0.
+https://creativecommons.org/publicdomain/zero/1.0/
+Reka's preview audio is synthesized from these voice presets.

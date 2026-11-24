@@ -1,0 +1,591 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "recordingCredentials": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "accessKeyId": {"type": "string", "minLength": 1},
+        "secretAccessKey": {"type": "string", "minLength": 1}
+      },
+      "required": ["accessKeyId", "secretAccessKey"]
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "nodeName",
+    "hostname",
+    "tunnelId",
+    "images",
+    "database",
+    "secrets"
+  ],
+  "properties": {
+    "nodeName": {
+      "type": "string",
+      "maxLength": 63,
+      "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"
+    },
+    "global": {
+      "type": "object"
+    },
+    "hostname": {
+      "type": "string",
+      "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$"
+    },
+    "tunnelId": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$"
+    },
+    "images": {
+      "type": "object",
+      "properties": {
+        "cloudflared": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}$"
+        },
+        "tts": {
+          "type": "string",
+          "pattern": "^($|[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}$)"
+        },
+        "api": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}$"
+        },
+        "transcribe": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}$"
+        },
+        "learning": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}$"
+        },
+        "couchdb": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}$"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "api",
+        "learning",
+        "transcribe",
+        "cloudflared",
+        "couchdb"
+      ]
+    },
+    "replicas": {
+      "type": "object",
+      "properties": {
+        "api": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "learning": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "cloudflared": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        }
+      },
+      "additionalProperties": false
+    },
+    "autoscaling": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "targetCPUUtilization": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 95
+        },
+        "maxReplicas": {
+          "type": "object",
+          "properties": {
+            "api": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            },
+            "learning": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "memory": {
+      "type": "object",
+      "properties": {
+        "api": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "integer",
+              "minimum": 16,
+              "maximum": 65536
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 16,
+              "maximum": 65536
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "request",
+            "limit"
+          ]
+        },
+        "learning": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "integer",
+              "minimum": 16,
+              "maximum": 65536
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 16,
+              "maximum": 65536
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "request",
+            "limit"
+          ]
+        },
+        "ingest": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "integer",
+              "minimum": 16,
+              "maximum": 65536
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 16,
+              "maximum": 65536
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "request",
+            "limit"
+          ]
+        },
+        "transcribe": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "integer",
+              "minimum": 16,
+              "maximum": 65536
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 16,
+              "maximum": 65536
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "request",
+            "limit"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "database": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "type": "string",
+          "format": "ipv4",
+          "pattern": "^\\d+\\.\\d+\\.\\d+\\.\\d+$"
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z_][a-z0-9_]{0,62}$"
+        },
+        "user": {
+          "type": "string",
+          "pattern": "^[a-z_][a-z0-9_]{0,62}$"
+        },
+        "maxConnections": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 10000
+        },
+        "reservedConnections": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "host"
+      ]
+    },
+    "core": {
+      "type": "object",
+      "properties": {
+        "downloadsClaim": {
+          "type": "string"
+        },
+        "databaseConnections": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "workers": {
+          "type": "object",
+          "properties": {
+            "interactive": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 64
+            },
+            "background": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 64
+            }
+          },
+          "additionalProperties": false
+        },
+        "audioPerTenant": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "trustedProxyCIDRs": {
+          "type": "string"
+        },
+        "nativeClients": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "client_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "redirect_uris": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "client_id",
+              "redirect_uris"
+            ]
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "recordings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": {"type": "string", "pattern": "^https://[a-f0-9]{32}\\.r2\\.cloudflarestorage\\.com$"},
+        "bucket": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$"}
+      },
+      "required": ["endpoint", "bucket"]
+    },
+    "workersAI": {
+      "type": "object",
+      "properties": {
+        "models": {
+          "type": "object",
+          "properties": {
+            "speech": {
+              "type": "string",
+              "pattern": "^@cf/[a-z0-9._/-]+$"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "speech"
+          ]
+        },
+        "speechConcurrency": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        }
+      },
+      "additionalProperties": false
+    },
+    "backup": {
+      "type": "object",
+      "properties": {
+        "instanceId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.-]{1,80}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "networkPolicies": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "observability": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "enum": [
+            "none",
+            "cloud"
+          ]
+        },
+        "images": {
+          "type": "object",
+          "properties": {
+            "collector": {
+              "type": "string",
+              "anyOf": [
+                {
+                  "pattern": "^[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}$"
+                },
+                {
+                  "maxLength": 0
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "cloud": {
+          "type": "object",
+          "properties": {
+            "endpoint": {
+              "type": "string",
+              "anyOf": [
+                {
+                  "maxLength": 0
+                },
+                {
+                  "pattern": "^https://[a-zA-Z0-9.-]+(:443)?(/[a-zA-Z0-9._~/-]*)?$"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "secrets": {
+      "type": "object",
+      "properties": {
+        "databasePassword": {
+          "type": "string",
+          "minLength": 32
+        },
+        "google": {
+          "type": "object",
+          "properties": {
+            "clientId": {
+              "type": "string"
+            },
+            "clientSecret": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "chatGPTCredentialKey": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9+/]{43}=$"
+        },
+        "backup": {
+          "type": "object",
+          "properties": {
+            "resticRepository": {
+              "type": "string",
+              "pattern": "^s3:https://"
+            },
+            "resticPassword": {
+              "type": "string",
+              "minLength": 16
+            },
+            "accessKeyId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "secretAccessKey": {
+              "type": "string",
+              "minLength": 1
+            },
+            "alertUrl": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "resticRepository",
+            "resticPassword",
+            "accessKeyId",
+            "secretAccessKey"
+          ]
+        },
+        "tunnelCredentials": {
+          "type": "object",
+          "properties": {
+            "AccountTag": {
+              "type": "string",
+              "minLength": 1
+            },
+            "TunnelID": {
+              "type": "string",
+              "minLength": 1
+            },
+            "TunnelSecret": {
+              "type": "string",
+              "minLength": 1
+            },
+            "Endpoint": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "AccountTag",
+            "TunnelID",
+            "TunnelSecret"
+          ]
+        },
+        "telemetryCloudAuthorization": {
+          "type": "string",
+          "pattern": "^[ -~]*$"
+        },
+        "recordings": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "reader": {"$ref": "#/definitions/recordingCredentials"},
+            "writer": {"$ref": "#/definitions/recordingCredentials"}
+          },
+          "required": ["reader", "writer"]
+        },
+        "workersAIAccounts": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+              },
+              "accountId": {
+                "type": "string",
+                "pattern": "^[a-fA-F0-9]{32}$"
+              },
+              "apiToken": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^\\S+$"
+              },
+              "weight": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000
+              },
+              "dailyNeuronLimit": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "accountId",
+              "apiToken"
+            ]
+          }
+        },
+        "couchdbPassword": {
+          "type": "string",
+          "minLength": 32
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "databasePassword",
+        "chatGPTCredentialKey",
+        "backup",
+        "tunnelCredentials",
+        "workersAIAccounts",
+        "recordings",
+        "couchdbPassword"
+      ]
+    },
+    "health": {
+      "type": "object",
+      "properties": {
+        "schedule": {
+          "type": "string",
+          "minLength": 9
+        }
+      },
+      "required": [
+        "schedule"
+      ],
+      "additionalProperties": false
+    },
+    "couchdb": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "storage",
+        "user"
+      ],
+      "properties": {
+        "storage": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(Gi|Ti)$"
+        },
+        "user": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,63}$"
+        }
+      }
+    }
+  }
+}
