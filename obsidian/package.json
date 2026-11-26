@@ -1,6 +1,6 @@
 {
   "name": "reka-obsidian",
-  "version": "0.1.0",
+  "version": "0.2.2",
   "private": true,
   "description": "Offline Markdown sync and spoken recall for Obsidian.",
   "type": "module",
@@ -8,20 +8,22 @@
     "dev": "node esbuild.config.mjs --watch",
     "build": "npm run typecheck && node esbuild.config.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node --test scripts/origin.test.mjs && node --import tsx test/run.ts"
+    "test": "node --test scripts/origin.test.mjs && node --import tsx test/run.ts",
+    "test:core": "cd .. && ./scripts/test-couchdb.sh ./scripts/test-postgres.sh env REKA_TEST_OBSIDIAN=1 go test ./tests/integration/httpapi -run TestObsidianReplicationBridge -count=1 -v",
+    "package": "npm run build && node scripts/package.mjs"
   },
   "devDependencies": {
-    "@types/node": "22.19.0",
-    "@types/pouchdb-browser": "6.1.5",
+    "@types/node": "^22.19.0",
+    "@types/pouchdb-browser": "^6.1.5",
     "esbuild": "0.28.2",
-    "fake-indexeddb": "6.2.6",
+    "fake-indexeddb": "^6.2.8",
     "obsidian": "1.14.4",
     "tsx": "4.23.15",
-    "typescript": "5.9.3"
+    "typescript": "~5.9.3"
   },
   "dependencies": {
-    "events": "3.3.0",
-    "pouchdb-browser": "9.0.0"
+    "events": "^3.3.0",
+    "pouchdb-browser": "^9.0.0"
   },
   "overrides": {
     "uuid": "11.1.1"
