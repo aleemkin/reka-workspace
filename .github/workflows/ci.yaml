@@ -1,0 +1,106 @@
+name: CI
+on: [push, pull_request, workflow_dispatch, workflow_call]
+permissions: {contents: read}
+jobs:
+  go:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: {POSTGRES_USER: reka, POSTGRES_PASSWORD: fixture-only, POSTGRES_DB: reka_test}
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U reka -d reka_test" --health-interval 5s --health-timeout 3s --health-retries 10
+      couchdb:
+        image: couchdb:3.5.1
+        env: {COUCHDB_USER: test-admin, COUCHDB_PASSWORD: fixture-only, ERL_FLAGS: "+S 2:2 +SDio 1 +SDcpu 1"}
+        ports: ['5984:5984']
+        options: --health-cmd "curl -fsS -u test-admin:fixture-only http://127.0.0.1:5984/_up" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      REKA_TEST_POSTGRES_DSN: postgres://reka:fixture-only@127.0.0.1:5432/reka_test?sslmode=disable
+      REKA_TEST_COUCHDB_URL: http://127.0.0.1:5984
+      REKA_TEST_COUCHDB_USER: test-admin
+      REKA_TEST_COUCHDB_PASSWORD: fixture-only
+      GOMAXPROCS: '4'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-go@0a12ed9d6a96ab950c8f026ed9f722fe0da7ef32
+        with: {go-version: '1.27.4', cache-dependency-path: go.sum}
+      - run: go vet ./...
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+      - run: go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...
+      - run: go run golang.org/x/tools/cmd/deadcode@v0.52.0 -test ./...
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: '22', cache: npm, cache-dependency-path: obsidian/package-lock.json}
+      - run: npm ci
+        working-directory: obsidian
+      - run: REKA_TEST_OBSIDIAN=1 go test ./...
+      - run: go test -race ./...
+      - run: make build
+      - name: Install k6
+        run: go install go.k6.io/k6/v2@v2.0.0
+      - name: Local workload smoke test
+        run: make load-test
+        env:
+          K6_DURATION: 5s
+          K6_VUS: '2'
+          REKA_LOAD_CONCEPTS: '20'
+  dev-smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-go@0a12ed9d6a96ab950c8f026ed9f722fe0da7ef32
+        with: {go-version: '1.27.4', cache-dependency-path: go.sum}
+      - name: Exercise the local runtime
+        run: |
+          ./scripts/dev.sh > "$RUNNER_TEMP/reka-dev.log" 2>&1 &
+          dev_pid=$!
+          cleanup() {
+            kill -TERM "$dev_pid" 2>/dev/null || true
+            docker compose down
+          }
+          trap cleanup EXIT
+          for attempt in {1..180}; do
+            if curl -fsS http://localhost:8080/readyz >/dev/null 2>&1; then break; fi
+            if ! kill -0 "$dev_pid" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          if ! python3 tests/smoke/workflow.py; then
+            cat "$RUNNER_TEMP/reka-dev.log"
+            exit 1
+          fi
+          kill -TERM "$dev_pid"
+          wait "$dev_pid" || true
+  host-backup:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: sudo apt-get update && sudo apt-get install -y restic
+      - run: python3 -m unittest discover -s deploy/host -p 'test_*.py'
+  chart:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: azure/setup-helm@b9e51907a09c216f16ebe8536097933489208112
+        with: {version: v3.17.3}
+      - uses: actions/setup-go@0a12ed9d6a96ab950c8f026ed9f722fe0da7ef32
+        with: {go-version: '1.27.4', cache: false}
+      - run: go install github.com/yannh/kubeconform/cmd/kubeconform@v0.6.7 && echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - run: make chart-test
+  images:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
+      - run: docker buildx bake --load
+        env: {REGISTRY: local, TAG: ci}
+
+  plugin:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: '22', cache: npm, cache-dependency-path: obsidian/package-lock.json}
+      - run: npm ci
+        working-directory: obsidian
+      - run: npm run build && npm test
+        working-directory: obsidian
