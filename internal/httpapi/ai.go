@@ -7,7 +7,6 @@ import (
 	"github.com/aleemkin/reka/internal/ai"
 	"github.com/aleemkin/reka/internal/auth/identity"
 	"github.com/aleemkin/reka/internal/httpapi/httputil"
-	"github.com/aleemkin/reka/internal/httpapi/service"
 )
 
 // RegisterAI mounts connection, settings, preflight, and checkpoint recovery routes.
@@ -119,8 +118,4 @@ func respond(w http.ResponseWriter, v any, err error) {
 		return
 	}
 	httputil.WriteJSON(w, 200, v)
-}
-
-func event(w http.ResponseWriter, kind string, v any) error {
-	return service.SSEEvent(w, kind, v)
 }
