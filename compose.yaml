@@ -14,9 +14,11 @@ services:
       retries: 30
   couchdb:
     image: couchdb:3.5.1
+    user: couchdb
     environment:
       COUCHDB_USER: ${COUCHDB_USER:-reka}
       COUCHDB_PASSWORD: ${COUCHDB_PASSWORD:-development-only}
+      ERL_FLAGS: "+S 2:2 +SDio 1 +SDcpu 1"
     ports: ["127.0.0.1:5984:5984"]
     volumes:
       - couchdb:/opt/couchdb/data
