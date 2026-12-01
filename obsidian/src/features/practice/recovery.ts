@@ -2,35 +2,37 @@ import { action } from '../ui';
 import { aiMessage, type LearningAi, type PendingAiRequest } from '../../api/learning-ai';
 
 /**
- * Inline panel for reviewing and recovering interrupted AI requests inside the Sync tab.
+ * Inline provider-neutral panel for reviewing and recovering interrupted AI requests inside the Sync tab.
  */
 export class AiRecoveryPanel {
   private loading = false;
   private timer?: ReturnType<typeof setTimeout>;
   private requests?: PendingAiRequest[];
-  private list!: HTMLElement;
-  private status!: HTMLElement;
-  private refreshBtn!: HTMLButtonElement;
+  private sheet: HTMLElement;
+  private list: HTMLElement;
+  private status: HTMLElement;
+  private refreshBtn: HTMLButtonElement;
   private destroyed = false;
 
-  constructor(root: HTMLElement, private api: LearningAi, private onRecovered: () => void) {
-    const sheet = root.createEl('section', { cls: 'reka-library-sheet reka-recovery-sheet' });
-    const heading = sheet.createEl('header', { cls: 'reka-section-heading' });
+  constructor(
+    root: HTMLElement,
+    private api: LearningAi,
+    private onRecovered: () => void,
+    private showWhenEmpty = false,
+  ) {
+    this.sheet = root.createEl('section', { cls: 'reka-library-sheet reka-recovery-sheet' });
+    this.sheet.hidden = !this.showWhenEmpty;
+    const heading = this.sheet.createEl('header', { cls: 'reka-section-heading' });
     heading.createEl('h3', { text: 'Interrupted AI requests' });
     this.refreshBtn = action(heading, 'Check requests', () => { void this.load(); }, {
       icon: 'rotate-cw', subtle: true, focus: 'recovery-refresh',
     });
-    sheet.createEl('p', {
+    this.sheet.createEl('p', {
       cls: 'reka-help',
       text: 'Check usage with your AI provider before allowing a retry. The original request may have incurred usage.',
     });
-    sheet.createEl('a', {
-      cls: 'reka-external-link',
-      text: 'Open ChatGPT usage',
-      attr: { href: 'https://chatgpt.com/settings/usage', target: '_blank', rel: 'noopener noreferrer' },
-    });
-    this.status = sheet.createEl('p', { cls: 'reka-help', attr: { role: 'status' } });
-    this.list = sheet.createDiv({ cls: 'reka-recovery-list' });
+    this.status = this.sheet.createEl('p', { cls: 'reka-help', attr: { role: 'status' } });
+    this.list = this.sheet.createDiv({ cls: 'reka-recovery-list' });
     void this.load();
   }
 
@@ -57,14 +59,17 @@ export class AiRecoveryPanel {
       }
     }
     if (this.destroyed) return;
+    let loadError = false;
     try {
       this.requests = await this.api.pending();
     } catch (error) {
+      loadError = true;
       result = [result, aiMessage(error)].filter(Boolean).join(' ');
     }
     this.loading = false;
     if (this.destroyed) return;
     this.status.textContent = result;
+    this.sheet.hidden = !this.showWhenEmpty && !loadError && (this.requests?.length ?? 0) === 0;
     this.render();
   }
 

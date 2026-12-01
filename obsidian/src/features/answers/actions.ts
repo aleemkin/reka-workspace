@@ -31,6 +31,9 @@ export function buildAnswerActions(plugin: RekaPlugin, sourceLeaf: WorkspaceLeaf
     recover: () => {
       void plugin.openSyncTab(true);
     },
+    openSettings: () => {
+      void plugin.openSettingsTab();
+    },
     rerecord: id => {
       store.rerecord(id);
       void plugin.openPracticeTab();

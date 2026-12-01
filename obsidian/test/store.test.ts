@@ -131,6 +131,9 @@ test('RekaStore shares state across subscribers, resolves renames, and resets on
   assert.equal(store.findNoteForPath('New.md')?.id, 'n1');
   assert.equal(store.findConcept('c1')?.title, 'Concept One');
 
+  await store.refreshAnswers();
+  assert.equal(store.pollInitialized, true);
+
   store.results.set('att1', { id: 'eval1', completed: true, transcript: 'spoken' });
   store.prompts.set('att1', { title: 'New', question: 'Why?', conceptId: 'c1' });
   assert.equal(store.findEvaluation('eval1')?.id, 'att1');
@@ -139,6 +142,7 @@ test('RekaStore shares state across subscribers, resolves renames, and resets on
   (fakePlugin as { connection: unknown }).connection = null;
   store.syncWithPlugin();
   assert.equal(store.account, undefined);
+  assert.equal(store.pollInitialized, false);
   assert.equal(store.findConcept('c1'), undefined);
   assert.equal(store.findEvaluation('eval1'), undefined);
 

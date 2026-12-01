@@ -12,9 +12,13 @@ export abstract class RekaTabView extends ItemView {
   override navigation = true;
 
   protected closed = true;
+  protected shellEl!: HTMLElement;
   protected headerEl!: HTMLElement;
   protected viewportEl!: HTMLElement;
   protected paneEl!: HTMLElement;
+  private topRevealEl!: HTMLElement;
+  private headerSlotEl!: HTMLElement;
+  private hideHeaderTimer?: ReturnType<typeof setTimeout>;
   private unsubscribe?: () => void;
 
   constructor(leaf: WorkspaceLeaf, protected plugin: RekaPlugin) {
@@ -68,6 +72,8 @@ export abstract class RekaTabView extends ItemView {
 
   async onClose(): Promise<void> {
     this.closed = true;
+    clearTimeout(this.hideHeaderTimer);
+    this.hideHeaderTimer = undefined;
     this.unsubscribe?.();
     this.unsubscribe = undefined;
     this.onBeforeClose();
@@ -93,11 +99,31 @@ export abstract class RekaTabView extends ItemView {
     el.addClass('reka-practice');
     el.dataset.rekaTheme = this.plugin.settings.appearance;
     const shell = el.createDiv({ cls: 'reka-shell' });
-    shell.createDiv({ cls: 'reka-top-reveal', attr: { 'aria-hidden': 'true' } });
-    const headerSlot = shell.createDiv({ cls: 'reka-header-slot' });
-    this.headerEl = headerSlot.createEl('header', { cls: 'reka-workspace-header' });
+    this.shellEl = shell;
+    this.topRevealEl = shell.createDiv({ cls: 'reka-top-reveal', attr: { 'aria-hidden': 'true' } });
+    this.headerSlotEl = shell.createDiv({ cls: 'reka-header-slot' });
+    this.headerEl = this.headerSlotEl.createEl('header', { cls: 'reka-workspace-header' });
     this.viewportEl = shell.createEl('main', { cls: 'reka-viewport', attr: { tabindex: '-1' } });
     this.paneEl = this.viewportEl.createDiv({ cls: this.paneClass() });
+
+    for (const target of [this.topRevealEl, this.headerSlotEl]) {
+      this.registerDomEvent(target, 'mouseenter', () => this.openHeaderBar());
+      this.registerDomEvent(target, 'mouseleave', () => this.scheduleHideHeaderBar());
+    }
+  }
+
+  private openHeaderBar(): void {
+    clearTimeout(this.hideHeaderTimer);
+    this.hideHeaderTimer = undefined;
+    this.shellEl.dataset.headerOpen = 'true';
+  }
+
+  private scheduleHideHeaderBar(): void {
+    clearTimeout(this.hideHeaderTimer);
+    this.hideHeaderTimer = setTimeout(() => {
+      this.hideHeaderTimer = undefined;
+      if (!this.closed) delete this.shellEl.dataset.headerOpen;
+    }, 1000);
   }
 
   renderView(): void {

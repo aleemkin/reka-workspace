@@ -70,6 +70,7 @@ export class RekaStore {
   historyLoading = false;
   historyError = '';
   pollError = '';
+  pollInitialized = false;
 
   blob?: Blob;
   preview?: string;
@@ -247,6 +248,7 @@ export class RekaStore {
     this.historyLoading = false;
     this.historyError = '';
     this.pollError = '';
+    this.pollInitialized = false;
   }
 
   invalidateLearning(): void {
@@ -364,8 +366,18 @@ export class RekaStore {
     }
   }
 
+  async refreshAnswers(): Promise<void> {
+    const session = this.session;
+    if (!this.isCurrent(session)) return;
+    await this.loadHistory(session);
+    if (!this.isCurrent(session)) return;
+    await this.poll(session);
+  }
+
   private async poll(session: number): Promise<void> {
     if (!this.isCurrent(session)) return;
+    clearTimeout(this.pollTimer);
+    this.pollTimer = undefined;
     let completed = false;
     try {
       for (const id of this.attemptIds().slice(-20).reverse()) {
@@ -392,6 +404,8 @@ export class RekaStore {
       if (this.isCurrent(session)) this.pollError = messageOf(error);
     } finally {
       if (this.isCurrent(session)) {
+        this.pollInitialized = true;
+        clearTimeout(this.pollTimer);
         this.pollTimer = setTimeout(() => { void this.poll(session); }, 5000);
         if (completed) {
           this.invalidateLearning();

@@ -51,7 +51,7 @@ export class AnswersView extends RekaTabView {
       this.builtAccount = store.account;
       this.history = new AnswerHistory(pane, {
         practice: () => { void this.plugin.openHomeTab(); },
-        reload: () => { void store.loadHistory(); },
+        reload: () => { void store.refreshAnswers(); },
         stopReading: () => store.stopPlayback(),
         ...buildAnswerActions(this.plugin, this.leaf),
       });
@@ -60,8 +60,8 @@ export class AnswersView extends RekaTabView {
     const entries = store.answerEntries();
     this.history.update(entries, {
       error: store.historyError || store.pollError,
-      loading: store.historyLoading || (!entries.length && store.attemptIds().length > 0),
-      retry: !!store.historyError,
+      loading: store.historyLoading || (!entries.length && store.attemptIds().length > 0 && !store.pollInitialized),
+      retry: !!store.historyError || !!store.pollError,
     });
 
     if (this.pendingOpenId && entries.some(entry => entry.id === this.pendingOpenId)) {

@@ -13,8 +13,21 @@ export interface AnswerActions {
   report: (id: string) => Promise<void>;
   chat: (id: string, title: string, attemptId?: string, notePath?: string, conceptId?: string) => void;
   recover: () => void;
+  openSettings?: () => void;
   rerecord: (attempt: string) => void;
 }
+
+const providerConfigBlockedReasons = new Set([
+  'chatgpt_connection_required',
+  'chatgpt_reconnect_required',
+  'chatgpt_usage_limit',
+  'custom_api_key_required',
+  'custom_api_key_rejected',
+  'custom_api_usage_limit',
+  'custom_api_model_unavailable',
+  'model_unavailable',
+  'reasoning_unavailable',
+]);
 
 export function answerNoteTitle(result: Record<string, unknown>, prompt?: AnswerPrompt): string {
   return stringValue(result.source_path).split('/').pop()?.replace(/\.md$/i, '') || prompt?.title || stringValue(result.note_title) || 'Spoken answer';
@@ -42,6 +55,16 @@ export function feedbackTitle(result: Record<string, unknown>): string {
   }
 }
 
+export function ratingLabel(rating: unknown): string {
+  switch (rating) {
+    case 1: return '1 / 4 · Again';
+    case 2: return '2 / 4 · Hard';
+    case 3: return '3 / 4 · Good';
+    case 4: return '4 / 4 · Easy';
+    default: return typeof rating === 'number' ? `${rating} / 4` : '';
+  }
+}
+
 export function renderAnswer(card: HTMLDetailsElement, id: string, result: Record<string, unknown>, prompt: AnswerPrompt | undefined,
   handlers: AnswerActions): void {
   const newFeedback = result.completed && !card.querySelector('.reka-grading');
@@ -51,6 +74,11 @@ export function renderAnswer(card: HTMLDetailsElement, id: string, result: Recor
   const focusId = active instanceof HTMLElement ? active.dataset.rekaFocus : undefined;
   card.empty();
   card.dataset.answerState = answerState(result);
+  if (result.completed && typeof result.overall === 'string') {
+    card.dataset.verdict = result.overall;
+  } else {
+    delete card.dataset.verdict;
+  }
 
   const source = stringValue(result.source_path);
   const noteTitle = answerNoteTitle(result, prompt);
@@ -67,8 +95,14 @@ export function renderAnswer(card: HTMLDetailsElement, id: string, result: Recor
 
   const spokenFeedback = stringValue(result.feedback_spoken);
   const feedback = spokenFeedback || stringValue(result.explanation);
-  const pending = answerState(result) === 'pending';
+  const state = answerState(result);
+  const pending = state === 'pending';
   const transcribed = transcriptionFinished(result);
+
+  if (pending) {
+    renderPipelineSteps(body, result, transcribed);
+  }
+
   const transcript = body.createEl('section', { cls: 'reka-transcript' });
   const transcriptHead = transcript.createDiv({ cls: 'reka-section-heading' });
   transcriptHead.createEl('h3', { text: 'Your transcript' });
@@ -82,9 +116,31 @@ export function renderAnswer(card: HTMLDetailsElement, id: string, result: Recor
   const report = body.createEl('section', { cls: 'reka-answer-report' });
   report.createEl('h3', { text: 'Grading report' });
   if (!result.completed) {
-    const message = !pending ? (aiProblem(result.blocked_reason) ?? answerStatus(result)) : transcribed ? 'Checking your answer against the rubric…' : 'Waiting for the transcript.';
-    report.createEl('p', { text: message, cls: pending && transcribed ? 'reka-stage-loader' : 'reka-help', attr: { role: 'status' } });
-    if (result.can_rerecord) action(report, 'Record again', () => handlers.rerecord(id), { focus: 'rerecord' });
+    if (pending) {
+      report.createEl('p', {
+        text: transcribed ? 'Checking your answer against the rubric…' : 'Waiting for the transcript.',
+        cls: transcribed ? 'reka-stage-loader' : 'reka-help',
+        attr: { role: 'status' },
+      });
+    } else {
+      const blocked = stringValue(result.blocked_reason);
+      const notice = report.createDiv({ cls: 'reka-report-notice', attr: { role: 'status' } });
+      notice.createEl('strong', { text: answerStatus(result) });
+      const detail = result.can_rerecord
+        ? 'The audio recording could not be processed. Record your answer again to continue.'
+        : (aiProblem(blocked) ?? (result.status === 'failed'
+          ? 'Grading could not be completed for this recording.'
+          : 'Waiting to resume grading.'));
+      notice.createEl('p', { text: detail });
+
+      const recoveryActions = report.createDiv({ cls: 'reka-actions reka-answer-recovery-actions' });
+      if (result.can_rerecord) {
+        action(recoveryActions, 'Record again', () => handlers.rerecord(id), { primary: true, icon: 'mic', focus: 'rerecord' });
+      }
+      if (blocked && providerConfigBlockedReasons.has(blocked) && handlers.openSettings) {
+        action(recoveryActions, 'Open AI settings', handlers.openSettings, { icon: 'settings-2', focus: 'open-ai-settings' });
+      }
+    }
   } else {
     const metrics = report.createEl('dl', { cls: 'reka-answer-metrics' });
     const metric = (label: string, value: string) => {
@@ -92,9 +148,9 @@ export function renderAnswer(card: HTMLDetailsElement, id: string, result: Recor
       cell.createEl('dt', { text: label });
       cell.createEl('dd', { text: value });
     };
-    if (result.overall) metric('Verdict', stringValue(result.overall).replaceAll('_', ' '));
+    if (result.overall) metric('Verdict', feedbackTitle(result));
     if (typeof result.coverage === 'number') metric('Weighted coverage', result.coverage.toLocaleString(undefined, { style: 'percent', maximumFractionDigits: 1 }));
-    if (typeof result.rating === 'number') metric('Recall rating', `${result.rating} / 4`);
+    if (typeof result.rating === 'number') metric('Recall rating', ratingLabel(result.rating));
     if (feedback) report.createEl('p', { text: feedback, cls: 'reka-feedback-text' });
     const notices: Record<string, string> = {
       source: 'Part of your answer contradicts the source note.',
@@ -114,6 +170,7 @@ export function renderAnswer(card: HTMLDetailsElement, id: string, result: Recor
       if (reason) note.createEl('p', { text: reasons[reason] || reason.replaceAll('_', ' ') });
     }
   }
+
   const review = record(result.review);
   if (typeof review.reviewed_at === 'number' && typeof review.interval_days === 'number') {
     const due = new Date(review.reviewed_at + review.interval_days * 86_400_000);
@@ -143,6 +200,7 @@ export function renderAnswer(card: HTMLDetailsElement, id: string, result: Recor
     const attempt = stringValue(result.attempt_id) || id;
     if (feedback && attempt) action(actions, 'Read feedback', () => handlers.read(attempt), { icon: 'volume-2', focus: 'read-feedback' });
   }
+
   if (result.completed) {
     const grading = body.createEl('details', { cls: 'reka-grading' });
     grading.open = openSections.has(grading.className) || (newFeedback === true && ['incorrect', 'partially_correct'].includes(String(result.overall)));
@@ -207,6 +265,21 @@ export function renderAnswer(card: HTMLDetailsElement, id: string, result: Recor
   }
 }
 
+function renderPipelineSteps(parent: HTMLElement, result: Record<string, unknown>, transcribed: boolean): void {
+  const stage = String(result.pipeline_state ?? '');
+  const evaluating = transcribed || stage === 'evaluating' || stage === 'evaluated';
+  const steps = parent.createEl('ol', { cls: 'reka-pipeline-steps', attr: { 'aria-label': 'Processing progress' } });
+  const items: [string, 'done' | 'active' | 'waiting'][] = [
+    ['Recorded', 'done'],
+    ['Transcribing', transcribed ? 'done' : 'active'],
+    ['Grading', evaluating ? 'active' : 'waiting'],
+  ];
+  for (const [label, state] of items) {
+    const li = steps.createEl('li', { text: label });
+    li.dataset.step = state;
+  }
+}
+
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
@@ -219,5 +292,5 @@ function decoded(value: unknown): unknown {
 }
 
 function transcriptionFinished(result: Record<string, unknown>): boolean {
-  return !!result.completed || !!result.transcript || ['transcribed', 'evaluated'].includes(String(result.pipeline_state));
+  return !!result.completed || !!result.transcript || ['transcribed', 'evaluating', 'evaluated'].includes(String(result.pipeline_state));
 }

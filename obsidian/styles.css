@@ -151,6 +151,7 @@
     width: 38px; height: 3px; border-radius: 999px; background: var(--reka-muted); opacity: .28;
     transition: opacity .16s ease, width .16s ease;
   }
+  .reka-shell:has(.reka-top-nav)[data-header-open="true"] .reka-top-reveal::after,
   .reka-shell:has(.reka-top-nav) .reka-top-reveal:hover::after { opacity: 0; width: 56px; }
   .reka-shell:has(.reka-top-nav) .reka-header-slot {
     position: relative; z-index: 20; display: grid; grid-template-rows: 0fr; overflow: hidden;
@@ -158,10 +159,12 @@
   .reka-shell:has(.reka-top-nav) .reka-workspace-header {
     min-height: 0; padding-block: 0; border-bottom-width: 0; opacity: 0; overflow: hidden;
   }
-  .reka-shell:has(.reka-top-nav) :is(.reka-top-reveal:hover + .reka-header-slot, .reka-header-slot:hover, .reka-header-slot:focus-within) {
+  .reka-shell:has(.reka-top-nav)[data-header-open="true"] .reka-header-slot,
+  .reka-shell:has(.reka-top-nav) .reka-header-slot:focus-within {
     grid-template-rows: 1fr;
   }
-  .reka-shell:has(.reka-top-nav) :is(.reka-top-reveal:hover + .reka-header-slot, .reka-header-slot:hover, .reka-header-slot:focus-within) .reka-workspace-header {
+  .reka-shell:has(.reka-top-nav)[data-header-open="true"] .reka-workspace-header,
+  .reka-shell:has(.reka-top-nav) .reka-header-slot:focus-within .reka-workspace-header {
     padding-block: 8px; border-bottom-width: 1px; opacity: 1;
   }
 }
@@ -439,7 +442,33 @@
 .reka-practice .reka-chat-composer-actions .reka-button { min-height: 34px; padding: 6px 12px; font-size: .84rem; }
 
 /* Answers & History */
-.reka-history-status:not(:empty) { padding: 24px; border: 1px solid var(--reka-line); border-radius: 14px; background: var(--reka-sheet); }
+.reka-answers-controls { display: grid; gap: 10px; margin-bottom: 14px; }
+.reka-answers-controls input { width: 100%; padding-inline: 12px; }
+.reka-status-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.reka-pipeline-steps {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  list-style: none; margin: 0; padding: 0;
+}
+.reka-pipeline-steps li {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px;
+  font-size: .78rem; font-weight: 550; background: var(--reka-rail); color: var(--reka-muted);
+}
+.reka-pipeline-steps li[data-step="done"] { background: var(--reka-wash); color: var(--reka-accent); }
+.reka-pipeline-steps li[data-step="active"] {
+  background: var(--reka-wash); color: var(--reka-text); border: 1px solid var(--reka-accent);
+}
+.reka-answer-recovery-actions { margin-top: 10px; }
+[data-answer-state="pending"] :is(.reka-answer-state,.reka-answer-item-status) {
+  background: var(--reka-wash); color: var(--reka-text);
+}
+[data-verdict="incorrect"] :is(.reka-answer-state,.reka-answer-item-status),
+[data-verdict="no_answer"] :is(.reka-answer-state,.reka-answer-item-status) {
+  background: var(--reka-warn-wash); color: var(--reka-warn);
+}
+.reka-history-status:not(:empty) { padding: 24px; border: 1px solid var(--reka-line); border-radius: 14px; background: var(--reka-sheet); margin-bottom: 14px; }
 .reka-history-status > * + * { margin-top: 12px; }
 .reka-history-layout { display: grid; grid-template-columns: minmax(0,.82fr) minmax(0,1.35fr); gap: 18px; align-items: start; }
 .reka-answer-list { display: grid; gap: 7px; }
@@ -485,6 +514,11 @@
 .reka-stab-volatile { background: var(--reka-warn); }
 .reka-stab-consolidating { background: color-mix(in srgb, var(--reka-accent) 55%, var(--reka-rail)); }
 .reka-stab-crystallized { background: var(--reka-accent); }
+.reka-mastery-mastered { background: var(--reka-accent); }
+.reka-mastery-reviewed { background: color-mix(in srgb, var(--reka-accent) 58%, var(--reka-rail)); }
+.reka-mastery-due { background: var(--reka-warn); }
+.reka-mastery-revisit { background: color-mix(in srgb, var(--reka-warn) 70%, var(--reka-text)); }
+.reka-mastery-new { background: var(--reka-line); }
 .reka-stability-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: .8rem; color: var(--reka-muted); }
 .reka-stability-legend-item { display: inline-flex; align-items: center; gap: 6px; }
 .reka-stability-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }

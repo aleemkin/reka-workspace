@@ -64,7 +64,7 @@ export class SyncView extends RekaTabView {
           this.recoveryPanel = new AiRecoveryPanel(container, this.plugin.learningAi, () => {
             void store.refreshNotes();
             store.invalidateLearning();
-          });
+          }, this.focusRecovery);
         },
       );
     });
