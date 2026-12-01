@@ -28,6 +28,8 @@ func (r *AttemptRepo) PendingDetails(ctx context.Context, a *Attempt) (concept, 
 	return
 }
 func (r *AttemptRepo) ResolvePending(ctx context.Context, id, state string, now int64) error {
-	_, err := r.SQL().ExecContext(ctx, `UPDATE attempts SET pipeline_state=$2,resolved_at=$3,rev=rev+1 WHERE id=$1 AND pipeline_state='awaiting_input'`, id, state, now)
+	_, err := r.SQL().ExecContext(ctx, `UPDATE attempts SET pipeline_state=$2,resolved_at=$3,rev=rev+1,
+		recording_key=NULL,recording_digest=NULL,recording_size=NULL,recording_expires_at=NULL
+		WHERE id=$1 AND pipeline_state='awaiting_input'`, id, state, now)
 	return err
 }

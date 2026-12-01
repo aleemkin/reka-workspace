@@ -40,9 +40,11 @@ func New(cfg Config, local bool) (*S3, error) {
 		!bucketName.MatchString(cfg.Bucket) || cfg.KeyID == "" || cfg.Secret == "" {
 		return nil, errors.New("valid recording bucket endpoint and credentials are required")
 	}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.DisableCompression = true
 	return &S3{
 		endpoint: u, bucket: cfg.Bucket, key: aws.Credentials{AccessKeyID: cfg.KeyID, SecretAccessKey: cfg.Secret},
-		signer: v4.NewSigner(), client: &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+		signer: v4.NewSigner(), client: &http.Client{Timeout: 30 * time.Second, Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}, nil
 }
 
@@ -52,13 +54,11 @@ func (s *S3) request(ctx context.Context, method, key string) (*http.Request, er
 	return http.NewRequestWithContext(ctx, method, u.String(), nil)
 }
 
-func (s *S3) UploadURL(ctx context.Context, key string, size int64, expires time.Duration) (string, error) {
+func (s *S3) UploadURL(ctx context.Context, key string, _ int64, expires time.Duration) (string, error) {
 	r, err := s.request(ctx, http.MethodPut, key)
 	if err != nil {
 		return "", err
 	}
-	r.ContentLength = size
-	r.Header.Set("Content-Length", strconv.FormatInt(size, 10))
 	r.Header.Set("If-None-Match", "*")
 	query := r.URL.Query()
 	query.Set("X-Amz-Expires", strconv.FormatInt(max(1, int64(expires/time.Second)), 10))

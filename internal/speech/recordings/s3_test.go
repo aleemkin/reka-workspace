@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-func TestUploadURLSignsObjectSizeAndCreateOnlyCondition(t *testing.T) {
+func TestUploadURLSignsCreateOnlyCondition(t *testing.T) {
 	store, err := New(Config{
 		Endpoint: "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.r2.cloudflarestorage.com",
 		Bucket:   "private-answers", KeyID: "test-key", Secret: "test-secret",
@@ -27,7 +27,7 @@ func TestUploadURLSignsObjectSizeAndCreateOnlyCondition(t *testing.T) {
 	}
 	q := u.Query()
 	if u.Path != "/private-answers/answers/attempt/1/grant" || q.Get("X-Amz-Expires") != "300" ||
-		q.Get("X-Amz-SignedHeaders") != "content-length;host;if-none-match" || q.Get("X-Amz-Signature") == "" {
+		q.Get("X-Amz-SignedHeaders") != "host;if-none-match" || q.Get("X-Amz-Signature") == "" {
 		t.Fatal("presigned upload has the wrong object, expiry, or header constraints")
 	}
 }

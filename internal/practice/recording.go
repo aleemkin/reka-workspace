@@ -78,14 +78,12 @@ func (s *Submissions) AuthorizeUpload(ctx context.Context, id string, size int64
 			return ErrConflict
 		}
 		now := s.clock.Now()
-		if a.RecordingKey != nil && a.RecordingExpiresAt != nil && *a.RecordingExpiresAt > now.UnixMilli() {
-			if a.RecordingDigest == nil || *a.RecordingDigest != digest || a.RecordingSize == nil || *a.RecordingSize != size {
-				return ErrUploadLimit
-			}
+		if a.RecordingKey != nil && a.RecordingExpiresAt != nil && *a.RecordingExpiresAt > now.UnixMilli() &&
+			a.RecordingDigest != nil && *a.RecordingDigest == digest && a.RecordingSize != nil && *a.RecordingSize == size {
 			key, expires = *a.RecordingKey, *a.RecordingExpiresAt
 			return nil
 		}
-		active, err := attempts.CountActiveRecordingGrants(ctx, tenant.UserID, now.UnixMilli())
+		active, err := attempts.CountActiveRecordingGrants(ctx, tenant.UserID, id, now.UnixMilli())
 		if err != nil {
 			return err
 		}

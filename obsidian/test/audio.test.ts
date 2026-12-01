@@ -20,6 +20,12 @@ test('recording upload preserves bytes and only sends credentials to the Reka AP
   }) as typeof fetch;
   try {
     const api = new RekaApi(async request => {
+      if (request.method === 'PUT') {
+        requests.push('PUT transport');
+        assert.equal(request.headers.Authorization, undefined);
+        assert.deepEqual(request.headers, { 'If-None-Match': '*' });
+        return { status: 200, json: null };
+      }
       requests.push(new URL(request.url).pathname);
       assert.equal(request.headers.Authorization, 'Bearer token');
       if (request.url.endsWith('/confirm')) {
@@ -31,9 +37,12 @@ test('recording upload preserves bytes and only sends credentials to the Reka AP
     }, () => 'token');
     assert.deepEqual(await api.uploadRecording('attempts/attempt', new Blob([bytes])), { pipeline_state: 'received' });
     assert.deepEqual(requests, ['/api/v1/attempts/attempt/recording', 'PUT storage', '/api/v1/attempts/attempt/recording/confirm']);
+    globalThis.fetch = (async () => { throw new TypeError('CORS'); }) as typeof fetch;
+    assert.deepEqual(await api.uploadRecording('attempts/attempt', new Blob([bytes])), { pipeline_state: 'received' });
+    assert.deepEqual(requests.slice(-3), ['/api/v1/attempts/attempt/recording', 'PUT transport', '/api/v1/attempts/attempt/recording/confirm']);
     const unsafe = new RekaApi(async () => ({ status: 200, json: { url: 'https://other.example/key?X-Amz-Signature=test', key: 'key' } }), () => 'token');
     await assert.rejects(unsafe.uploadRecording('attempts/attempt', new Blob([bytes])), /Invalid recording upload/);
-    assert.equal(requests.length, 3);
+    assert.equal(requests.length, 6);
   } finally {
     globalThis.fetch = prior;
   }

@@ -37,16 +37,12 @@ export class RekaApi {
     if (bearer) headers.Authorization = `Bearer ${bearer}`;
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     let response: HttpResponse;
-    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      response = await Promise.race([
-        this.transport({ url: url.toString(), method, headers,
-          ...(body === undefined ? {} : { body: JSON.stringify(body) }) }),
-        new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), this.timeoutMs); }),
-      ]);
+      response = await this.sendTransport({ url: url.toString(), method, headers,
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     } catch {
       throw new Error('Reka did not respond. Check your connection and retry; reopen the view to reconcile accepted work.');
-    } finally { if (timer !== undefined) clearTimeout(timer); }
+    }
     this.checkSession(response.status, bearer);
     if (response.status < 200 || response.status >= 300) {
       const messages: Record<number, string> = {
@@ -61,6 +57,15 @@ export class RekaApi {
     }
     return response.status === 204 ? {} : object(response.json);
   }
+  private async sendTransport(request: HttpRequest, timeoutMs = this.timeoutMs): Promise<HttpResponse> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        this.transport(request),
+        new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), timeoutMs); }),
+      ]);
+    } finally { if (timer !== undefined) clearTimeout(timer); }
+  }
   async uploadRecording(route: string, blob: Blob): Promise<Record<string, unknown>> {
     const bytes = await blob.arrayBuffer();
     const digest = await crypto.subtle.digest('SHA-256', bytes);
@@ -72,18 +77,42 @@ export class RekaApi {
     const cloud = upload.protocol === 'https:' && /^[a-f0-9]{32}\.r2\.cloudflarestorage\.com$/u.test(upload.hostname);
     if ((!cloud && !(local && ['http:', 'https:'].includes(upload.protocol))) || upload.username || upload.password ||
       upload.hash || !upload.searchParams.has('X-Amz-Signature')) throw new Error('Invalid recording upload destination.');
+    const headers = { 'If-None-Match': '*' };
+    const deadline = Date.now() + this.timeoutMs;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
-    const response = await fetch(upload, {
-      method: 'PUT', body: bytes, headers: { 'If-None-Match': '*' },
-      redirect: 'error', credentials: 'omit', signal: controller.signal,
-    }).catch(() => null).finally(() => clearTimeout(timer));
-    if (response && !response.ok && response.status !== 412) throw new Error('Recording upload failed. Try again.');
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; controller.abort(); }, this.timeoutMs);
+    let status: number | null = null;
+    try {
+      status = (await fetch(upload, {
+        method: 'PUT', body: bytes, headers,
+        redirect: 'error', credentials: 'omit', signal: controller.signal,
+      })).status;
+    } catch {
+      const remaining = deadline - Date.now();
+      if (!timedOut && remaining > 0) {
+        try {
+          status = (await this.sendTransport({ url: upload.toString(), method: 'PUT', headers, body: bytes }, remaining)).status;
+        } catch (err) {
+          if (err instanceof Error && err.message === 'timeout') timedOut = true;
+        }
+      }
+    } finally { clearTimeout(timer); }
+    if (status !== null && (status < 200 || status >= 300) && status !== 412) throw new Error('Recording upload failed. Try again.');
     try {
       return await this.request('POST', `${route}/recording/confirm`, { key: text(grant.key) });
     } catch (error) {
-      if (response) throw error;
-      throw new Error('The recording upload was interrupted. Submit the same recording again.');
+      if (status !== null) {
+        if (error instanceof ApiError && error.status === 409) {
+          throw new ApiError(409, error.data?.error === 'recording is not available yet'
+            ? 'Recording upload could not be verified by storage. Try again.'
+            : 'This question was already submitted or skipped.', error.data);
+        }
+        throw error;
+      }
+      throw new Error(timedOut
+        ? 'The recording upload was interrupted. Submit the same recording again.'
+        : 'Recording upload failed. Check your connection and try again.');
     }
   }
 

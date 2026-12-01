@@ -15,10 +15,11 @@ func (r *AttemptRepo) LockRecordingGrants(ctx context.Context, userID string) er
 	return err
 }
 
-func (r *AttemptRepo) CountActiveRecordingGrants(ctx context.Context, userID string, now int64) (int, error) {
+func (r *AttemptRepo) CountActiveRecordingGrants(ctx context.Context, userID, excludeAttemptID string, now int64) (int, error) {
 	var count int
 	err := r.SQL().QueryRowContext(ctx, `SELECT count(*) FROM attempts a JOIN vaults v ON v.id=a.vault_id
-		WHERE v.user_id=$1 AND a.recording_expires_at>$2 AND a.recording_key IS NOT NULL`, userID, now).Scan(&count)
+		WHERE v.user_id=$1 AND a.pipeline_state='awaiting_input' AND a.recording_expires_at>$2 AND a.recording_key IS NOT NULL AND a.id<>$3`,
+		userID, now, excludeAttemptID).Scan(&count)
 	return count, err
 }
 

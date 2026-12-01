@@ -25,10 +25,16 @@ func TestConcurrentConfirmationEnqueuesOnce(t *testing.T) {
 		services = append(services, practice.NewSubmissions(backend, objects, backend.NewJobQueue(), nil, nil))
 	}
 	wav := []byte("RIFF....WAVE")
+	firstGrant, err := services[0].AuthorizeUpload(f.Context, q.AttemptID, int64(len(wav)), fmt.Sprintf("%x", sha256.Sum256(wav)))
+	testkit.RequireNoError(t, err)
+	if _, err := services[0].ConfirmUpload(f.Context, q.AttemptID, firstGrant.Key); !errors.Is(err, practice.ErrRecordingPending) {
+		t.Fatalf("confirmation before upload: %v", err)
+	}
+	wav = []byte("RIFF....WAVE!")
 	grant, err := services[0].AuthorizeUpload(f.Context, q.AttemptID, int64(len(wav)), fmt.Sprintf("%x", sha256.Sum256(wav)))
 	testkit.RequireNoError(t, err)
-	if _, err := services[0].ConfirmUpload(f.Context, q.AttemptID, grant.Key); !errors.Is(err, practice.ErrRecordingPending) {
-		t.Fatalf("confirmation before upload: %v", err)
+	if grant.Key == firstGrant.Key {
+		t.Fatalf("rerecord reused superseded key %s", grant.Key)
 	}
 	objects.Put(grant.Key, wav)
 	var wg sync.WaitGroup
