@@ -21,7 +21,7 @@ func TestCustomProviderPreservesChatGPTAndWakesPausedLearning(t *testing.T) {
 	f.connect(t)
 	db := f.service.DB.Writer()
 	const key = "fixture-private-api-key"
-	const model = "deepseek-flash"
+	const model = "DeepSeek-V4.1-Flash-1017"
 	var requests atomic.Int64
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var payload struct {

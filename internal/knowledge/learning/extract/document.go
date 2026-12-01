@@ -11,7 +11,7 @@ import (
 	learning "github.com/aleemkin/reka/internal/knowledge/learning/content"
 )
 
-const OutlineThreshold = 10000
+const OutlineThreshold = 20000
 
 // DocumentExtractor builds concepts from a note, using an outline to preserve
 // complete source coverage when the note needs multiple requests.

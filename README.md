@@ -38,7 +38,7 @@ Traditional flashcards require manual question formulation and passive text revi
 ## Key Features
 
 - **Offline-First Vault Synchronization**: Powered by PouchDB in the Obsidian plugin and CouchDB on the server, with conflict preservation and rename tracking.
-- **Automated Concept Extraction & Reconciliation**: Long-form notes (even >10,000 tokens) are outlined and decomposed into atomic concepts (`definition`, `mechanism`, `rule`, `fact`) with zero information loss.
+- **Automated Concept Extraction & Reconciliation**: Long-form notes (even >20,000 tokens) are outlined and decomposed into atomic concepts (`definition`, `mechanism`, `rule`, `fact`) with zero information loss.
 - **Multi-Angle Spoken Questions**: Questions test recall across angles (`explain`, `scenario`, `contrast`, `edge_case`) with strict word counts and weighted, required rubric criteria.
 - **Accurate Speech-to-Text**: Low-latency ASR through Cloudflare Workers AI Whisper Large v3 Turbo with connection pooling, automatic failover across accounts, and speech token verification.
 - **FSRS-6 / FSRS-5 Spaced Repetition**: State-of-the-art memory modeling computing stability, difficulty, retrievability, and optimal review intervals with randomized fuzzing to prevent review clumping.

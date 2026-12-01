@@ -85,7 +85,7 @@ func customProfile(provider string) Profile {
 	// Custom model IDs are user-selected. Use a conservative local admission estimate.
 	contextTokens := 96000
 	if provider == "deepseek" {
-		contextTokens = 256000
+		contextTokens = 1000000
 	}
 	return Profile{ContextTokens: contextTokens, OutputTokens: 32768}
 }

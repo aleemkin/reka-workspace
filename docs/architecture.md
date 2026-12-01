@@ -204,8 +204,8 @@ Reka uses an offline-first, conflict-preserving note reconciliation pipeline:
    - `raw_hash`: SHA-256 of the exact file bytes. Used for rapid no-op checks.
    - `semantic_hash`: SHA-256 of normalized text (ignoring leading/trailing whitespace and line ending differences).
 3. **Chunking Strategy for Large Notes**:
-   - Notes $\le 10,000$ tokens: Extracted in a single prompt call.
-   - Notes $> 10,000$ tokens: An outline planning pass segments the note into ~6,000 token spans based on semantic boundaries, extracting concepts in recursive batches while ensuring full coverage.
+   - Notes $\le 20,000$ tokens: Extracted in a single prompt call.
+   - Notes $> 20,000$ tokens: An outline planning pass segments the note into ~6,000 token spans based on semantic boundaries, extracting concepts in recursive batches while ensuring full coverage.
 4. **Reconciliation Actions**:
    - `ActionCreateNew`: Concept is newly discovered; creates a new `concept` record and triggers initial question generation.
    - `ActionUpdate`: Concept content has evolved; creates an incremented `concept_version` and flags obsolete questions.
