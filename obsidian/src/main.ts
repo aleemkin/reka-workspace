@@ -13,6 +13,7 @@ import { ChatView } from './features/chat/view';
 import { ConceptView } from './features/library/concept-view';
 import { LibraryView } from './features/library/library-view';
 import { NoteView } from './features/library/note-view';
+import { MobileNavbarController } from './features/mobile-bar';
 import { PracticeView } from './features/practice/view';
 import { ProgressView } from './features/progress/progress-view';
 import { defaultSettings, type Settings } from './features/settings/state';
@@ -35,6 +36,7 @@ import {
   openRekaTab,
   openSourceFile,
 } from './features/workspace';
+import { enforceRekaTabLimit, touchRekaLeaf } from './features/tab-limit';
 import { RekaStore } from './state/store';
 import type { Binding } from './sync/types';
 import { VaultSync, queueRename } from './sync/vault';
@@ -55,6 +57,7 @@ export default class RekaPlugin extends Plugin {
   learningAi!: LearningAi;
   chatGPT!: ChatGPTConnection;
   store!: RekaStore;
+  mobileBar!: MobileNavbarController;
   busy = false;
   restoring = true;
   status = '';
@@ -95,6 +98,7 @@ export default class RekaPlugin extends Plugin {
     this.store = new RekaStore(this, message => {
       if (this.active) new Notice(message);
     });
+    this.mobileBar = new MobileNavbarController(this);
 
     const hostKey = 'reka-chatgpt-host-id';
     const savedHost = this.app.secretStorage.getSecret(hostKey);
@@ -140,6 +144,11 @@ export default class RekaPlugin extends Plugin {
     this.addCommand({ id: 'sync-status', name: 'Open sync and preparation', callback: () => { void this.openSyncTab(); } });
     this.addCommand({ id: 'download-vault', name: 'Download a vault from Reka', callback: () => { void this.downloadVault().catch(error => this.fail(error)); } });
 
+    this.registerEvent(this.app.workspace.on('active-leaf-change', leaf => {
+      if (leaf && (ALL_REKA_VIEWS as readonly string[]).includes(leaf.getViewState().type)) {
+        touchRekaLeaf(leaf);
+      }
+    }));
     this.registerEvent(this.app.workspace.on('file-menu', (menu, file) => {
       if (file instanceof TFile) this.addNoteActions(menu, file);
     }));
@@ -188,6 +197,7 @@ export default class RekaPlugin extends Plugin {
     this.registerInterval(window.setInterval(() => this.schedule(), 5 * 60_000));
     this.app.workspace.onLayoutReady(() => {
       this.ready = true;
+      this.mobileBar.init();
       void this.restore();
     });
     this.render();
@@ -259,6 +269,8 @@ export default class RekaPlugin extends Plugin {
     leaf ??= workspace.getLeaf('tab');
     await leaf.loadIfDeferred();
     if (!(leaf.view instanceof PracticeView)) await leaf.setViewState({ type: PRACTICE_VIEW, active: true });
+    touchRekaLeaf(leaf);
+    enforceRekaTabLimit(workspace, ALL_REKA_VIEWS, { keepLeaf: leaf });
     await workspace.revealLeaf(leaf);
     return leaf;
   }
@@ -367,6 +379,7 @@ export default class RekaPlugin extends Plugin {
 
   onunload(): void {
     this.active = false;
+    this.mobileBar?.dispose();
     this.store?.dispose();
     this.speechPlayback?.clear();
     this.chatGPT?.cancel();

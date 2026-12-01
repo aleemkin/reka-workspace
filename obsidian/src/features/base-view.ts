@@ -1,4 +1,4 @@
-import { ItemView, WorkspaceLeaf } from 'obsidian';
+import { ItemView, Platform, WorkspaceLeaf } from 'obsidian';
 import type RekaPlugin from '../main';
 import { renderConnection } from './library/notes';
 import { PRACTICE_VIEW, renderWorkspaceHeader, type RekaViewType } from './workspace';
@@ -19,6 +19,7 @@ export abstract class RekaTabView extends ItemView {
   private topRevealEl!: HTMLElement;
   private headerSlotEl!: HTMLElement;
   private hideHeaderTimer?: ReturnType<typeof setTimeout>;
+  private navObserver?: ResizeObserver;
   private unsubscribe?: () => void;
 
   constructor(leaf: WorkspaceLeaf, protected plugin: RekaPlugin) {
@@ -67,6 +68,7 @@ export abstract class RekaTabView extends ItemView {
       this.onStoreUpdate();
     });
     this.onMounted();
+    this.plugin.mobileBar?.sync();
     this.renderView();
   }
 
@@ -74,10 +76,16 @@ export abstract class RekaTabView extends ItemView {
     this.closed = true;
     clearTimeout(this.hideHeaderTimer);
     this.hideHeaderTimer = undefined;
+    this.navObserver?.disconnect();
+    this.navObserver = undefined;
     this.unsubscribe?.();
     this.unsubscribe = undefined;
     this.onBeforeClose();
     this.contentEl.empty();
+  }
+
+  override onResize(): void {
+    this.updateMobileBottomInset();
   }
 
   protected onMounted(): void {}
@@ -110,6 +118,56 @@ export abstract class RekaTabView extends ItemView {
       this.registerDomEvent(target, 'mouseenter', () => this.openHeaderBar());
       this.registerDomEvent(target, 'mouseleave', () => this.scheduleHideHeaderBar());
     }
+
+    if (Platform.isMobile) {
+      this.setupMobileInsets();
+    }
+  }
+
+  private setupMobileInsets(): void {
+    const doc = this.contentEl.ownerDocument;
+    const win = doc.defaultView;
+    const navbar = doc.querySelector<HTMLElement>('.mobile-navbar');
+    if (navbar && typeof ResizeObserver !== 'undefined') {
+      this.navObserver = new ResizeObserver(() => this.updateMobileBottomInset());
+      this.navObserver.observe(navbar);
+    }
+    if (win) {
+      this.registerDomEvent(win, 'resize', () => this.updateMobileBottomInset());
+      if (win.visualViewport) {
+        const vv = win.visualViewport;
+        const onViewport = () => this.updateMobileBottomInset();
+        vv.addEventListener('resize', onViewport);
+        this.register(() => vv.removeEventListener('resize', onViewport));
+      }
+    }
+    this.updateMobileBottomInset();
+  }
+
+  private updateMobileBottomInset(): void {
+    if (!Platform.isMobile || this.closed) return;
+    const doc = this.contentEl.ownerDocument;
+    const win = doc.defaultView;
+    const keyboardOpen = doc.body.classList.contains('is-keyboard-open') ||
+      (!!win?.visualViewport && win.innerHeight - win.visualViewport.height > 140);
+    if (keyboardOpen) {
+      this.contentEl.style.setProperty('--reka-mobile-bottom', '0px');
+      return;
+    }
+    if (this.plugin.mobileBar?.integrated && !doc.body.classList.contains('reka-mobile-bar-visible')) {
+      this.contentEl.style.setProperty('--reka-mobile-bottom', 'env(safe-area-inset-bottom, 0px)');
+      return;
+    }
+    const navbar = doc.querySelector<HTMLElement>('.mobile-navbar');
+    if (!navbar) return;
+    const navRect = navbar.getBoundingClientRect();
+    const elRect = this.contentEl.getBoundingClientRect();
+    if (navRect.height > 0 && navRect.width > 0 && elRect.height > 0) {
+      const overlap = Math.max(0, Math.ceil(elRect.bottom - navRect.top) + 10);
+      this.contentEl.style.setProperty('--reka-mobile-bottom', `${overlap}px`);
+    } else if (navRect.height === 0) {
+      this.contentEl.style.setProperty('--reka-mobile-bottom', '0px');
+    }
   }
 
   private openHeaderBar(): void {
@@ -130,11 +188,12 @@ export abstract class RekaTabView extends ItemView {
     if (this.closed) return;
     this.contentEl.dataset.rekaTheme = this.plugin.settings.appearance;
     this.updateTabTitle();
+    if (Platform.isMobile) this.updateMobileBottomInset();
 
     renderWorkspaceHeader(this.headerEl, this.plugin, this.getViewType(), {
       showStatus: this.showStatusInHeader(),
       locked: this.isSessionLocked(),
-      onCloseTab: this.getViewType() !== PRACTICE_VIEW ? () => this.closeTab() : undefined,
+      onCloseTab: this.getViewType() !== PRACTICE_VIEW && !Platform.isMobile ? () => this.closeTab() : undefined,
     });
 
     const connected = !this.plugin.restoring && !!this.plugin.connection;

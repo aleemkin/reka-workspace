@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { RekaApi } from '../src/api/client';
 import { conceptState, conceptStateLabel, readConcepts } from '../src/features/library/map-data';
+import { enforceRekaTabLimit, MAX_REKA_TABS, touchRekaLeaf } from '../src/features/tab-limit';
 import { RekaStore } from '../src/state/store';
 import type RekaPlugin from '../src/main';
+import type { Workspace, WorkspaceLeaf } from 'obsidian';
 
 test('readConcepts parses rich concept metadata and computes state labels', async () => {
   const now = 1_700_000_000_000;
@@ -148,4 +150,49 @@ test('RekaStore shares state across subscribers, resolves renames, and resets on
 
   unsubscribe();
   store.dispose();
+});
+
+test('enforceRekaTabLimit keeps at most 15 tabs by closing oldest unpinned tabs', () => {
+  assert.equal(MAX_REKA_TABS, 15);
+  const leaves: Array<{
+    type: string;
+    pinned?: boolean;
+    detached: boolean;
+    getViewState: () => { type: string; pinned?: boolean };
+    detach: () => void;
+  }> = [];
+
+  for (let i = 0; i < 17; i++) {
+    const type = i === 0 ? 'reka-practice' : 'reka-concept';
+    const leaf = {
+      type,
+      pinned: i === 1,
+      detached: false,
+      getViewState() { return { type: this.type, pinned: this.pinned }; },
+      detach() { this.detached = true; },
+    };
+    leaves.push(leaf);
+    touchRekaLeaf(leaf as unknown as WorkspaceLeaf);
+  }
+
+  // Touch tab 2 so tab 3 becomes the oldest unpinned concept tab after practice (0) and pinned (1)
+  touchRekaLeaf(leaves[2] as unknown as WorkspaceLeaf);
+
+  const workspace = {
+    getLeavesOfType: (type: string) => leaves.filter(l => !l.detached && l.type === type) as unknown as WorkspaceLeaf[],
+  } as unknown as Workspace;
+
+  const closed = enforceRekaTabLimit(workspace, ['reka-practice', 'reka-concept'], {
+    keepLeaf: leaves[16] as unknown as WorkspaceLeaf,
+    protectedTypes: ['reka-practice'],
+  });
+
+  assert.equal(closed, 2);
+  assert.equal(leaves.filter(l => !l.detached).length, 15);
+  assert.equal(leaves[0]!.detached, false); // protected active practice
+  assert.equal(leaves[1]!.detached, false); // pinned
+  assert.equal(leaves[2]!.detached, false); // recently touched
+  assert.equal(leaves[3]!.detached, true);  // oldest unpinned
+  assert.equal(leaves[4]!.detached, true);  // second oldest unpinned
+  assert.equal(leaves[16]!.detached, false); // keepLeaf
 });

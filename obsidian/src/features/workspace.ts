@@ -1,6 +1,7 @@
 import { Platform, TFile, WorkspaceLeaf } from 'obsidian';
 import type RekaPlugin from '../main';
 import type { ChatSubject } from '../api/learning-ai';
+import { enforceRekaTabLimit, touchRekaLeaf } from './tab-limit';
 import { action } from './ui';
 
 export const PRACTICE_VIEW = 'reka-practice';
@@ -85,6 +86,11 @@ export async function openRekaTab(
   }
   await leaf.loadIfDeferred();
   await leaf.setViewState({ type, state, active: true });
+  touchRekaLeaf(leaf);
+  const protectedTypes = plugin.store.recording || (plugin.store.busy && !!plugin.store.question)
+    ? [PRACTICE_VIEW]
+    : [];
+  enforceRekaTabLimit(workspace, ALL_REKA_VIEWS, { keepLeaf: leaf, protectedTypes });
   await workspace.revealLeaf(leaf);
   return leaf;
 }
