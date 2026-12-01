@@ -1,13 +1,12 @@
 import notebook from '../../assets/practice-notebook.webp';
-import { setIcon } from 'obsidian';
 import { action, iconLabel } from '../ui';
 
 export interface PracticeSummary { available: number; reviewed: number; nextDue: number }
 
 export function renderOverview(parent: HTMLElement, state: {
   summary?: PracticeSummary; question?: string; hasQuestion: boolean; hasRecording: boolean;
-  working: boolean; error?: string; librarySummary?: string; answersSummary?: string;
-  start: () => void; progress: () => void; library: () => void; answers: () => void; syncStatus: () => void;
+  working: boolean; error?: string;
+  start: () => void; progress: () => void; syncStatus: () => void;
 }): void {
   const overview = parent.createEl('section', { cls: 'reka-overview' });
   const date = new Date();
@@ -45,21 +44,4 @@ export function renderOverview(parent: HTMLElement, state: {
     primary: true, icon: 'arrow-right', focus: 'overview-start', disabled: state.working,
   });
   if (state.error) overview.createEl('p', { cls: 'reka-inline-error', text: state.error, attr: { role: 'status' } });
-
-  const section = overview.createEl('section', { cls: 'reka-deck-list' });
-  section.createEl('h3', { cls: 'reka-explore-heading', text: 'Explore' });
-  const list = section.createEl('ul', { cls: 'reka-entry-list' });
-  const destinations = [
-    { label: 'Library', icon: 'book-open', detail: state.librarySummary || 'Browse notes and check their preparation status', open: state.library },
-    { label: 'Answers', icon: 'message-square', detail: state.answersSummary || 'See your submitted answers and feedback', open: state.answers },
-    { label: 'Progress', icon: 'chart-no-axes-column', detail: summary?.reviewed
-      ? `${summary.reviewed} ${summary.reviewed === 1 ? 'review' : 'reviews'} completed today`
-      : 'See your review activity and what’s coming up', open: state.progress },
-  ];
-  for (const { label, icon, detail, open } of destinations) {
-    const row = action(list.createEl('li'), label, open, { icon, focus: `home-${label.toLowerCase()}` });
-    row.addClass('reka-entry', 'reka-destination');
-    row.children[1]!.createEl('small', { text: detail });
-    setIcon(row.createSpan({ cls: 'reka-destination-arrow', attr: { 'aria-hidden': 'true' } }), 'chevron-right');
-  }
 }

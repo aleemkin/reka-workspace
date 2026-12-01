@@ -1,0 +1,147 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { RekaApi } from '../src/api/client';
+import { conceptState, conceptStateLabel, readConcepts } from '../src/features/library/map-data';
+import { RekaStore } from '../src/state/store';
+import type RekaPlugin from '../src/main';
+
+test('readConcepts parses rich concept metadata and computes state labels', async () => {
+  const now = 1_700_000_000_000;
+  const api = new RekaApi(async request => {
+    const url = new URL(request.url);
+    assert.equal(url.pathname, '/api/v1/vaults/v1/concepts');
+    return {
+      status: 200,
+      json: {
+        concepts: [
+          {
+            id: 'c1',
+            note_id: 'n1',
+            note_title: 'Spaced Repetition',
+            note_path: 'Notes/Spaced Repetition.md',
+            title: 'Testing Effect',
+            statement: 'Active retrieval strengthens memory more than passive rereading.',
+            kind: 'principle',
+            importance: 'core',
+            position: 2,
+            key_terms: ['retrieval', { term: 'desirable difficulty' }],
+            anchors: [{ quote: 'Recall strengthens retention.' }],
+            missing_prerequisites: ['Working memory basics'],
+            mastered: true,
+            schedule: {
+              due_at: now + 86_400_000,
+              last_reviewed_at: now - 86_400_000,
+              reps: 5,
+              lapses: 1,
+              stability: 72.5,
+              active_misconception: false,
+              misconception_clear_streak: 2,
+            },
+          },
+          {
+            id: 'c2',
+            note_id: 'n1',
+            title: 'Spacing Interval',
+            statement: 'Distributing reviews over time improves recall.',
+            schedule: { reps: 1, due_at: now - 1000, active_misconception: true },
+          },
+        ],
+        next_cursor: '',
+      },
+    };
+  }, () => 'rk_live_token');
+
+  const concepts = await readConcepts(api, 'v1');
+  assert.equal(concepts.length, 2);
+  const [c1, c2] = concepts;
+  assert.equal(c1!.kind, 'principle');
+  assert.equal(c1!.importance, 'core');
+  assert.equal(c1!.position, 2);
+  assert.deepEqual(c1!.keyTerms, ['retrieval', 'desirable difficulty']);
+  assert.deepEqual(c1!.anchors, ['Recall strengthens retention.']);
+  assert.deepEqual(c1!.missingPrerequisites, ['Working memory basics']);
+  assert.equal(c1!.mastered, true);
+  assert.equal(c1!.stabilityDays, 72.5);
+  assert.equal(c1!.lapses, 1);
+  assert.equal(conceptState(c1!, now), 'reviewed');
+  assert.equal(conceptStateLabel(c1!, now), 'Mastered');
+
+  assert.equal(conceptState(c2!, now), 'revisit');
+  assert.equal(conceptStateLabel(c2!, now), 'Needs another look');
+});
+
+test('RekaStore shares state across subscribers, resolves renames, and resets on account switch', async () => {
+  const api = new RekaApi(async request => {
+    const path = new URL(request.url).pathname;
+    if (path.endsWith('/practice/pending')) return { status: 200, json: { done: true } };
+    if (path.endsWith('/practice/summary')) return { status: 200, json: { total_available: 3, reviewed_today: 1, next_due_at: 0 } };
+    if (path.endsWith('/notes')) {
+      return {
+        status: 200,
+        json: { notes: [{ id: 'n1', path: 'Old.md', lifecycle: 'active', enrolled: true, extraction_state: 'done' }] },
+      };
+    }
+    if (path.endsWith('/practice/history')) return { status: 200, json: { reviews: [] } };
+    if (path.endsWith('/concepts')) {
+      return {
+        status: 200,
+        json: {
+          concepts: [{ id: 'c1', note_id: 'n1', title: 'Concept One', statement: 'Explanation', schedule: { reps: 0 } }],
+        },
+      };
+    }
+    if (path.endsWith('/analytics')) return { status: 200, json: { total_reviews: 4, forecast_7d: [], top_struggling_concepts: [] } };
+    return { status: 200, json: {} };
+  }, () => 'rk_live_token');
+
+  const fakePlugin = {
+    api,
+    restoring: false,
+    connection: {
+      ownerId: 'u1',
+      vaultId: 'v1',
+      localName: 'Vault',
+      connected: true,
+      receipts: {},
+      renames: [{ from: 'Old.md', to: 'New.md', noteId: 'n1' }],
+    },
+    settings: {
+      appearance: 'obsidian',
+      installationId: '00000000-0000-0000-0000-000000000000',
+      autoSync: false,
+      binding: null,
+      lastSyncedAt: 123,
+      practiceAttempts: {},
+    },
+    speechPlayback: { play: () => {} },
+    save: async () => {},
+  } as unknown as RekaPlugin;
+
+  const store = new RekaStore(fakePlugin, () => {});
+  let notifications = 0;
+  const unsubscribe = store.subscribe(() => { notifications++; });
+
+  store.syncWithPlugin();
+  await store.startup;
+  await store.refreshLearning(true);
+
+  assert.equal(store.account, 'u1:v1');
+  assert.ok(notifications > 0);
+  assert.equal(store.summary?.available, 3);
+  assert.equal(store.findNoteForPath('New.md')?.id, 'n1');
+  assert.equal(store.findConcept('c1')?.title, 'Concept One');
+
+  store.results.set('att1', { id: 'eval1', completed: true, transcript: 'spoken' });
+  store.prompts.set('att1', { title: 'New', question: 'Why?', conceptId: 'c1' });
+  assert.equal(store.findEvaluation('eval1')?.id, 'att1');
+
+  // Account switch resets cached state cleanly
+  (fakePlugin as { connection: unknown }).connection = null;
+  store.syncWithPlugin();
+  assert.equal(store.account, undefined);
+  assert.equal(store.findConcept('c1'), undefined);
+  assert.equal(store.findEvaluation('eval1'), undefined);
+
+  unsubscribe();
+  store.dispose();
+});

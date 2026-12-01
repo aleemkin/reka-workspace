@@ -1,30 +1,51 @@
-import { Notice, Platform, Plugin, FuzzySuggestModal, Menu, Modal, TFile, WorkspaceLeaf, requestUrl } from 'obsidian';
-import { PRACTICE_VIEW, PracticeView } from './features/practice/view';
-import { FollowUpChat } from './features/chat/view';
-import { AiRecovery } from './features/practice/recovery';
-import { LearningAi, type ChatSubject } from './api/learning-ai';
+import { Notice, Platform, Plugin, FuzzySuggestModal, Menu, TFile, WorkspaceLeaf, requestUrl } from 'obsidian';
+import type { ChatSubject } from './api/learning-ai';
+import { LearningAi } from './api/learning-ai';
 import { messageOf, RekaApi } from './api/client';
-import { SpeechPlayback } from './audio/speech';
-import { Auth } from './auth/session';
-import { ChatGPTConnection } from './auth/chatgpt';
 import { SERVER, type RemoteVault } from './api/models';
+import { SpeechPlayback } from './audio/speech';
+import { ChatGPTConnection } from './auth/chatgpt';
+import { Auth } from './auth/session';
+import { AnswerDetailView } from './features/answers/answer-view';
+import { AnswersView } from './features/answers/answers-view';
+import { RekaTabView } from './features/base-view';
+import { ChatView } from './features/chat/view';
+import { ConceptView } from './features/library/concept-view';
+import { LibraryView } from './features/library/library-view';
+import { NoteView } from './features/library/note-view';
+import { PracticeView } from './features/practice/view';
+import { ProgressView } from './features/progress/progress-view';
 import { defaultSettings, type Settings } from './features/settings/state';
+import { RekaSettingsTab } from './features/settings/tab';
+import { SettingsView } from './features/settings/view';
+import { SyncView } from './features/sync/sync-view';
+import {
+  ALL_REKA_VIEWS,
+  ANSWERS_VIEW,
+  ANSWER_VIEW,
+  CHAT_VIEW,
+  CONCEPT_VIEW,
+  LIBRARY_VIEW,
+  NOTE_VIEW,
+  PRACTICE_VIEW,
+  PROGRESS_VIEW,
+  SETTINGS_VIEW,
+  SYNC_VIEW,
+  chatSubjectKey,
+  openRekaTab,
+  openSourceFile,
+} from './features/workspace';
+import { RekaStore } from './state/store';
 import type { Binding } from './sync/types';
 import { VaultSync, queueRename } from './sync/vault';
-import { RekaSettingsTab } from './features/settings/tab';
 
 const SYNC_QUIET_MS = 10_000;
-
-type RekaDestination =
-  | { page: 'practice'; noteId?: string; file?: TFile }
-  | { page: 'note'; file: TFile }
-  | { page: 'overview' | 'notes' | 'progress' };
 
 /**
  * Reka Obsidian Plugin.
  *
  * Provides spaced retrieval practice, PouchDB sync with CouchDB, audio answer recording,
- * and ChatGPT PKCE integration directly inside Obsidian.
+ * dedicated concept & follow-up tutor tabs, and ChatGPT PKCE integration directly inside Obsidian.
  */
 export default class RekaPlugin extends Plugin {
   declare settings: Settings;
@@ -33,11 +54,11 @@ export default class RekaPlugin extends Plugin {
   speechPlayback!: SpeechPlayback;
   learningAi!: LearningAi;
   chatGPT!: ChatGPTConnection;
+  store!: RekaStore;
   busy = false;
   restoring = true;
   status = '';
 
-  private aiDialog?: Modal;
   private tab!: RekaSettingsTab;
   private statusBar!: HTMLElement;
   private active = true;
@@ -45,7 +66,7 @@ export default class RekaPlugin extends Plugin {
   private timer: number | null = null;
   private dirty = false;
   private saving: Promise<void> = Promise.resolve();
-  private opening?: Promise<WorkspaceLeaf>;
+  private openingPractice?: Promise<WorkspaceLeaf>;
   private activeSync?: VaultSync;
   private stopWatch?: () => void;
   private watching?: string;
@@ -71,44 +92,74 @@ export default class RekaPlugin extends Plugin {
     }, () => this.auth.token(), token => this.auth.expire(token));
     this.speechPlayback = new SpeechPlayback(this.api);
     this.learningAi = new LearningAi(this.api);
+    this.store = new RekaStore(this, message => {
+      if (this.active) new Notice(message);
+    });
+
     const hostKey = 'reka-chatgpt-host-id';
     const savedHost = this.app.secretStorage.getSecret(hostKey);
     const host = savedHost || `urn:uuid:${crypto.randomUUID()}`;
     if (!savedHost) this.app.secretStorage.setSecret(hostKey, host);
-    this.chatGPT = new ChatGPTConnection(this.api, () => this.auth.token(), host,
-      url => require('electron').shell.openExternal(url), () => this.render());
+    this.chatGPT = new ChatGPTConnection(
+      this.api,
+      () => this.auth.token(),
+      host,
+      url => require('electron').shell.openExternal(url),
+      () => this.render(),
+    );
+
     this.registerView(PRACTICE_VIEW, leaf => new PracticeView(leaf, this));
-    this.addRibbonIcon('mic', 'Open Reka', () => { void this.openPractice({ page: 'overview' }); });
-    this.addCommand({ id: 'practice', name: 'Practice your vault', callback: () => { void this.openPractice(); } });
-    this.addCommand({ id: 'learning-map', name: 'Open learning progress', callback: () => { void this.openPractice({ page: 'progress' }); } });
-    this.addCommand({ id: 'practice-note', name: 'Practice current note', checkCallback: checking => {
-      const file = this.app.workspace.getActiveFile();
-      if (!file || file.extension !== 'md') return false;
-      if (!checking) void this.practiceNote(file).catch(error => this.fail(error));
-      return true;
-    } });
+    this.registerView(LIBRARY_VIEW, leaf => new LibraryView(leaf, this));
+    this.registerView(NOTE_VIEW, leaf => new NoteView(leaf, this));
+    this.registerView(CONCEPT_VIEW, leaf => new ConceptView(leaf, this));
+    this.registerView(CHAT_VIEW, leaf => new ChatView(leaf, this));
+    this.registerView(ANSWERS_VIEW, leaf => new AnswersView(leaf, this));
+    this.registerView(ANSWER_VIEW, leaf => new AnswerDetailView(leaf, this));
+    this.registerView(PROGRESS_VIEW, leaf => new ProgressView(leaf, this));
+    this.registerView(SYNC_VIEW, leaf => new SyncView(leaf, this));
+    this.registerView(SETTINGS_VIEW, leaf => new SettingsView(leaf, this));
+
+    this.addRibbonIcon('mic', 'Open Reka', () => { void this.openHomeTab(); });
+
+    this.addCommand({ id: 'practice', name: 'Practice your vault', callback: () => { void this.openPracticeTab(); } });
+    this.addCommand({ id: 'open-library', name: 'Open library', callback: () => { void this.openLibraryTab(); } });
+    this.addCommand({ id: 'open-answers', name: 'Open answers', callback: () => { void this.openAnswersTab(); } });
+    this.addCommand({ id: 'learning-map', name: 'Open learning progress', callback: () => { void this.openProgressTab(); } });
+    this.addCommand({
+      id: 'practice-note',
+      name: 'Practice current note',
+      checkCallback: checking => {
+        const file = this.app.workspace.getActiveFile();
+        if (!file || file.extension !== 'md') return false;
+        if (!checking) void this.practiceNote(file).catch(error => this.fail(error));
+        return true;
+      },
+    });
+    this.addCommand({ id: 'sync-notes', name: 'Sync notes now', callback: () => this.syncNow() });
+    this.addCommand({ id: 'sign-in', name: 'Sign in with Google', callback: () => { void this.signIn(); } });
+    this.addCommand({ id: 'sync-status', name: 'Open sync and preparation', callback: () => { void this.openSyncTab(); } });
+    this.addCommand({ id: 'download-vault', name: 'Download a vault from Reka', callback: () => { void this.downloadVault().catch(error => this.fail(error)); } });
+
     this.registerEvent(this.app.workspace.on('file-menu', (menu, file) => {
       if (file instanceof TFile) this.addNoteActions(menu, file);
     }));
     this.registerEvent(this.app.workspace.on('editor-menu', (menu, _editor, info) => {
       if (info.file) this.addNoteActions(menu, info.file);
     }));
+
     this.tab = new RekaSettingsTab(this.app, this);
     this.addSettingTab(this.tab);
+
     this.statusBar = this.addStatusBarItem();
     this.statusBar.addClass('reka-status');
     this.statusBar.setAttribute('role', 'button');
     this.statusBar.tabIndex = 0;
-    this.statusBar.onclick = () => { void this.openPractice({ page: 'notes' }); };
+    this.statusBar.onclick = () => { void this.openSyncTab(); };
     this.statusBar.onkeydown = event => {
       if (event.key !== 'Enter' && event.key !== ' ') return;
       event.preventDefault();
       this.statusBar.click();
     };
-    this.addCommand({ id: 'sync-notes', name: 'Sync notes now', callback: () => this.syncNow() });
-    this.addCommand({ id: 'sign-in', name: 'Sign in with Google', callback: () => { void this.signIn(); } });
-    this.addCommand({ id: 'sync-status', name: 'Open sync and preparation', callback: () => { void this.openPractice({ page: 'notes' }); } });
-    this.addCommand({ id: 'download-vault', name: 'Download a vault from Reka', callback: () => { void this.downloadVault().catch(error => this.fail(error)); } });
 
     this.registerObsidianProtocolHandler('reka/auth', params => {
       void this.finishSignIn(params).catch(error => this.fail(error));
@@ -126,6 +177,14 @@ export default class RekaPlugin extends Plugin {
     this.registerDomEvent(document, 'visibilitychange', () => {
       if (!document.hidden) this.schedule();
     });
+    if (Platform.isAndroidApp) {
+      this.registerDomEvent(document, 'backbutton' as keyof DocumentEventMap, event => {
+        if (this.handleAndroidBack()) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }
+      }, { capture: true });
+    }
     this.registerInterval(window.setInterval(() => this.schedule(), 5 * 60_000));
     this.app.workspace.onLayoutReady(() => {
       this.ready = true;
@@ -134,12 +193,22 @@ export default class RekaPlugin extends Plugin {
     this.render();
   }
 
+  private handleAndroidBack(): boolean {
+    if (document.querySelector('.modal-container, .menu, .suggestion-container, .popover')) return false;
+    const left = this.app.workspace.leftSplit as { collapsed?: boolean } | null;
+    const right = this.app.workspace.rightSplit as { collapsed?: boolean } | null;
+    if (left && left.collapsed === false) return false;
+    if (right && right.collapsed === false) return false;
+    const active = this.app.workspace.getActiveViewOfType(RekaTabView);
+    return active ? active.handleSystemBack() : false;
+  }
+
   private addNoteActions(menu: Menu, file: TFile): void {
     if (file.extension !== 'md') return;
     menu.addItem(item => item.setTitle('Practice this note').setIcon('mic').setSection('reka')
       .onClick(() => { void this.practiceNote(file).catch(error => this.fail(error)); }));
     menu.addItem(item => item.setTitle('View learning status').setIcon('graduation-cap').setSection('reka')
-      .onClick(() => { void this.openPractice({ page: 'note', file }); }));
+      .onClick(() => { void this.openNoteTab(file.path); }));
   }
 
   private async practiceNote(file: TFile): Promise<void> {
@@ -148,32 +217,34 @@ export default class RekaPlugin extends Plugin {
       const notes = await this.api.notes(binding.vaultId);
       if (this.connection !== binding) return;
       const beforeMove = binding.renames.find(move => move.to === file.path)?.from;
-      const note = notes.find(note => note.path === file.path) ?? notes.find(note => note.path === beforeMove);
+      const note = notes.find(row => row.path === file.path) ?? notes.find(row => row.path === beforeMove);
       if (note?.lifecycle === 'active' && note.enrolled && note.extractionState === 'done') {
-        await this.openPractice({ page: 'practice', noteId: note.id, file });
+        await this.openPracticeTab(note.id, file.basename, file);
         return;
       }
     }
-    await this.openPractice({ page: 'note', file });
+    await this.openNoteTab(file.path);
   }
-  async openPractice(destination: RekaDestination = { page: 'practice' }): Promise<void> {
+
+  async openHomeTab(): Promise<void> {
     try {
-      const file = 'file' in destination ? destination.file : undefined;
-      this.opening ??= this.revealPractice(file).finally(() => { this.opening = undefined; });
-      const leaf = await this.opening;
-      const view = leaf.view;
-      if (!(view instanceof PracticeView)) return;
-      switch (destination.page) {
-        case 'notes': view.openNotes(); break;
-        case 'progress': view.openProgress(); break;
-        case 'note': view.openLearningStatus(destination.file.path); break;
-        case 'overview': view.openOverview(); break;
-        case 'practice': await view.startPractice(destination.noteId, file?.basename); break;
-      }
+      await openRekaTab(this, PRACTICE_VIEW);
+      this.store.openOverview();
     } catch (error) {
       this.fail(error);
     }
   }
+
+  async openPracticeTab(noteId?: string, title?: string, file?: TFile): Promise<void> {
+    try {
+      this.openingPractice ??= this.revealPractice(file).finally(() => { this.openingPractice = undefined; });
+      await this.openingPractice;
+      await this.store.startPractice(noteId, title ?? file?.basename);
+    } catch (error) {
+      this.fail(error);
+    }
+  }
+
   private async revealPractice(file?: TFile): Promise<WorkspaceLeaf> {
     const workspace = this.app.workspace;
     let leaf = workspace.getLeavesOfType(PRACTICE_VIEW)[0];
@@ -191,51 +262,136 @@ export default class RekaPlugin extends Plugin {
     await workspace.revealLeaf(leaf);
     return leaf;
   }
-  openChat(subject: ChatSubject, title: string): void {
+
+  async openLibraryTab(): Promise<void> {
+    try { await openRekaTab(this, LIBRARY_VIEW); }
+    catch (error) { this.fail(error); }
+  }
+
+  async openNoteTab(path: string, conceptId?: string): Promise<void> {
+    try {
+      await openRekaTab(
+        this,
+        NOTE_VIEW,
+        { path, conceptId },
+        state => state?.path === path,
+      );
+    } catch (error) {
+      this.fail(error);
+    }
+  }
+
+  async openConceptTab(conceptId: string, notePath?: string, title?: string, options?: { newTab?: boolean }): Promise<void> {
+    try {
+      await openRekaTab(
+        this,
+        CONCEPT_VIEW,
+        { conceptId, notePath, title },
+        options?.newTab ? undefined : state => state?.conceptId === conceptId,
+        options,
+      );
+    } catch (error) {
+      this.fail(error);
+    }
+  }
+
+  async openChatTab(
+    subject: ChatSubject,
+    topic: string,
+    context?: { conceptId?: string; notePath?: string; attemptId?: string },
+  ): Promise<void> {
     if (!this.active || !this.auth.token()) return;
-    this.aiDialog?.close();
-    this.aiDialog = new FollowUpChat(this.app, this.learningAi, subject, title);
-    this.aiDialog.open();
+    try {
+      const targetKey = chatSubjectKey(subject);
+      await openRekaTab(
+        this,
+        CHAT_VIEW,
+        {
+          subject,
+          topic,
+          conceptId: context?.conceptId,
+          notePath: context?.notePath,
+          attemptId: context?.attemptId,
+        },
+        state => {
+          const existing = state?.subject as ChatSubject | undefined;
+          return !!existing && typeof existing === 'object' && chatSubjectKey(existing) === targetKey;
+        },
+      );
+    } catch (error) {
+      this.fail(error);
+    }
+  }
+
+  async openAnswersTab(attemptId?: string): Promise<void> {
+    try { await openRekaTab(this, ANSWERS_VIEW, attemptId ? { attemptId } : undefined); }
+    catch (error) { this.fail(error); }
+  }
+
+  async openAnswerTab(attemptId: string, title?: string): Promise<void> {
+    try {
+      await openRekaTab(
+        this,
+        ANSWER_VIEW,
+        { attemptId, title },
+        state => state?.attemptId === attemptId,
+      );
+    } catch (error) {
+      this.fail(error);
+    }
+  }
+
+  async openProgressTab(): Promise<void> {
+    try { await openRekaTab(this, PROGRESS_VIEW); }
+    catch (error) { this.fail(error); }
+  }
+
+  async openSyncTab(focusRecovery = false): Promise<void> {
+    try { await openRekaTab(this, SYNC_VIEW, focusRecovery ? { focusRecovery: true } : undefined); }
+    catch (error) { this.fail(error); }
+  }
+
+  async openSettingsTab(): Promise<void> {
+    try { await openRekaTab(this, SETTINGS_VIEW); }
+    catch (error) { this.fail(error); }
+  }
+
+  openSourceNote(path: string, sourceLeaf?: WorkspaceLeaf): Promise<void> {
+    return openSourceFile(this, path, sourceLeaf);
   }
 
   openAiRecovery(): void {
-    const token = this.auth.token();
-    if (!this.active || !token) return;
-    this.aiDialog?.close();
-    this.aiDialog = new AiRecovery(this.app, this.learningAi, () => {
-      if (!this.active || token !== this.auth.token()) return;
-      for (const leaf of this.app.workspace.getLeavesOfType(PRACTICE_VIEW)) {
-        if (leaf.view instanceof PracticeView) leaf.view.refreshAfterRecovery();
-      }
-    });
-    this.aiDialog.open();
+    if (!this.active || !this.auth.token()) return;
+    void this.openSyncTab(true);
   }
 
   onunload(): void {
-    this.speechPlayback?.clear();
     this.active = false;
-    this.aiDialog?.close();
-    this.aiDialog = undefined;
+    this.store?.dispose();
+    this.speechPlayback?.clear();
     this.chatGPT?.cancel();
     this.activeSync?.stop();
     this.stopWatch?.();
     if (this.timer !== null) window.clearTimeout(this.timer);
-    this.app.workspace.detachLeavesOfType(PRACTICE_VIEW);
+    for (const type of ALL_REKA_VIEWS) {
+      this.app.workspace.detachLeavesOfType(type);
+    }
   }
+
   async save(): Promise<void> {
     const snapshot = JSON.parse(JSON.stringify(this.settings)) as Settings;
     this.saving = this.saving.catch(() => {}).then(() => this.saveData(snapshot));
     await this.saving;
   }
+
   render(): void {
     if (!this.active) return;
     this.statusBar?.setText(this.busy ? 'Reka · working' : this.connection ? 'Reka' : 'Reka · setup');
     this.statusBar?.setAttribute('aria-label', `Open Reka sync and preparation. ${this.status}`);
     if (this.tab?.containerEl.isShown()) this.tab.sync();
-    for (const leaf of this.app.workspace.getLeavesOfType(PRACTICE_VIEW)) {
-      if (leaf.view instanceof PracticeView) leaf.view.syncPlugin();
-    }
+    this.store?.syncWithPlugin();
   }
+
   private async restore(): Promise<void> {
     try {
       await this.auth.restore(this.api);
@@ -250,11 +406,10 @@ export default class RekaPlugin extends Plugin {
       this.render();
     }
   }
+
   private onAuthChanged(): void {
     this.speechPlayback?.clear();
     if (!this.active) return;
-    this.aiDialog?.close();
-    this.aiDialog = undefined;
     this.chatGPT.cancel();
     this.activeSync?.stop();
     this.stopWatch?.(); this.stopWatch = undefined; this.watching = undefined;
@@ -269,10 +424,15 @@ export default class RekaPlugin extends Plugin {
     } else this.status = '';
     this.render();
   }
+
   async signIn(): Promise<void> {
     if (this.busy) return;
     try {
-      if (['localhost', '127.0.0.1', '[::1]'].includes(new URL(SERVER).hostname)) { await this.auth.development(this.api); await this.connect(); return; }
+      if (['localhost', '127.0.0.1', '[::1]'].includes(new URL(SERVER).hostname)) {
+        await this.auth.development(this.api);
+        await this.connect();
+        return;
+      }
       const url = await this.auth.begin();
       if (!this.active) return;
       window.open(url, '_blank');
@@ -280,6 +440,7 @@ export default class RekaPlugin extends Plugin {
       this.render();
     } catch (error) { this.fail(error); }
   }
+
   private async finishSignIn(params: Record<string, string>): Promise<void> {
     if (this.busy || !this.active) return;
     if (await this.auth.callback(params, this.api)) {
@@ -288,11 +449,10 @@ export default class RekaPlugin extends Plugin {
       this.schedule();
     }
   }
+
   async signOut(): Promise<void> {
     if (this.busy) return;
     this.speechPlayback.clear();
-    this.aiDialog?.close();
-    this.aiDialog = undefined;
     this.chatGPT.cancel();
     this.busy = true;
     this.settings.autoSync = false;
@@ -312,6 +472,7 @@ export default class RekaPlugin extends Plugin {
       this.render();
     }
   }
+
   async connect(): Promise<void> {
     const owner = this.auth.session?.user.id;
     if (!owner || this.busy) return;
@@ -335,6 +496,7 @@ export default class RekaPlugin extends Plugin {
       this.render();
     }
   }
+
   async downloadVault(): Promise<void> {
     const owner = this.auth.session?.user.id;
     if (!owner || this.busy) return;
@@ -349,6 +511,7 @@ export default class RekaPlugin extends Plugin {
     await this.save();
     await this.syncNotes(false);
   }
+
   async reconnectName(): Promise<void> {
     if (this.busy || !this.settings.binding) return;
     this.busy = true;
@@ -363,10 +526,12 @@ export default class RekaPlugin extends Plugin {
     } catch (error) { this.fail(error); }
     finally { this.busy = false; this.render(); }
   }
+
   syncNow(): void {
     if (this.connection) void this.syncNotes(false);
-    else void this.openPractice({ page: 'notes' });
+    else void this.openSyncTab();
   }
+
   private checkOwner(): void {
     if (!this.active) throw new Error('Sync stopped because the plugin was closed.');
     if (!this.auth.token()) throw new Error('Sign in to Reka before syncing.');
@@ -374,6 +539,7 @@ export default class RekaPlugin extends Plugin {
       throw new Error('Connect this vault to the signed-in Reka account first.');
     }
   }
+
   private async syncNotes(automatic: boolean): Promise<void> {
     if (this.busy || !this.active || !this.ready) return;
     if (automatic && (!this.settings.autoSync || !this.auth.token() || !this.settings.binding?.connected)) return;
@@ -408,11 +574,13 @@ export default class RekaPlugin extends Plugin {
       if (this.dirty) this.schedule();
     }
   }
+
   private changed(): void {
     if (!this.ready) return;
     this.dirty = true;
     this.schedule();
   }
+
   schedule(): void {
     if (!this.ready || !this.active) return;
     if (!this.settings.autoSync || !this.connection) {
@@ -426,13 +594,17 @@ export default class RekaPlugin extends Plugin {
     if (this.watching !== key) {
       this.stopWatch?.();
       this.watching = key;
-      this.stopWatch = new VaultSync(this.app, this.api, this.settings.installationId).watch(binding.ownerId, binding.vaultId,
-        () => this.changed(), error => { if (this.active) { this.status = messageOf(error); this.render(); } });
+      this.stopWatch = new VaultSync(this.app, this.api, this.settings.installationId).watch(
+        binding.ownerId,
+        binding.vaultId,
+        () => this.changed(),
+        error => { if (this.active) { this.status = messageOf(error); this.render(); } },
+      );
     }
     if (this.timer !== null) window.clearTimeout(this.timer);
-
     this.timer = window.setTimeout(() => { this.timer = null; void this.syncNotes(true); }, SYNC_QUIET_MS);
   }
+
   fail(error: unknown): void {
     if (!this.active) return;
     this.status = messageOf(error);
@@ -448,22 +620,30 @@ function loadSettings(value: unknown): Settings {
   const folders = (input: unknown): string[] => Array.isArray(input) ? input.filter((item): item is string => typeof item === 'string') : [];
   const settings: Settings = {
     ...defaults,
-    appearance: ["obsidian", "oled", "sepia", "slate", "paper"].includes(saved.appearance ?? "") ? saved.appearance! : defaults.appearance,
+    appearance: ['obsidian', 'oled', 'sepia', 'slate', 'paper'].includes(saved.appearance ?? '') ? saved.appearance! : defaults.appearance,
     installationId: typeof saved.installationId === 'string' && /^[a-f0-9-]{36}$/.test(saved.installationId) ? saved.installationId : defaults.installationId,
     autoSync: saved.autoSync === true,
     practiceAttempts: Object.fromEntries(Object.entries(saved.practiceAttempts ?? {}).filter(([, ids]) => Array.isArray(ids)).map(([key, ids]) => [key, folders(ids).slice(-50)])),
-    speech: { rate: typeof saved.speech?.rate === 'number' && Number.isFinite(saved.speech.rate) ? Math.max(.5,Math.min(2,saved.speech.rate)) : 1 },
+    speech: { rate: typeof saved.speech?.rate === 'number' && Number.isFinite(saved.speech.rate) ? Math.max(.5, Math.min(2, saved.speech.rate)) : 1 },
     lastSyncedAt: typeof saved.lastSyncedAt === 'number' ? saved.lastSyncedAt : null,
   };
   const binding = saved.binding as Binding | undefined;
   if (binding && typeof binding.ownerId === 'string' && typeof binding.vaultId === 'string' && typeof binding.localName === 'string') {
-    settings.binding = { ownerId: binding.ownerId, vaultId: binding.vaultId, localName: binding.localName,
-      connected: binding.connected === true, receipts: {}, renames: [] };
+    settings.binding = {
+      ownerId: binding.ownerId,
+      vaultId: binding.vaultId,
+      localName: binding.localName,
+      connected: binding.connected === true,
+      receipts: {},
+      renames: [],
+    };
     for (const [path, receipt] of Object.entries(binding.receipts ?? {})) {
       if (receipt && typeof receipt.noteId === 'string' && typeof receipt.hash === 'string') settings.binding.receipts[path] = receipt;
     }
-    if (Array.isArray(binding.renames)) settings.binding.renames = binding.renames.filter(rename => rename &&
-      typeof rename.from === 'string' && typeof rename.to === 'string' && typeof rename.noteId === 'string');
+    if (Array.isArray(binding.renames)) {
+      settings.binding.renames = binding.renames.filter(rename => rename &&
+        typeof rename.from === 'string' && typeof rename.to === 'string' && typeof rename.noteId === 'string');
+    }
   } else settings.autoSync = false;
   return settings;
 }

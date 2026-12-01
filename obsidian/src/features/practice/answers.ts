@@ -1,6 +1,6 @@
 import { setIcon } from 'obsidian';
 import { aiProblem, interruptedAiRequest } from '../../api/learning-ai';
-import { action, iconLabel } from '../ui';
+import { action, copyAction, iconLabel } from '../ui';
 
 export interface AnswerPrompt { title: string; question: string; conceptId?: string }
 
@@ -8,8 +8,10 @@ export interface AnswerActions {
   read: (attempt: string) => void;
   openSource: (path: string) => void;
   showLearningStatus: (path: string, conceptId?: string) => void;
+  showConcept?: (conceptId: string, notePath?: string, title?: string) => void;
+  openInTab?: (attempt: string, title: string) => void;
   report: (id: string) => Promise<void>;
-  chat: (id: string, title: string) => void;
+  chat: (id: string, title: string, attemptId?: string, notePath?: string, conceptId?: string) => void;
   recover: () => void;
   rerecord: (attempt: string) => void;
 }
@@ -68,10 +70,14 @@ export function renderAnswer(card: HTMLDetailsElement, id: string, result: Recor
   const pending = answerState(result) === 'pending';
   const transcribed = transcriptionFinished(result);
   const transcript = body.createEl('section', { cls: 'reka-transcript' });
-  transcript.createEl('h3', { text: 'Your transcript' });
+  const transcriptHead = transcript.createDiv({ cls: 'reka-section-heading' });
+  transcriptHead.createEl('h3', { text: 'Your transcript' });
   const words = stringValue(result.transcript);
-  transcript.createEl('p', { text: words || (transcribed || !pending ? 'No transcript available.' : 'Transcribing your recording…'),
-    cls: words ? 'reka-transcript-words' : pending && !transcribed ? 'reka-stage-loader' : 'reka-help' });
+  if (words) copyAction(transcriptHead, () => words, 'Copy', 'copy-transcript');
+  transcript.createEl('p', {
+    text: words || (transcribed || !pending ? 'No transcript available.' : 'Transcribing your recording…'),
+    cls: words ? 'reka-transcript-words' : pending && !transcribed ? 'reka-stage-loader' : 'reka-help',
+  });
 
   const report = body.createEl('section', { cls: 'reka-answer-report' });
   report.createEl('h3', { text: 'Grading report' });
@@ -115,15 +121,26 @@ export function renderAnswer(card: HTMLDetailsElement, id: string, result: Recor
   }
 
   const evaluationId = result.completed ? stringValue(result.id) : '';
+  const conceptId = prompt?.conceptId || stringValue(result.concept_id);
   const interrupted = result.blocked_reason === interruptedAiRequest;
-  if (source || feedback || evaluationId || interrupted) {
+  if (source || feedback || evaluationId || interrupted || conceptId || handlers.openInTab) {
     const actions = body.createDiv({ cls: 'reka-actions' });
+    if (evaluationId) {
+      action(actions, 'Ask a follow-up', () => handlers.chat(evaluationId, question || noteTitle, id, source || undefined, conceptId || undefined),
+        { primary: true, icon: 'message-square', focus: 'follow-up' });
+    }
+    if (conceptId && handlers.showConcept) {
+      action(actions, 'Read concept', () => handlers.showConcept!(conceptId, source || undefined), {
+        icon: 'lightbulb', focus: 'read-concept',
+      });
+    }
     if (source) action(actions, 'Open source note', () => handlers.openSource(source), { icon: 'file-text', focus: 'source' });
-    if (source) action(actions, 'View learning status', () => handlers.showLearningStatus(source, prompt?.conceptId), { icon: 'graduation-cap', focus: 'learning-status' });
-    if (evaluationId) action(actions, 'Ask a follow-up', () => handlers.chat(evaluationId, question || noteTitle),
-      { icon: 'message-square', focus: 'follow-up' });
+    if (source) action(actions, 'Note concepts', () => handlers.showLearningStatus(source, conceptId || undefined), { icon: 'graduation-cap', focus: 'learning-status' });
+    if (handlers.openInTab) {
+      action(actions, 'Open in tab', () => handlers.openInTab!(id, question || noteTitle), { icon: 'arrow-up-right', subtle: true, focus: 'open-answer-tab' });
+    }
     if (interrupted) action(actions, 'Review interrupted request', handlers.recover, { icon: 'rotate-cw', focus: 'ai-recovery' });
-    const attempt = stringValue(result.attempt_id);
+    const attempt = stringValue(result.attempt_id) || id;
     if (feedback && attempt) action(actions, 'Read feedback', () => handlers.read(attempt), { icon: 'volume-2', focus: 'read-feedback' });
   }
   if (result.completed) {
@@ -172,11 +189,11 @@ export function renderAnswer(card: HTMLDetailsElement, id: string, result: Recor
       }
     }
     if (typeof result.id === 'string' && result.id) {
-      const id = result.id;
+      const evalId = result.id;
       const status = grading.createEl('p', { cls: 'reka-help', attr: { role: 'status' } });
       const button = action(grading, 'Report a problem', () => {
         button.disabled = true;
-        void handlers.report(id).then(() => { status.textContent = 'Report saved.'; }, error => {
+        void handlers.report(evalId).then(() => { status.textContent = 'Report saved.'; }, error => {
           status.textContent = error instanceof Error ? error.message : 'Couldn’t send the report. Try again.';
           button.disabled = false;
         });

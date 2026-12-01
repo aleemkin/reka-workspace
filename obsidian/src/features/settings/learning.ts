@@ -8,7 +8,7 @@ export function renderLearningPage(el: HTMLElement, plugin: RekaPlugin): void {
   const section = el.createDiv({ cls: 'reka-settings-section' });
   section.createEl('h3', { text: 'Practice' });
   new Setting(section).setName('Practice this vault')
-    .addButton(button => button.setButtonText('Open practice').onClick(() => { void plugin.openPractice(); }));
+    .addButton(button => button.setButtonText('Open practice').onClick(() => { void plugin.openPracticeTab(); }));
 
   const speech = el.createDiv({ cls: 'reka-settings-section' });
   speech.createEl('h3', { text: 'Read aloud' });

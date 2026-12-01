@@ -11,7 +11,7 @@ export function renderSyncPage(el: HTMLElement, plugin: RekaPlugin): void {
   new Setting(section).setName('Sync and preparation')
     .setDesc('Sync manually or check which notes are still being prepared.')
     .addButton(button => button.setButtonText('Open status').onClick(() => {
-      void plugin.openPractice({ page: 'notes' });
+      void plugin.openSyncTab();
     }));
   new Setting(section).setName('Download an existing vault')
     .setDesc('Restore the Markdown notes in a Reka vault to this device.')
