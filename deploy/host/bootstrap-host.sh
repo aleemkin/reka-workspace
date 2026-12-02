@@ -91,8 +91,16 @@ if [ -z "$K3S_URL" ]; then
     systemctl restart k3s
     k3s kubectl wait --for=create "node/$NODE_NAME" --timeout=180s
     k3s kubectl wait --for=condition=Ready "node/$NODE_NAME" --timeout=180s
-    ip link show flannel-wg >/dev/null
-    if [ -n "$node_ipv6" ]; then ip link show flannel-wg-v6 >/dev/null; fi
+    wait_link() {
+        i=0
+        while ! ip link show "$1" >/dev/null 2>&1; do
+            i=$((i + 1))
+            [ "$i" -lt 30 ] || { echo "Timed out waiting for interface $1." >&2; return 1; }
+            sleep 1
+        done
+    }
+    wait_link flannel-wg
+    if [ -n "$node_ipv6" ]; then wait_link flannel-wg-v6; fi
     echo
     echo "K3s WireGuard server is ready. Set Helm nodeName to $NODE_NAME."
     echo 'Public inbound traffic is denied. Cloudflare Tunnel supplies public HTTPS access.'

@@ -3,8 +3,10 @@ package postgres
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"time"
 
 	"github.com/aleemkin/reka/internal/platform/postgres/db"
@@ -21,6 +23,12 @@ type DB struct {
 }
 
 func Open(dsn string, logger *slog.Logger) (*DB, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	return OpenContext(ctx, dsn, logger)
+}
+
+func OpenContext(ctx context.Context, dsn string, logger *slog.Logger) (*DB, error) {
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -31,9 +39,7 @@ func Open(dsn string, logger *slog.Logger) (*DB, error) {
 	pool.SetMaxOpenConns(16)
 	pool.SetMaxIdleConns(4)
 	pool.SetConnMaxIdleTime(5 * time.Minute)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	if err = pool.PingContext(ctx); err != nil {
+	if err = pingWithRetry(ctx, pool); err != nil {
 		pool.Close()
 		return nil, fmt.Errorf("connecting PostgreSQL: %w", err)
 	}
@@ -44,6 +50,27 @@ func Open(dsn string, logger *slog.Logger) (*DB, error) {
 	}
 	return &DB{pool: pool, orm: orm, logger: logger, migrationDSN: dsn}, nil
 }
+
+func pingWithRetry(ctx context.Context, pool *sql.DB) error {
+	for {
+		err := pool.PingContext(ctx)
+		if err == nil || !isTransientDialError(err) {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return err
+		case <-time.After(500 * time.Millisecond):
+		}
+	}
+}
+
+func isTransientDialError(err error) bool {
+	var opErr *net.OpError
+	var dnsErr *net.DNSError
+	return errors.As(err, &opErr) || errors.As(err, &dnsErr)
+}
+
 func (d *DB) ORM() *gorm.DB   { return d.orm }
 func (d *DB) Reader() *sql.DB { return d.pool }
 func (d *DB) Writer() *sql.DB { return d.pool }
