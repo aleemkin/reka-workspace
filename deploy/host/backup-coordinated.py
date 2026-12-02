@@ -12,10 +12,12 @@ import shutil
 import subprocess
 import tempfile
 import time
+from urllib.parse import unquote, urlparse
 
 API = "deployment/reka-api"
 WORKERS = ("deployment/reka-ingest", "deployment/reka-learning", "deployment/reka-transcribe")
 COUCH = "statefulset/reka-couchdb"
+POSTGRES = "statefulset/reka-postgres"
 STAGED_FILES = {"database.dump", "couchdb.tar", "private-values.yaml", "release.json", "manifest.json"}
 
 def run(*args, **kwargs):
@@ -150,6 +152,40 @@ def initialize_repository(env):
     if configured.returncode != 0:
         run("restic", "init", env=env)
 
+def pv_path(volume):
+    spec = volume["spec"]
+    for key in ("local", "hostPath"):
+        entry = spec.get(key)
+        if isinstance(entry, dict) and entry.get("path"):
+            return Path(entry["path"]).resolve(strict=True)
+    raise KeyError("PersistentVolume has neither local nor hostPath path")
+
+def parse_database_url(dsn):
+    parsed = urlparse(dsn)
+    if parsed.scheme not in ("postgres", "postgresql") or not parsed.username or parsed.password is None:
+        raise ValueError("Invalid DATABASE_URL in reka-database secret")
+    dbname = parsed.path.lstrip("/")
+    if not dbname:
+        raise ValueError("DATABASE_URL is missing database name")
+    return str(parsed.port or 5432), unquote(parsed.username), unquote(parsed.password), dbname
+
+def pgpass_entry(port, dbname, user, password):
+    def escape(value):
+        return value.replace("\\", "\\\\").replace(":", "\\:")
+    return f"127.0.0.1:{port}:{escape(dbname)}:{escape(user)}:{escape(password)}\n"
+
+def dump_database(output):
+    secret = json.loads(kube("get", "secret", "reka-database", "-o", "json"))["data"]
+    dsn = base64.b64decode(secret["DATABASE_URL"]).decode()
+    port, user, password, dbname = parse_database_url(dsn)
+    script = 'pgpass=$(mktemp); trap "rm -f \\"$pgpass\\"" EXIT; chmod 600 "$pgpass"; cat >"$pgpass"; PGPASSFILE="$pgpass" exec pg_dump -h 127.0.0.1 -p "$1" -U "$2" -Fc --no-owner --no-acl "$3"'
+    run(
+        "k3s", "kubectl", "-n", "reka", "exec", "-i", POSTGRES, "--",
+        "sh", "-ec", script, "_", port, user, dbname,
+        input=pgpass_entry(port, dbname, user, password).encode(),
+        stdout=output,
+    )
+
 def store_snapshot(work, env):
     run("restic", "backup", str(work), "--host", "reka-01", "--tag", "reka-coordinated-v1", env=env)
     run("restic", "check", "--read-data-subset=5%", env=env)
@@ -186,7 +222,7 @@ def main():
             work = Path(directory)
             claim = json.loads(kube("get", "pvc", "data-reka-couchdb-0", "-o", "json"))
             volume = json.loads(kube("get", "pv", claim["spec"]["volumeName"], "-o", "json"))
-            data = Path(volume["spec"]["hostPath"]["path"]).resolve(strict=True)
+            data = pv_path(volume)
             if Path("/var/lib/rancher/k3s/storage") not in data.parents or not data.is_dir():
                 raise ValueError("Unexpected CouchDB volume location")
             shutil.copy2("/opt/reka/private-values.yaml", work / "private-values.yaml")
@@ -205,7 +241,7 @@ def main():
             try:
                 pause_workloads(journal, resources)
                 with (work / "database.dump").open("wb") as output:
-                    run("runuser", "-u", "postgres", "--", "pg_dump", "-Fc", "--no-owner", "--no-acl", "reka", stdout=output)
+                    dump_database(output)
                 run("tar", "--numeric-owner", "-C", str(data), "-cpf", str(work / "couchdb.tar"), ".")
             finally:
                 recover(journal)

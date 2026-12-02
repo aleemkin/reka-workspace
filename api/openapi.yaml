@@ -99,58 +99,6 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/Health'}
         default: {$ref: '#/components/responses/Failure'}
-  /downloads/reka.apk:
-    get:
-      operationId: downloadApp
-      tags: [System]
-      summary: Download reka.apk
-      security: []
-      responses:
-        '200':
-          description: Download reka.apk
-          content:
-            application/vnd.android.package-archive:
-              schema: {type: string, format: binary}
-        default: {$ref: '#/components/responses/Failure'}
-  /downloads/reka-obsidian.zip:
-    get:
-      operationId: downloadPlugin
-      tags: [System]
-      summary: Download reka-obsidian.zip
-      security: []
-      responses:
-        '200':
-          description: Download reka-obsidian.zip
-          content:
-            application/zip:
-              schema: {type: string, format: binary}
-        default: {$ref: '#/components/responses/Failure'}
-  /downloads/SHA256SUMS:
-    get:
-      operationId: downloadChecksums
-      tags: [System]
-      summary: Download SHA256SUMS
-      security: []
-      responses:
-        '200':
-          description: Download SHA256SUMS
-          content:
-            text/plain:
-              schema: {type: string, format: binary}
-        default: {$ref: '#/components/responses/Failure'}
-  /downloads/release.json:
-    get:
-      operationId: downloadRelease
-      tags: [System]
-      summary: Download release.json
-      security: []
-      responses:
-        '200':
-          description: Download release.json
-          content:
-            application/json:
-              schema: {}
-        default: {$ref: '#/components/responses/Failure'}
   /api/v1/auth/google/login:
     get:
       operationId: startGoogleLogin

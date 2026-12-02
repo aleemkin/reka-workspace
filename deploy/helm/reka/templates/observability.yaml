@@ -19,7 +19,8 @@ spec:
       annotations:
         checksum/config: {{ tpl (.Files.Get "files/collector.json") . | sha256sum }}
     spec:
-      {{- include "reka.nodePlacement" (dict "root" . "component" "telemetry") | nindent 6 }}
+      {{- with (include "reka.nodePlacement" (dict "root" . "component" "telemetry") | trim) }}{{- . | nindent 6 }}{{- end }}
+      {{- with (include "reka.imagePullSecrets" . | trim) }}{{- . | nindent 6 }}{{- end }}
       automountServiceAccountToken: false
       securityContext:
         seccompProfile: { type: RuntimeDefault }

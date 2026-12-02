@@ -52,7 +52,8 @@ spec:
       annotations:
         checksum/couchdb: {{ include (print $.Template.BasePath "/secrets.yaml") . | sha256sum }}
     spec:
-      {{- include "reka.nodePlacement" (dict "root" . "component" "couchdb") | nindent 6 }}
+      {{- with (include "reka.nodePlacement" (dict "root" . "component" "couchdb") | trim) }}{{- . | nindent 6 }}{{- end }}
+      {{- with (include "reka.imagePullSecrets" . | trim) }}{{- . | nindent 6 }}{{- end }}
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true

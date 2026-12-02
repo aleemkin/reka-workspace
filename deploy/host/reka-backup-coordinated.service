@@ -1,6 +1,6 @@
 [Unit]
 Description=Encrypted coordinated Reka PostgreSQL and CouchDB backup
-After=k3s.service postgresql.service network-online.target
+After=k3s.service network-online.target
 Wants=network-online.target
 OnFailure=reka-backup-recover.service
 

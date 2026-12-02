@@ -1,14 +1,22 @@
 {{- $db := .Values.database -}}
+{{- $c := dict "root" . "component" "postgres" -}}
 {{- $host := printf "reka-postgres.%s.svc.cluster.local" .Release.Namespace -}}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: reka-postgres
+  labels: {{- include "reka.labels" $c | nindent 4 }}
+type: Opaque
+stringData:
+  POSTGRES_USER: {{ $db.user | quote }}
+  POSTGRES_PASSWORD: {{ .Values.secrets.databasePassword | quote }}
+  POSTGRES_DB: {{ $db.name | quote }}
+---
 apiVersion: v1
 kind: Secret
 metadata:
   name: reka-database
   labels: {{- include "reka.labels" (dict "root" . "component" "database") | nindent 4 }}
-  annotations:
-    helm.sh/hook: pre-install,pre-upgrade
-    helm.sh/hook-weight: "-10"
-    helm.sh/hook-delete-policy: before-hook-creation
 type: Opaque
 stringData:
   DATABASE_URL: {{ printf "postgres://%s:%s@%s:%d/%s?sslmode=disable&connect_timeout=5" $db.user (urlquery .Values.secrets.databasePassword) $host (int $db.port) $db.name | quote }}
@@ -17,24 +25,98 @@ apiVersion: v1
 kind: Service
 metadata:
   name: reka-postgres
-  labels: {{- include "reka.labels" (dict "root" . "component" "database") | nindent 4 }}
+  labels: {{- include "reka.labels" $c | nindent 4 }}
 spec:
+  clusterIP: None
+  selector: {{- include "reka.selector" $c | nindent 4 }}
   ports:
-    - port: {{ $db.port }}
-      targetPort: {{ $db.port }}
+    - { name: postgres, port: {{ $db.port }}, targetPort: postgres }
 ---
-apiVersion: discovery.k8s.io/v1
-kind: EndpointSlice
+apiVersion: apps/v1
+kind: StatefulSet
 metadata:
   name: reka-postgres
-  labels:
-    kubernetes.io/service-name: reka-postgres
-    {{- include "reka.labels" (dict "root" . "component" "database") | nindent 4 }}
-addressType: IPv4
-endpoints:
-  - addresses: [{{ $db.host | quote }}]
-    conditions:
-      ready: true
-ports:
-  - port: {{ $db.port }}
-    protocol: TCP
+  labels: {{- include "reka.labels" $c | nindent 4 }}
+spec:
+  serviceName: reka-postgres
+  replicas: 1
+  selector:
+    matchLabels: {{- include "reka.selector" $c | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "reka.labels" $c | nindent 8 }}
+    spec:
+      {{- with (include "reka.nodePlacement" $c | trim) }}{{- . | nindent 6 }}{{- end }}
+      {{- with (include "reka.imagePullSecrets" . | trim) }}{{- . | nindent 6 }}{{- end }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: postgres
+          image: {{ .Values.images.postgres }}
+          args:
+            - -c
+            - port={{ $db.port }}
+            - -c
+            - max_connections={{ $db.maxConnections }}
+            - -c
+            - shared_buffers=128MB
+            - -c
+            - work_mem=2MB
+            - -c
+            - maintenance_work_mem=32MB
+            - -c
+            - password_encryption=scram-sha-256
+            - -c
+            - ssl=off
+            - -c
+            - log_statement=none
+            - -c
+            - log_error_verbosity=terse
+            - -c
+            - log_parameter_max_length=0
+            - -c
+            - log_parameter_max_length_on_error=0
+          env:
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+            - { name: POSTGRES_HOST_AUTH_METHOD, value: scram-sha-256 }
+            - { name: POSTGRES_INITDB_ARGS, value: "--auth-host=scram-sha-256 --auth-local=scram-sha-256" }
+          envFrom: [{ secretRef: { name: reka-postgres } }]
+          ports: [{ name: postgres, containerPort: {{ $db.port }} }]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: "1", memory: 384Mi }
+          startupProbe:
+            exec: { command: ["pg_isready", "-h", "127.0.0.1", "-p", {{ $db.port | quote }}, "-U", {{ $db.user | quote }}, "-d", {{ $db.name | quote }}] }
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            exec: { command: ["pg_isready", "-h", "127.0.0.1", "-p", {{ $db.port | quote }}, "-U", {{ $db.user | quote }}, "-d", {{ $db.name | quote }}] }
+            periodSeconds: 10
+          livenessProbe:
+            exec: { command: ["pg_isready", "-h", "127.0.0.1", "-p", {{ $db.port | quote }}, "-U", {{ $db.user | quote }}, "-d", {{ $db.name | quote }}] }
+            initialDelaySeconds: 30
+            periodSeconds: 15
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+            - { name: run, mountPath: /run/postgresql }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: run, emptyDir: { medium: Memory, sizeLimit: 16Mi } }
+        - { name: tmp, emptyDir: { medium: Memory, sizeLimit: 32Mi } }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests: { storage: {{ $db.storage | quote }} }

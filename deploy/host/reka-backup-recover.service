@@ -2,8 +2,8 @@
 Description=Resume Reka workloads after an interrupted backup
 ConditionPathExists=|/var/lib/reka-backup/recovery.json
 ConditionPathExistsGlob=|/var/lib/reka-backup/snapshot-*
-Wants=k3s.service postgresql.service
-After=k3s.service postgresql.service
+Wants=k3s.service
+After=k3s.service
 Before=reka-backup-coordinated.service
 
 [Service]

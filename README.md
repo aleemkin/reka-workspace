@@ -45,7 +45,7 @@ Traditional flashcards require manual question formulation and passive text revi
 - **Rigorous Evaluation Engine**: Transcript evidence quotes are verified with normalized Levenshtein similarity. Detects both internal self-contradictions and external source contradictions.
 - **Local Text-to-Speech (TTS)**: Built-in high-quality Pocket TTS / Piper speech synthesis offering 6 voices (`alba`, `mary`, `vera`, `anna`, `marius`, `charles`) with low latency audio streaming.
 - **Direct OpenAI / ChatGPT OAuth Integration**: Uses your own ChatGPT account directly via PKCE OAuth and AES-GCM encrypted tokens—no shared API key billing needed.
-- **Enterprise-Grade Security & Isolation**: Cloudflare public HTTPS, K3s WireGuard networking, host-local PostgreSQL, scoped recording uploads, and database locks.
+- **Enterprise-Grade Security & Isolation**: Cloudflare public HTTPS, K3s WireGuard networking, in-cluster PostgreSQL StatefulSet with strict NetworkPolicies, scoped recording uploads, and database locks.
 
 ---
 

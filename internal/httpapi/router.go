@@ -21,7 +21,6 @@ import (
 // RouterConfig contains service dependencies and configuration for mounting HTTP routes.
 type RouterConfig struct {
 	CouchDB           *couchdb.Client
-	DownloadDirectory string
 	SpeechClient      service.TTSClient
 	AIService         *ai.Service
 	TutorService      *tutor.Service
@@ -45,7 +44,6 @@ type RouterConfig struct {
 // NewRouter constructs and returns the top-level http.Handler with all routes, proxies, and middleware applied.
 func NewRouter(cfg RouterConfig) http.Handler {
 	mux := http.NewServeMux()
-	registerDownloads(mux, cfg.DownloadDirectory)
 
 	if cfg.AIService != nil {
 		RegisterAI(mux, cfg.AIService)

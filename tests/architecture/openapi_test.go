@@ -6,7 +6,6 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -69,24 +68,12 @@ func TestOpenAPICoversHTTPRoutes(t *testing.T) {
 			t.Fatal(err)
 		}
 		ast.Inspect(src, func(node ast.Node) bool {
-			switch n := node.(type) {
-			case *ast.CallExpr:
+			if n, ok := node.(*ast.CallExpr); ok {
 				selector, ok := n.Fun.(*ast.SelectorExpr)
-				if !ok || (selector.Sel.Name != "Handle" && selector.Sel.Name != "HandleFunc") || len(n.Args) < 1 {
-					break
-				}
-				pattern := routePattern(n.Args[0])
-				if pattern != "" && !strings.HasPrefix(pattern, "/") && pattern != "GET /downloads/{artifact}" {
-					routes[pattern] = true
-				}
-			case *ast.BasicLit:
-				if filepath.Base(file) == "downloads.go" && n.Kind == token.STRING {
-					name, err := strconv.Unquote(n.Value)
-					if err != nil {
-						t.Fatal(err)
-					}
-					if downloadFilename.MatchString(name) {
-						routes["GET /downloads/"+name] = true
+				if ok && (selector.Sel.Name == "Handle" || selector.Sel.Name == "HandleFunc") && len(n.Args) >= 1 {
+					pattern := routePattern(n.Args[0])
+					if pattern != "" && !strings.HasPrefix(pattern, "/") {
+						routes[pattern] = true
 					}
 				}
 			}
@@ -107,8 +94,6 @@ func TestOpenAPICoversHTTPRoutes(t *testing.T) {
 
 }
 
-var downloadFilename = regexp.MustCompile(`^(reka\.[a-z]+|reka-[a-z-]+\.zip|SHA256SUMS|release\.json)$`)
-
 func routePattern(expr ast.Expr) string {
 	switch e := expr.(type) {
 	case *ast.BasicLit:
@@ -123,10 +108,6 @@ func routePattern(expr ast.Expr) string {
 	case *ast.SelectorExpr:
 		if e.Sel.Name == "ModelVersion" {
 			return "{version}"
-		}
-	case *ast.Ident:
-		if e.Name == "name" {
-			return "{artifact}"
 		}
 	}
 	return ""

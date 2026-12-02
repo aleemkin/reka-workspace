@@ -61,6 +61,10 @@
           "type": "string",
           "pattern": "^[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}$"
         },
+        "postgres": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}$"
+        },
         "couchdb": {
           "type": "string",
           "pattern": "^[a-zA-Z0-9./:_-]+@sha256:[a-f0-9]{64}$"
@@ -72,8 +76,16 @@
         "learning",
         "transcribe",
         "cloudflared",
+        "postgres",
         "couchdb"
       ]
+    },
+    "imagePullSecrets": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
     },
     "replicas": {
       "type": "object",
@@ -215,10 +227,9 @@
     "database": {
       "type": "object",
       "properties": {
-        "host": {
+        "storage": {
           "type": "string",
-          "format": "ipv4",
-          "pattern": "^\\d+\\.\\d+\\.\\d+\\.\\d+$"
+          "pattern": "^[1-9][0-9]*(Gi|Ti)$"
         },
         "port": {
           "type": "integer",
@@ -246,15 +257,12 @@
       },
       "additionalProperties": false,
       "required": [
-        "host"
+        "storage"
       ]
     },
     "core": {
       "type": "object",
       "properties": {
-        "downloadsClaim": {
-          "type": "string"
-        },
         "databaseConnections": {
           "type": "integer",
           "minimum": 1,

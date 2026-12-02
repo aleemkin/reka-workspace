@@ -77,5 +77,24 @@ class RepositoryTests(unittest.TestCase):
             self.assertEqual(dumps[0].read_text(), contents[snapshot_id])
 
 
+class HelperTests(unittest.TestCase):
+    def test_pv_path_supports_local_and_hostpath(self):
+        with tempfile.TemporaryDirectory(prefix="reka-pv-test-") as directory:
+            target = Path(directory).resolve()
+            self.assertEqual(backup.pv_path({"spec": {"local": {"path": str(target)}}}), target)
+            self.assertEqual(backup.pv_path({"spec": {"hostPath": {"path": str(target)}}}), target)
+            with self.assertRaises(KeyError):
+                backup.pv_path({"spec": {}})
+
+    def test_parse_database_url_and_pgpass_entry(self):
+        dsn = "postgres://reka_user:p%40ss%3Aword%5C1@reka-postgres.reka.svc.cluster.local:5433/reka_db?sslmode=disable"
+        port, user, password, dbname = backup.parse_database_url(dsn)
+        self.assertEqual((port, user, password, dbname), ("5433", "reka_user", "p@ss:word\\1", "reka_db"))
+        self.assertEqual(
+            backup.pgpass_entry(port, dbname, user, password),
+            "127.0.0.1:5433:reka_db:reka_user:p@ss\\:word\\\\1\n",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

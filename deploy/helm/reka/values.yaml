@@ -8,8 +8,10 @@ images:
   tts: ""
   learning: ""
   transcribe: ""
+  postgres: docker.io/library/postgres@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
   couchdb: docker.io/library/couchdb@sha256:09b52d7ef639c76be25a7e09cfa96f0b5c43716341432af6b9b69296c25d947c
   cloudflared: cloudflare/cloudflared@sha256:4955524aeaa379e154023d5a027c250f7b35041a2e7e950cf13f144bc9b9c5ba
+imagePullSecrets: []
 
 replicas:
   api: 1
@@ -30,7 +32,7 @@ memory:
   transcribe: { request: 128, limit: 512 }
 
 database:
-  host: 10.10.0.1
+  storage: 10Gi
   port: 5432
   name: reka
   user: reka
@@ -42,7 +44,6 @@ couchdb:
   user: reka
 
 core:
-  downloadsClaim: ""
   databaseConnections: 7
   workers:
     interactive: 2

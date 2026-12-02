@@ -87,7 +87,6 @@ func (application *App) configureAPI(cfg Config, persistence *store.Store, start
 
 	readiness := application.readiness
 	routerConfig := httpapi.RouterConfig{
-		DownloadDirectory: cfg.DownloadDirectory,
 		SpeechSettings:    speechdb.NewSettings(database.Writer()),
 		CouchDB:           couch,
 		AuthService:       authSvc,

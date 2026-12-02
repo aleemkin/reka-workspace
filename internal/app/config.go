@@ -26,7 +26,6 @@ type Config struct {
 	WorkersAIURL         string
 	DevelopmentAIURL     string
 	ASR                  speech.ASREngine
-	DownloadDirectory    string
 	TTSURL               string
 	ChatGPTCredentialKey string
 	PublicBaseURL        string
@@ -56,7 +55,6 @@ func DefaultConfig() Config {
 		CouchDBUser:          envString("COUCHDB_USER", ""),
 		CouchDBPassword:      envString("COUCHDB_PASSWORD", ""),
 		Development:          envString("REKA_DEVELOPMENT", "") == "1",
-		DownloadDirectory:    envString("DOWNLOAD_DIRECTORY", ""),
 		TTSURL:               envString("TTS_URL", ""),
 		ChatGPTCredentialKey: envString("CHATGPT_CREDENTIAL_KEY", ""),
 		Role:                 RoleAPI,

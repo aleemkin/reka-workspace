@@ -1,8 +1,9 @@
 {{- if .Values.networkPolicies.enabled }}
 {{- $root := . -}}
+{{- $pgPort := int .Values.database.port -}}
 {{- $dns := dict "to" (list (dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" "kube-system")) "podSelector" (dict "matchLabels" (dict "k8s-app" "kube-dns")))) "ports" (list (dict "protocol" "UDP" "port" 53) (dict "protocol" "TCP" "port" 53)) -}}
 {{- $internet := dict "to" (list (dict "ipBlock" (dict "cidr" "0.0.0.0/0" "except" (list "10.0.0.0/8" "172.16.0.0/12" "192.168.0.0/16" "169.254.0.0/16" "127.0.0.0/8"))) (dict "ipBlock" (dict "cidr" "::/0" "except" (list "fc00::/7" "fe80::/10" "::1/128")))) "ports" (list (dict "protocol" "TCP" "port" 443)) -}}
-{{- $postgres := dict "to" (list (dict "ipBlock" (dict "cidr" (printf "%s/32" .Values.database.host)))) "ports" (list (dict "protocol" "TCP" "port" .Values.database.port)) -}}
+{{- $postgres := dict "to" (list (include "reka.peer" "postgres" | fromYaml)) "ports" (list (dict "protocol" "TCP" "port" $pgPort)) -}}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -15,6 +16,7 @@ spec:
   (list "learning" (list) (list) true true)
   (list "ingest" (list) (list (list "couchdb" 5984)) true false)
   (list "couchdb" (list (list "api" 5984) (list "ingest" 5984)) (list) false false)
+  (list "postgres" (list (list "api" $pgPort) (list "learning" $pgPort) (list "ingest" $pgPort) (list "transcribe" $pgPort) (list "migrate" $pgPort) (list "health" $pgPort)) (list) false false)
   (list "transcribe" (list) (list) true true)
   (list "tunnel" (list) (list (list "api" 8080)) false true)
   (list "migrate" (list) (list) true false)
@@ -22,6 +24,7 @@ spec:
 }}
 {{- range $rules }}
 {{- $component := index . 0 }}
+{{- $isDB := or (eq $component "couchdb") (eq $component "postgres") }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -34,12 +37,17 @@ spec:
       app.kubernetes.io/component: {{ $component }}
   policyTypes: ["Ingress", "Egress"]
   ingress:
+    {{- if not $isDB }}
     - ports: [{ protocol: TCP, port: 8081 }]
+    {{- end }}
     {{- range index . 1 }}
     - from:
         - {{- include "reka.peer" (index . 0) | nindent 10 }}
       ports: [{ protocol: TCP, port: {{ index . 1 }} }]
     {{- end }}
+  {{- if $isDB }}
+  egress: []
+  {{- else }}
   egress:
     - {{- toYaml $dns | nindent 6 }}
     {{- range index . 2 }}
@@ -68,5 +76,6 @@ spec:
         - {{- include "reka.peer" "telemetry" | nindent 10 }}
       ports: [{ protocol: TCP, port: 4318 }]
     {{- end }}
+  {{- end }}
 {{- end }}
 {{- end }}

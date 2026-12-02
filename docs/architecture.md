@@ -223,8 +223,8 @@ Reka uses an offline-first, conflict-preserving note reconciliation pipeline:
   - Users authenticate their own ChatGPT account directly via browser redirect (`https://auth.openai.com/api/accounts/authorize`) with PKCE.
   - Tokens (`access_token`, `refresh_token`, `id_token`) are encrypted at rest in PostgreSQL using AES-256-GCM.
 - **Workload access**
-  - `cloudflared` connects to the private API over HTTP on port 8080; Cloudflare supplies public HTTPS. K3s uses the `wireguard-native` Flannel backend for encrypted cross-node pod traffic. All Reka workloads are pinned to the PostgreSQL host, where private HTTP and SCRAM-authenticated PostgreSQL traffic remain local and unencrypted. Host compromise is outside this transport boundary.
-  - Host firewall rules admit PostgreSQL only from loopback and local pods through `cni0`; default-deny NetworkPolicies restrict pod communication. Distribution of database clients across nodes requires a separate network design.
+  - `cloudflared` connects to the private API over HTTP on port 8080; Cloudflare supplies public HTTPS. K3s uses the `wireguard-native` Flannel backend for encrypted cross-node pod traffic. Stateful database pods (`reka-postgres` and `reka-couchdb`) are pinned to the primary `nodeName` with `local-path` volumes, while stateless pods (`reka-api`, `reka-learning`, `reka-ingest`, `reka-transcribe`, `reka-tts`, `reka-tunnel`) can schedule across any node in the cluster.
+  - Default-deny Kubernetes NetworkPolicies restrict pod-to-pod access (admitting PostgreSQL `5432` only from Reka database client pods and denying all PostgreSQL/CouchDB egress).
   - Kubernetes gives only the API and ingestion CouchDB credentials. Recording writer credentials go to the API, and recording reader credentials and Workers AI tokens go to transcription.
 - **Zero Inbound Attack Surface**:
-  - The entire production cluster operates behind Cloudflare Tunnels (`cloudflared`). The host exposes zero open public ports (`lock-inbound.sh` uses nftables to drop all unsolicited inbound traffic).
+  - The entire production cluster operates behind Cloudflare Tunnels (`cloudflared`). The host firewall (`lock-inbound.sh` using nftables) drops all unsolicited public inbound traffic, optionally permitting only explicit cluster peer IPs (`51820`/`51821` UDP WireGuard, `6443`/`10250` TCP K3s) and SSH if enabled.

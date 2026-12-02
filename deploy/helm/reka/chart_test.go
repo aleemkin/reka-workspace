@@ -116,6 +116,7 @@ func TestWorkloadTopologyAndSecretIsolation(t *testing.T) {
 func TestChartRejectsInvalidConfiguration(t *testing.T) {
 	for _, tc := range []struct{ key, value string }{
 		{"nodeName", ""}, {"nodeName", "invalid/name"},
+		{"images.postgres", "postgres:16-alpine"}, {"database.storage", "bad"},
 		{"hostname", "https://bad.example/path"}, {"images.api", "example/core:latest"}, {"database.maxConnections", "10"}, {"memory.api.request", "4096"}, {"observability.mode", "local"}, {"secrets.chatGPTCredentialKey", ""}, {"secrets.chatGPTCredentialKey", "invalid"},
 	} {
 		t.Run(tc.key, func(t *testing.T) {

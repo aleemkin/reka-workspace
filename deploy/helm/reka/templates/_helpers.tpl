@@ -16,16 +16,36 @@ app.kubernetes.io/component: {{ .component }}
 {{ printf "reka-%s.%s.svc.cluster.local" .component .root.Release.Namespace }}
 {{- end }}
 
+{{- define "reka.imagePullSecrets" -}}
+{{- with .Values.imagePullSecrets }}
+imagePullSecrets:
+{{- range . }}
+  - name: {{ . | quote }}
+{{- end }}
+{{- end }}
+{{- end }}
+
 {{- define "reka.nodePlacement" -}}
+{{- $stateful := or (eq .component "postgres") (eq .component "couchdb") -}}
+{{- $amd64 := eq .component "tts" -}}
+{{- if or $stateful $amd64 }}
 nodeSelector:
+  {{- if $stateful }}
   kubernetes.io/hostname: {{ .root.Values.nodeName | quote }}
-  {{- if eq .component "tts" }}
+  {{- end }}
+  {{- if $amd64 }}
   kubernetes.io/arch: amd64
   {{- end }}
 {{- end }}
+{{- end }}
 
 {{- define "reka.podDefaults" -}}
-{{ include "reka.nodePlacement" . }}
+{{- with (include "reka.nodePlacement" . | trim) }}
+{{ . }}
+{{- end }}
+{{- with (include "reka.imagePullSecrets" .root | trim) }}
+{{ . }}
+{{- end }}
 automountServiceAccountToken: false
 enableServiceLinks: false
 securityContext:

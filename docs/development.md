@@ -72,7 +72,7 @@ go test -v ./tests/e2e/...
 
 | Workload | Variables | Purpose |
 | --- | --- | --- |
-| API, ingestion, learning, transcription | `DATABASE_URL`, `CORE_DB_MAX_CONNS`, `PROBE_ADDR` | PostgreSQL DSN, pool size, and internal probe listener. Helm uses PostgreSQL `sslmode=disable` on the PostgreSQL host. |
+| API, ingestion, learning, transcription | `DATABASE_URL`, `CORE_DB_MAX_CONNS`, `PROBE_ADDR` | PostgreSQL DSN, pool size, and internal probe listener. Helm connects to `reka-postgres` inside K3s (`sslmode=disable`). |
 | API and ingestion | `COUCHDB_URL`, `COUCHDB_USER`, `COUCHDB_PASSWORD` | Replication and change-feed access. |
 | API and learning | `CHATGPT_CREDENTIAL_KEY` | Base64-encoded 32-byte key for stored account credentials. The API also uses it for sessions. |
 | API and transcription | `RECORDINGS_ENDPOINT`, `RECORDINGS_BUCKET`, `RECORDINGS_ACCESS_KEY_ID`, `RECORDINGS_SECRET_ACCESS_KEY` | S3-compatible recording endpoint and workload-scoped credentials. |
