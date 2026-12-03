@@ -11,6 +11,7 @@ const filters: { key: LibraryFilter; label: string }[] = [
   { key: 'done', label: noteLabels.done },
   { key: 'pending', label: noteLabels.pending },
   { key: 'failed', label: noteLabels.failed },
+  { key: 'paused', label: noteLabels.paused },
 ];
 
 export class LibraryView extends RekaTabView {

@@ -5,6 +5,7 @@ import { messageOf } from '../../api/client';
 import { RemoteNote } from '../../api/models';
 import { action, iconLabel, pageHeading, pill } from '../ui';
 import { validPath } from '../../sync/vault';
+import { formatEnrollmentResult, noteDisplayState, noteLabels, type LibraryFilter } from './enrollment';
 import { conceptState, type LearningConcept } from './map-data';
 
 export function renderConnection(parent: HTMLElement, plugin: RekaPlugin): void {
@@ -32,15 +33,7 @@ export function renderConnection(parent: HTMLElement, plugin: RekaPlugin): void 
   copy.createEl('p', { cls: 'reka-plugin-status', attr: { role: 'status' }, text: plugin.status });
 }
 
-export const noteLabels = {
-  done: 'Ready',
-  pending: 'Preparing',
-  failed: 'Needs attention',
-  skipped: 'Excluded',
-  unsynced: 'Not synced',
-} as const;
-
-export type LibraryFilter = 'all' | 'done' | 'pending' | 'failed';
+export { noteLabels, type LibraryFilter };
 export interface LibrarySearch { query: string; filter: LibraryFilter }
 
 export function renderLibraryEntries(
@@ -76,8 +69,7 @@ export function renderLibraryEntries(
 
   const entries = Array.from(visible).sort((a, b) => a.localeCompare(b)).map(path => {
     const note = remote.get(path);
-    const state: keyof typeof noteLabels | undefined = note && (!note.enrolled || note.lifecycle === 'excluded')
-      ? 'skipped' : note?.extractionState ?? (notes ? 'unsynced' : undefined);
+    const state = noteDisplayState(note, !!notes);
     return { path, note, state };
   });
 
@@ -109,6 +101,23 @@ export function renderLibraryEntries(
     if (note?.lifecycle === 'active' && note.enrolled && note.extractionState === 'done') {
       action(rowActions, 'Practice', () => handlers.practiceNote(note.id, name), {
         icon: 'mic', subtle: true, title: `Practice ${name}`, focus: `library-practice-${path}`,
+      }).addClass('reka-icon-action');
+    }
+    if (note?.lifecycle === 'active') {
+      const targetEnrolled = !note.enrolled;
+      const updating = plugin.store.updatingNoteIds.has(note.id);
+      action(rowActions, targetEnrolled ? 'Resume' : 'Pause', () => {
+        void plugin.store.setNotesEnrollment([note.id], targetEnrolled)
+          .then(result => {
+            if (result.failed) new Notice(formatEnrollmentResult(targetEnrolled, result));
+          })
+          .catch(error => new Notice(messageOf(error)));
+      }, {
+        icon: targetEnrolled ? 'play' : 'pause',
+        subtle: true,
+        disabled: updating,
+        title: targetEnrolled ? `Resume practice for ${name}` : `Pause practice for ${name}`,
+        focus: `library-toggle-${path}`,
       }).addClass('reka-icon-action');
     }
     action(rowActions, 'Open file', () => handlers.openSource(path), {

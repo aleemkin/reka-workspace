@@ -55,6 +55,7 @@ export class RekaStore {
   notes?: RemoteNote[];
   notesLoading = false;
   notesError = '';
+  updatingNoteIds = new Set<string>();
   syncedAt: number | null = null;
 
   concepts?: LearningConcept[];
@@ -82,6 +83,7 @@ export class RekaStore {
   private listeners = new Set<StoreListener>();
   private pollTimer?: ReturnType<typeof setTimeout>;
   private durationTimer?: ReturnType<typeof setTimeout>;
+  private notesRequest?: Promise<void>;
   private onError: (message: string) => void;
 
   constructor(private plugin: RekaPlugin, onError: (message: string) => void) {
@@ -235,6 +237,8 @@ export class RekaStore {
     this.notes = undefined;
     this.notesLoading = false;
     this.notesError = '';
+    this.notesRequest = undefined;
+    this.updatingNoteIds.clear();
     this.syncedAt = null;
     this.concepts = undefined;
     this.report = undefined;
@@ -309,25 +313,120 @@ export class RekaStore {
   }
 
   async refreshNotes(): Promise<void> {
+    if (this.notesRequest) return this.notesRequest;
     const session = this.session;
-    if (this.notesLoading || !this.isCurrent(session)) return;
+    if (!this.isCurrent(session)) return;
     const published = this.syncedAt;
     this.notesLoading = true;
     this.notesError = '';
     this.notify();
+    let request!: Promise<void>;
+    request = (async () => {
+      try {
+        const notes = await this.plugin.api.notes(this.binding(session).vaultId);
+        this.binding(session);
+        this.notes = notes;
+      } catch (error) {
+        if (this.isCurrent(session)) this.notesError = messageOf(error);
+      } finally {
+        if (this.notesRequest === request) this.notesRequest = undefined;
+        if (this.isCurrent(session)) {
+          this.notesLoading = false;
+          if (published !== this.syncedAt) void this.refreshNotes();
+          else this.notify();
+        }
+      }
+    })();
+    this.notesRequest = request;
+    return request;
+  }
+
+  /**
+   * Updates the practice enrollment state for one or more tracked notes while preserving cached extraction status.
+   */
+  async setNotesEnrollment(
+    noteIds: readonly string[],
+    enrolled: boolean,
+  ): Promise<{ updated: number; failed: number; error?: string }> {
+    const session = this.session;
+    this.binding(session);
+    const uniqueIds = [...new Set(noteIds)].filter(Boolean);
+    if (!uniqueIds.length) return { updated: 0, failed: 0 };
+
+    if (!this.notes) await this.refreshNotes();
+    this.binding(session);
+
+    const targets = uniqueIds.filter(id => {
+      const existing = this.notes?.find(note => note.id === id);
+      return !existing || (existing.lifecycle === 'active' && existing.enrolled !== enrolled);
+    });
+    if (!targets.length) return { updated: 0, failed: 0 };
+
+    for (const id of targets) this.updatingNoteIds.add(id);
+    this.notify();
+
+    let updated = 0;
+    let failed = 0;
+    let lastError: string | undefined;
     try {
-      const notes = await this.plugin.api.notes(this.binding(session).vaultId);
-      this.binding(session);
-      this.notes = notes;
-    } catch (error) {
-      if (this.isCurrent(session)) this.notesError = messageOf(error);
+      for (const id of targets) {
+        this.binding(session);
+        try {
+          const patched = await this.plugin.api.setNoteEnrollment(id, enrolled);
+          this.binding(session);
+          this.applyPatchedNote(patched);
+          updated++;
+        } catch (error) {
+          if (!this.isCurrent(session)) throw error;
+          failed++;
+          lastError = messageOf(error);
+        } finally {
+          if (this.isCurrent(session)) this.updatingNoteIds.delete(id);
+        }
+      }
     } finally {
       if (this.isCurrent(session)) {
-        this.notesLoading = false;
-        if (published !== this.syncedAt) void this.refreshNotes();
-        else this.notify();
+        for (const id of targets) this.updatingNoteIds.delete(id);
+        this.notify();
+        if (updated > 0) void this.refreshSummary();
       }
     }
+    return { updated, failed, ...(lastError ? { error: lastError } : {}) };
+  }
+
+  /**
+   * Resolves vault paths to tracked active notes and updates their practice enrollment state.
+   */
+  async setPathsEnrollment(
+    paths: readonly string[],
+    enrolled: boolean,
+  ): Promise<{ updated: number; failed: number; tracked: number; error?: string }> {
+    const session = this.session;
+    this.binding(session);
+    if (!this.notes) {
+      await this.refreshNotes();
+      this.binding(session);
+      if (!this.notes && this.notesError) throw new Error(this.notesError);
+    }
+    const resolved = this.resolvedNotePaths();
+    const pathSet = new Set(paths);
+    const matching = (this.notes ?? []).filter(
+      note => note.lifecycle === 'active' && pathSet.has(resolved.get(note.id) ?? note.path),
+    );
+    if (!matching.length) return { updated: 0, failed: 0, tracked: 0 };
+    const result = await this.setNotesEnrollment(matching.map(note => note.id), enrolled);
+    return { ...result, tracked: matching.length };
+  }
+
+  private applyPatchedNote(patched: RemoteNote): void {
+    const existing = this.notes ?? [];
+    let matched = false;
+    this.notes = existing.map(note => {
+      if (note.id !== patched.id) return note;
+      matched = true;
+      return { ...note, ...patched, extractionState: patched.extractionState ?? note.extractionState };
+    });
+    if (!matched) this.notes = [...existing, patched];
   }
 
   async loadHistory(session = this.session): Promise<void> {

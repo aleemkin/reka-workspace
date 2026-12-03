@@ -1,4 +1,4 @@
-import { Notice, Platform, Plugin, FuzzySuggestModal, Menu, TFile, WorkspaceLeaf, requestUrl } from 'obsidian';
+import { Notice, Platform, Plugin, FuzzySuggestModal, Menu, TAbstractFile, TFile, TFolder, WorkspaceLeaf, requestUrl } from 'obsidian';
 import type { ChatSubject } from './api/learning-ai';
 import { LearningAi } from './api/learning-ai';
 import { messageOf, RekaApi } from './api/client';
@@ -11,6 +11,8 @@ import { AnswersView } from './features/answers/answers-view';
 import { RekaTabView } from './features/base-view';
 import { ChatView } from './features/chat/view';
 import { ConceptView } from './features/library/concept-view';
+import { collectMarkdownPaths, formatEnrollmentResult, summarizeEnrollment } from './features/library/enrollment';
+import { FileExplorerPauseBadges } from './features/library/explorer-badges';
 import { LibraryView } from './features/library/library-view';
 import { NoteView } from './features/library/note-view';
 import { MobileNavbarController } from './features/mobile-bar';
@@ -73,6 +75,8 @@ export default class RekaPlugin extends Plugin {
   private activeSync?: VaultSync;
   private stopWatch?: () => void;
   private watching?: string;
+  private explorerBadges?: FileExplorerPauseBadges;
+  private stopExplorerSync?: () => void;
 
   get connection(): Binding | null {
     const binding = this.settings.binding;
@@ -98,6 +102,8 @@ export default class RekaPlugin extends Plugin {
     this.store = new RekaStore(this, message => {
       if (this.active) new Notice(message);
     });
+    this.explorerBadges = new FileExplorerPauseBadges(this);
+    this.stopExplorerSync = this.store.subscribe(() => this.explorerBadges?.schedule());
     this.mobileBar = new MobileNavbarController(this);
 
     const hostKey = 'reka-chatgpt-host-id';
@@ -139,6 +145,21 @@ export default class RekaPlugin extends Plugin {
         return true;
       },
     });
+    this.addCommand({
+      id: 'toggle-note-enrollment',
+      name: 'Pause or resume practice for current note',
+      checkCallback: checking => {
+        const file = this.app.workspace.getActiveFile();
+        if (!file || file.extension !== 'md' || !this.connection?.connected) return false;
+        const note = this.store.findNoteForPath(file.path);
+        if (this.store.notes && note?.lifecycle !== 'active') return false;
+        if (!checking) {
+          const enrolled = note ? !note.enrolled : false;
+          void this.updateEnrollment([file.path], enrolled);
+        }
+        return true;
+      },
+    });
     this.addCommand({ id: 'sync-notes', name: 'Sync notes now', callback: () => this.syncNow() });
     this.addCommand({ id: 'sign-in', name: 'Sign in with Google', callback: () => { void this.signIn(); } });
     this.addCommand({ id: 'sync-status', name: 'Open sync and preparation', callback: () => { void this.openSyncTab(); } });
@@ -150,7 +171,13 @@ export default class RekaPlugin extends Plugin {
       }
     }));
     this.registerEvent(this.app.workspace.on('file-menu', (menu, file) => {
-      if (file instanceof TFile) this.addNoteActions(menu, file);
+      if (file instanceof TFile || file instanceof TFolder) this.addFileOrFolderActions(menu, [file]);
+    }));
+    this.registerEvent(this.app.workspace.on('files-menu', (menu, files) => {
+      this.addFileOrFolderActions(menu, files);
+    }));
+    this.registerEvent(this.app.workspace.on('layout-change', () => {
+      this.explorerBadges?.schedule();
     }));
     this.registerEvent(this.app.workspace.on('editor-menu', (menu, _editor, info) => {
       if (info.file) this.addNoteActions(menu, info.file);
@@ -198,6 +225,7 @@ export default class RekaPlugin extends Plugin {
     this.app.workspace.onLayoutReady(() => {
       this.ready = true;
       this.mobileBar.init();
+      this.explorerBadges?.schedule();
       void this.restore();
     });
     this.render();
@@ -213,12 +241,64 @@ export default class RekaPlugin extends Plugin {
     return active ? active.handleSystemBack() : false;
   }
 
+  private addFileOrFolderActions(menu: Menu, targets: readonly TAbstractFile[]): void {
+    if (targets.length === 1 && targets[0] instanceof TFile) {
+      this.addNoteActions(menu, targets[0]);
+      return;
+    }
+    const paths = collectMarkdownPaths(targets);
+    if (paths.length) this.addEnrollmentActions(menu, targets, paths);
+  }
+
   private addNoteActions(menu: Menu, file: TFile): void {
     if (file.extension !== 'md') return;
     menu.addItem(item => item.setTitle('Practice this note').setIcon('mic').setSection('reka')
       .onClick(() => { void this.practiceNote(file).catch(error => this.fail(error)); }));
     menu.addItem(item => item.setTitle('View learning status').setIcon('graduation-cap').setSection('reka')
       .onClick(() => { void this.openNoteTab(file.path); }));
+    const paths = collectMarkdownPaths([file]);
+    if (paths.length) this.addEnrollmentActions(menu, [file], paths);
+  }
+
+  private addEnrollmentActions(menu: Menu, targets: readonly TAbstractFile[], paths: readonly string[]): void {
+    if (!this.connection?.connected) return;
+    const isBatch = targets.length > 1 || targets.some(target => target instanceof TFolder);
+    const notes = this.store.notes;
+    if (!notes) {
+      void this.store.refreshNotes();
+      menu.addItem(item => item.setTitle(isBatch ? 'Pause practice for folder' : 'Pause practice')
+        .setIcon('pause').setSection('reka').onClick(() => { void this.updateEnrollment(paths, false); }));
+      menu.addItem(item => item.setTitle(isBatch ? 'Resume practice for folder' : 'Resume practice')
+        .setIcon('play').setSection('reka').onClick(() => { void this.updateEnrollment(paths, true); }));
+      return;
+    }
+
+    const summary = summarizeEnrollment(paths, notes, this.store.resolvedNotePaths());
+    if (!summary.tracked) return;
+
+    if (summary.enrolledCount > 0) {
+      const label = isBatch
+        ? `Pause practice (${summary.enrolledCount} ${summary.enrolledCount === 1 ? 'note' : 'notes'})`
+        : 'Pause practice';
+      menu.addItem(item => item.setTitle(label).setIcon('pause').setSection('reka')
+        .onClick(() => { void this.updateEnrollment(paths, false); }));
+    }
+    if (summary.pausedCount > 0) {
+      const label = isBatch
+        ? `Resume practice (${summary.pausedCount} ${summary.pausedCount === 1 ? 'note' : 'notes'})`
+        : 'Resume practice';
+      menu.addItem(item => item.setTitle(label).setIcon('play').setSection('reka')
+        .onClick(() => { void this.updateEnrollment(paths, true); }));
+    }
+  }
+
+  private async updateEnrollment(paths: readonly string[], enrolled: boolean): Promise<void> {
+    try {
+      const result = await this.store.setPathsEnrollment(paths, enrolled);
+      if (this.active) new Notice(formatEnrollmentResult(enrolled, result));
+    } catch (error) {
+      this.fail(error);
+    }
   }
 
   private async practiceNote(file: TFile): Promise<void> {
@@ -379,6 +459,8 @@ export default class RekaPlugin extends Plugin {
 
   onunload(): void {
     this.active = false;
+    this.stopExplorerSync?.();
+    this.explorerBadges?.dispose();
     this.mobileBar?.dispose();
     this.store?.dispose();
     this.speechPlayback?.clear();

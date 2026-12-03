@@ -4,6 +4,7 @@ import { messageOf } from '../../api/client';
 import { RekaTabView } from '../base-view';
 import { action, pill, renderMarkdownOrText } from '../ui';
 import { NOTE_VIEW, type NoteViewState, type RekaViewType } from '../workspace';
+import { formatEnrollmentResult } from './enrollment';
 import { conceptState, conceptStateLabel } from './map-data';
 
 const stateOrder = { revisit: 0, due: 1, new: 2, reviewed: 3 };
@@ -92,6 +93,20 @@ export class NoteView extends RekaTabView {
           void this.plugin.openPracticeTab(note.id, file.basename);
         }, { primary: true, icon: 'mic', focus: 'practice-note' });
       }
+      if (note?.lifecycle === 'active') {
+        const targetEnrolled = !note.enrolled;
+        action(controls, targetEnrolled ? 'Resume practice' : 'Pause practice', () => {
+          void store.setNotesEnrollment([note.id], targetEnrolled)
+            .then(result => {
+              if (result.failed) new Notice(formatEnrollmentResult(targetEnrolled, result));
+            })
+            .catch(error => new Notice(messageOf(error)));
+        }, {
+          icon: targetEnrolled ? 'play' : 'pause',
+          disabled: store.updatingNoteIds.has(note.id),
+          focus: 'toggle-note-enrollment',
+        });
+      }
       action(controls, 'Open source note', () => {
         void this.plugin.openSourceNote(file.path, this.leaf).catch(error => new Notice(messageOf(error)));
       }, { icon: 'file-text', focus: 'open-note' });
@@ -115,7 +130,8 @@ export class NoteView extends RekaTabView {
         let message = 'Reka has no reviewable concepts for this note yet.';
         if (!store.notes) message = store.learningLoading ? 'Checking note status…' : 'Sync status is unavailable.';
         else if (!note) message = 'This note has not synced to Reka yet.';
-        else if (!enrolled) message = 'Practice is turned off for this note.';
+        else if (note.lifecycle === 'excluded') message = 'This note is excluded from practice.';
+        else if (!enrolled) message = 'Practice is paused for this note.';
         else if (note.extractionState === 'pending') message = 'Reka is preparing concepts from this note.';
         else if (note.extractionState === 'skipped') message = 'Reka skipped preparation for this note.';
         else if (note.extractionState === 'failed') message = 'Preparation failed. You can retry it in Sync and preparation.';

@@ -22,6 +22,18 @@ export function userFrom(value: unknown): User {
   const row = object(value);
   return { id: text(row.id), email: text(row.email), name: typeof row.name === 'string' ? row.name : '' };
 }
+function noteFrom(value: unknown): RemoteNote {
+  const row = object(value);
+  if (typeof row.enrolled !== 'boolean') throw new Error('Invalid note enrollment from Reka.');
+  const state = row.extraction_state;
+  return {
+    id: text(row.id),
+    path: text(row.path),
+    lifecycle: text(row.lifecycle),
+    enrolled: row.enrolled,
+    ...(state === 'pending' || state === 'done' || state === 'skipped' || state === 'failed' ? { extractionState: state } : {}),
+  };
+}
 /**
  * RekaApi handles authenticated REST requests to the Reka Gateway API server,
  * providing bearer token injection, timeout handling, and typed error transformations.
@@ -232,17 +244,17 @@ export class RekaApi {
       const data = await this.request('GET', `vaults/${encodeURIComponent(vaultId)}/notes?lifecycle=all&limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
       if (!Array.isArray(data.notes) && data.notes !== null) throw new Error('Invalid note list from Reka.');
       for (const value of (data.notes ?? []) as unknown[]) {
-        const row = object(value);
-        if (typeof row.enrolled !== 'boolean') throw new Error('Invalid note enrollment from Reka.');
-        const state = row.extraction_state;
-        notes.push({ id: text(row.id), path: text(row.path), lifecycle: text(row.lifecycle), enrolled: row.enrolled,
-          ...(state === 'pending' || state === 'done' || state === 'skipped' || state === 'failed' ? { extractionState: state } : {}) });
+        notes.push(noteFrom(value));
       }
       cursor = typeof data.cursor === 'string' ? data.cursor : '';
       if (cursor && cursors.has(cursor)) throw new Error('Reka repeated a note cursor. Sync stopped safely.');
       cursors.add(cursor);
     } while (cursor);
     return notes;
+  }
+  async setNoteEnrollment(noteId: string, enrolled: boolean): Promise<RemoteNote> {
+    const data = await this.request('PATCH', `notes/${encodeURIComponent(noteId)}`, { enrolled });
+    return noteFrom(data);
   }
 }
 

@@ -264,6 +264,22 @@ body.is-mobile.is-phone.reka-mobile-active .mod-root > .workspace-tabs > .worksp
 [data-answer-state="attention"] :is(.reka-answer-state,.reka-answer-item-status) {
   background: var(--reka-warn-wash); color: var(--reka-warn);
 }
+.reka-pill[data-state="paused"] {
+  background: var(--reka-rail); color: var(--reka-muted); border: 1px dashed var(--reka-line);
+}
+:is(.nav-file-title, .nav-folder-title)[data-reka-paused="true"]::after {
+  content: 'Paused';
+  flex: none;
+  margin-inline-start: auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  line-height: 1.4;
+  font-weight: 500;
+  color: var(--text-muted);
+  border: 1px dashed var(--background-modifier-border);
+  background: var(--background-secondary);
+}
 .reka-list-empty { padding: 20px 0; color: var(--reka-muted); }
 .reka-page-heading { justify-content: flex-start; }
 .reka-page-mark { flex: none; }
