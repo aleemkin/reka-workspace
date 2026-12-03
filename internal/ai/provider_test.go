@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -23,6 +24,8 @@ func TestCustomProviderPreservesChatGPTAndWakesPausedLearning(t *testing.T) {
 	const key = "fixture-private-api-key"
 	const model = "DeepSeek-V4.1-Flash-1017"
 	var requests atomic.Int64
+	var mu sync.Mutex
+	var maxTokensSeen []int
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var payload struct {
 			Model           string            `json:"model"`
@@ -34,13 +37,16 @@ func TestCustomProviderPreservesChatGPTAndWakesPausedLearning(t *testing.T) {
 		}
 		if r.URL.Path != "/chat/completions" || json.NewDecoder(r.Body).Decode(&payload) != nil ||
 			payload.Model != model || payload.Thinking["type"] != "enabled" ||
-			payload.ReasoningEffort != "medium" || payload.MaxTokens < 65536 ||
+			payload.ReasoningEffort != "medium" ||
 			payload.ResponseFormat["type"] != "json_object" || !payload.StreamOptions["include_usage"] {
 			t.Error("invalid DeepSeek request")
 		}
 		switch r.Header.Get("Authorization") {
 		case "Bearer " + key:
 			requests.Add(1)
+			mu.Lock()
+			maxTokensSeen = append(maxTokensSeen, payload.MaxTokens)
+			mu.Unlock()
 			writeCompletion(w, model, `{"ok":true}`)
 		default:
 			w.WriteHeader(http.StatusUnauthorized)
@@ -72,6 +78,17 @@ VALUES($1,'owner','','{}',$2,1,$3,1)`, legacyCheckpoint, model, cached); err != 
 	})
 	if err != nil || string(raw) != `{"ok":true}` || usage.InputTokens != 10 || requests.Load() != 1 {
 		t.Fatalf("legacy checkpoint replay: %s %+v %v, requests=%d", raw, usage, err, requests.Load())
+	}
+	if _, _, err := f.service.GenerateJSON(f.ctx, taskruntime.JSONRequest{
+		TenantID: "owner", OperationID: "extract-max-tokens", Purpose: "extract_note", System: "Return JSON", User: "fresh",
+	}); err != nil {
+		t.Fatalf("extract-max-tokens GenerateJSON failed: %v", err)
+	}
+	mu.Lock()
+	gotMaxTokens := append([]int(nil), maxTokensSeen...)
+	mu.Unlock()
+	if len(gotMaxTokens) != 2 || gotMaxTokens[0] != 2048 || gotMaxTokens[1] != 65536 {
+		t.Fatalf("expected probe max_tokens=2048 and background max_tokens=65536, got %v", gotMaxTokens)
 	}
 	var state, blocked string
 	if err = db.QueryRow(`SELECT state,COALESCE(metadata->>'reka_blocked','') FROM river_job`).Scan(&state, &blocked); err != nil || state != "available" || blocked != "" {
