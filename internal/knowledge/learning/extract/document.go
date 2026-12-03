@@ -34,7 +34,16 @@ func (d DocumentExtractor) ExtractConcepts(ctx context.Context, title, content s
 		return nil, err
 	}
 	if n <= OutlineThreshold {
-		return Run(ctx, d.Generator, d.Model, title, content, existing)
+		resp, err := Run(ctx, d.Generator, d.Model, title, content, existing)
+		if err == nil || !strings.Contains(err.Error(), "incomplete_generation") {
+			return resp, err
+		}
+		blocks := SourceBlocks(content, d.CountTokens)
+		if len(blocks) <= 1 {
+			return nil, err
+		}
+		middle := len(blocks) / 2
+		return d.extractMerged(ctx, title, [][]string{blocks[:middle], blocks[middle:]}, existing)
 	}
 	paragraphs := SourceBlocks(content, d.CountTokens)
 	type span struct {
@@ -80,25 +89,28 @@ func (d DocumentExtractor) ExtractConcepts(ctx context.Context, title, content s
 			return nil, fmt.Errorf("coverage outline omits source")
 		}
 	}
+	groups := make([][]string, len(outline.Spans))
+	for i, part := range outline.Spans {
+		evidence := make([]string, 0, len(part.Blocks))
+		for _, idx := range part.Blocks {
+			evidence = append(evidence, paragraphs[idx])
+		}
+		groups[i] = evidence
+	}
+	return d.extractMerged(ctx, title, groups, existing)
+}
+
+func (d DocumentExtractor) extractMerged(
+	ctx context.Context,
+	title string,
+	groups [][]string,
+	existing []learning.ExistingConceptRef,
+) (*learning.ExtractionResponse, error) {
 	result := &learning.ExtractionResponse{}
 	seen := map[string]bool{}
-	var run func(string, int) error
-	run = func(source string, depth int) error {
-		chunk, err := Run(ctx, d.Generator, d.Model, title, source, existing)
-		if err != nil {
-			if strings.Contains(err.Error(), "incomplete_generation") && depth < 8 {
-				blocks := SourceBlocks(source, d.CountTokens)
-				if len(blocks) > 1 {
-					middle := len(blocks) / 2
-					if err = run(strings.Join(blocks[:middle], ""), depth+1); err != nil {
-						return err
-					}
-					return run(strings.Join(blocks[middle:], ""), depth+1)
-				}
-			}
-			return err
-		}
+	appendChunk := func(chunk *learning.ExtractionResponse) {
 		result.Model = chunk.Model
+		result.Generation = chunk.Generation
 		for _, concept := range chunk.Concepts {
 			base := concept.Key
 			for i := 2; seen[concept.Key]; i++ {
@@ -112,18 +124,34 @@ func (d DocumentExtractor) ExtractConcepts(ctx context.Context, title, content s
 			}
 			result.Concepts = append(result.Concepts, concept)
 		}
+	}
+
+	var runSplit func(source string, depth int) error
+	runSplit = func(source string, depth int) error {
+		chunk, err := Run(ctx, d.Generator, d.Model, title, source, existing)
+		if err != nil {
+			if strings.Contains(err.Error(), "incomplete_generation") && depth < 8 {
+				blocks := SourceBlocks(source, d.CountTokens)
+				if len(blocks) > 1 {
+					middle := len(blocks) / 2
+					if err = runSplit(strings.Join(blocks[:middle], ""), depth+1); err != nil {
+						return err
+					}
+					return runSplit(strings.Join(blocks[middle:], ""), depth+1)
+				}
+			}
+			return err
+		}
+		appendChunk(chunk)
 		return nil
 	}
-	for i, part := range outline.Spans {
-		d.progress(ctx, "generating", i, len(outline.Spans))
-		evidence := make([]string, 0, len(part.Blocks))
-		for _, n := range part.Blocks {
-			evidence = append(evidence, paragraphs[n])
-		}
-		if err = run(strings.Join(evidence, ""), 0); err != nil {
+
+	for i, blocks := range groups {
+		d.progress(ctx, "generating", i, len(groups))
+		if err := runSplit(strings.Join(blocks, ""), 0); err != nil {
 			return nil, err
 		}
-		d.progress(ctx, "generating", i+1, len(outline.Spans))
+		d.progress(ctx, "generating", i+1, len(groups))
 	}
 	if len(result.Concepts) == 0 {
 		reason := "The document contains no learnable material."

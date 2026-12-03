@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"strconv"
 	"time"
 
@@ -118,6 +119,7 @@ func (w *learningWorker) Work(ctx context.Context, task *river.Job[workArgs]) (w
 		return err
 	}
 	if IsNonRetryable(err) || task.Attempt >= task.MaxAttempts {
+		slog.ErrorContext(ctx, "learning job failed permanently", "job_id", job.ID, "task", job.Kind, "attempt", task.Attempt, "error", err)
 		finalCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
 		w.runner.died(finalCtx, job)

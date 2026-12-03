@@ -25,13 +25,16 @@ func TestCustomProviderPreservesChatGPTAndWakesPausedLearning(t *testing.T) {
 	var requests atomic.Int64
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var payload struct {
-			Model          string            `json:"model"`
-			Thinking       map[string]string `json:"thinking"`
-			ResponseFormat map[string]string `json:"response_format"`
-			StreamOptions  map[string]bool   `json:"stream_options"`
+			Model           string            `json:"model"`
+			MaxTokens       int               `json:"max_tokens"`
+			Thinking        map[string]string `json:"thinking"`
+			ReasoningEffort string            `json:"reasoning_effort"`
+			ResponseFormat  map[string]string `json:"response_format"`
+			StreamOptions   map[string]bool   `json:"stream_options"`
 		}
 		if r.URL.Path != "/chat/completions" || json.NewDecoder(r.Body).Decode(&payload) != nil ||
 			payload.Model != model || payload.Thinking["type"] != "enabled" ||
+			payload.ReasoningEffort != "medium" || payload.MaxTokens < 65536 ||
 			payload.ResponseFormat["type"] != "json_object" || !payload.StreamOptions["include_usage"] {
 			t.Error("invalid DeepSeek request")
 		}

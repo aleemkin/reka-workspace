@@ -13,13 +13,14 @@ import (
 )
 
 type chatCompletionRequest struct {
-	Model          string              `json:"model"`
-	Messages       []transport.Message `json:"messages"`
-	Stream         bool                `json:"stream"`
-	StreamOptions  map[string]bool     `json:"stream_options"`
-	MaxTokens      int                 `json:"max_tokens"`
-	Thinking       map[string]string   `json:"thinking,omitempty"`
-	ResponseFormat map[string]string   `json:"response_format,omitempty"`
+	Model           string              `json:"model"`
+	Messages        []transport.Message `json:"messages"`
+	Stream          bool                `json:"stream"`
+	StreamOptions   map[string]bool     `json:"stream_options"`
+	MaxTokens       int                 `json:"max_tokens"`
+	Thinking        map[string]string   `json:"thinking,omitempty"`
+	ReasoningEffort string              `json:"reasoning_effort,omitempty"`
+	ResponseFormat  map[string]string   `json:"response_format,omitempty"`
 }
 
 type chatCompletionChunk struct {
@@ -38,7 +39,7 @@ type chatCompletionChunk struct {
 	} `json:"error"`
 }
 
-func Stream(ctx context.Context, client *http.Client, endpoint, provider, model, key, instructions string, messages []transport.Message, maxTokens int, jsonMode bool, onDelta func(string) error) (transport.Result, error) {
+func Stream(ctx context.Context, client *http.Client, endpoint, provider, model, reasoning, key, instructions string, messages []transport.Message, maxTokens int, jsonMode bool, onDelta func(string) error) (transport.Result, error) {
 	var result transport.Result
 	system := instructions
 	input := make([]transport.Message, 1, len(messages)+1)
@@ -57,6 +58,9 @@ func Stream(ctx context.Context, client *http.Client, endpoint, provider, model,
 	}
 	if provider == "deepseek" {
 		payload.Thinking = map[string]string{"type": "enabled"}
+		if reasoning != "" && reasoning != "default" {
+			payload.ReasoningEffort = reasoning
+		}
 		if jsonMode {
 			payload.ResponseFormat = map[string]string{"type": "json_object"}
 		}

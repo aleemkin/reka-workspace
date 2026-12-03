@@ -234,7 +234,7 @@ func (s *Service) learningKey(ctx context.Context, user string) (*apiCredential,
 func (c apiCredential) setting() Setting {
 	reasoning := "default"
 	if c.Provider == "deepseek" {
-		reasoning = "high"
+		reasoning = "medium"
 	}
 	return Setting{Model: c.Model, Reasoning: reasoning}
 }

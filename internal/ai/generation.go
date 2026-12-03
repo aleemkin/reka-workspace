@@ -138,7 +138,7 @@ func (s *Service) completeWithKey(ctx context.Context, user string, setting Sett
 			if override := s.providerURLs[key.Provider]; override != "" {
 				endpoint = override
 			}
-			result, err = openaicompat.Stream(ctx, &client, endpoint, key.Provider, key.Model, access, instructions, messages, outputLimit, jsonMode, onDelta)
+			result, err = openaicompat.Stream(ctx, &client, endpoint, key.Provider, key.Model, setting.Reasoning, access, instructions, messages, outputLimit, jsonMode, onDelta)
 		}
 	} else {
 		result, err = openai.StreamResponses(ctx, &client, s.APIURL, access, payload, onDelta)

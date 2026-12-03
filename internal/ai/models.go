@@ -83,9 +83,9 @@ func (s *Service) profile(ctx context.Context, user string, setting Setting) (Pr
 }
 func customProfile(provider string) Profile {
 	// Custom model IDs are user-selected. Use a conservative local admission estimate.
-	contextTokens := 96000
+	contextTokens, outputTokens := 96000, 32768
 	if provider == "deepseek" {
-		contextTokens = 1000000
+		contextTokens, outputTokens = 1000000, 65536
 	}
-	return Profile{ContextTokens: contextTokens, OutputTokens: 32768}
+	return Profile{ContextTokens: contextTokens, OutputTokens: outputTokens}
 }

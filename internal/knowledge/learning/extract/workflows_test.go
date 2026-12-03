@@ -1,6 +1,7 @@
 package extract_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -68,5 +69,43 @@ func TestLearningTasksRepairMalformedResponses(t *testing.T) {
 				})
 			}
 		})
+	}
+}
+
+func TestDocumentExtractorSplitsBelowOutlineThresholdOnIncompleteGeneration(t *testing.T) {
+	source := "Section A teaches concept one.\n\nSection B teaches concept two.\n\nSection C teaches concept three.\n\nSection D teaches concept four.\n"
+	existing := []content.ExistingConceptRef{{Key: "shared", Title: "Shared", Statement: "Baseline fact."}}
+
+	p := llmtest.NewFakeProvider()
+	p.SetDefaultFn(func(req llm.JSONRequest) ([]byte, error) {
+		if strings.Contains(req.User, "Section A") && strings.Contains(req.User, "Section D") {
+			return nil, errors.New("incomplete_generation")
+		}
+		return []byte(`{"concepts":[{"match_key":"shared","key":"shared","title":"Concept","statement":"Independent fact about this section.","kind":"fact","importance":"core","anchors":[]}],"skipped_reason":null}`), nil
+	})
+
+	extractor := extract.DocumentExtractor{
+		Generator: p,
+		Model:     "deepseek-flash",
+		CountTokens: func(s string) (int, error) {
+			return len(strings.Fields(s)), nil
+		},
+	}
+
+	resp, err := extractor.ExtractConcepts(t.Context(), "Go Notes", source, existing)
+	if err != nil {
+		t.Fatalf("ExtractConcepts failed: %v", err)
+	}
+	if len(p.Requests()) != 3 {
+		t.Fatalf("expected 1 failed full call + 2 split calls, got %d", len(p.Requests()))
+	}
+	if len(resp.Concepts) != 2 {
+		t.Fatalf("expected 2 merged concepts, got %d", len(resp.Concepts))
+	}
+	if resp.Concepts[0].Key != "shared" || resp.Concepts[1].Key != "shared-2" {
+		t.Fatalf("expected deduplicated concept keys, got %q and %q", resp.Concepts[0].Key, resp.Concepts[1].Key)
+	}
+	if resp.Concepts[0].MatchKey == nil || *resp.Concepts[0].MatchKey != "shared" || resp.Concepts[1].MatchKey != nil {
+		t.Fatalf("expected unique match_key across split chunks, got %v / %v", resp.Concepts[0].MatchKey, resp.Concepts[1].MatchKey)
 	}
 }
